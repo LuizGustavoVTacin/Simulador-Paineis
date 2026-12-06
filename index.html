@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simulador de Painel Analógico</title>
+<link rel="stylesheet" href="css/painel.css">
+<style>
+  /* Marcadores temporários das abas ainda em construção (removidos conforme cada fase entrega a aba). */
+  .panel.em-construcao { max-width: 900px; margin: 6vh auto; text-align: center; color: var(--dim); }
+  .em-construcao h2 { color: var(--txt); font-size: 1.2rem; margin: 0 0 .6rem; }
+  .em-construcao p { margin: .3rem 0; }
+  .em-construcao .fase { display: inline-block; margin-top: .8rem; padding: 3px 10px; border: 1px solid #444; border-radius: 4px; font-size: .8rem; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Simulador de Painel Analógico</h1>
+  <span class="badge" id="status-badge">EM CONSTRUÇÃO · fase 0</span>
+  <nav>
+    <button class="active" data-tab="principal">Painel principal</button>
+    <button data-tab="motores">Motores e sistemas</button>
+    <button data-tab="pedestal">Pedestal</button>
+    <button data-tab="sensores">Radar e sensores</button>
+    <button data-tab="instrutor">Instrutor</button>
+  </nav>
+</header>
+
+<section class="tab active" id="tab-principal">
+  <div class="panel em-construcao">
+    <h2>Painel principal</h2>
+    <p>Instrumentos de voo e painel do piloto automático, movidos pelo modelo de voo.</p>
+    <span class="fase">chega na fase 1 · piloto automático na fase 3</span>
+  </div>
+</section>
+
+<section class="tab" id="tab-motores">
+  <div class="panel em-construcao">
+    <h2>Motores e sistemas</h2>
+    <p>Dois motores, combustível por tanque, óleo, vibração, flaps e trem de pouso.</p>
+    <span class="fase">chega na fase 1</span>
+  </div>
+</section>
+
+<section class="tab" id="tab-pedestal">
+  <div class="panel em-construcao">
+    <h2>Pedestal</h2>
+    <p>Rádios COM/NAV/ADF, transponder e FMS com rota que o avião realmente voa.</p>
+    <span class="fase">chega na fase 2</span>
+  </div>
+</section>
+
+<section class="tab" id="tab-sensores">
+  <div class="panel em-construcao">
+    <h2>Radar e sensores</h2>
+    <p>Radar meteorológico, GPS, IRS, AHRS, TACAN, VOR/DME, DME/DME e fusão, com erros e falhas.</p>
+    <span class="fase">chega na fase 4</span>
+  </div>
+</section>
+
+<section class="tab" id="tab-instrutor">
+  <div class="panel em-construcao">
+    <h2>Instrutor</h2>
+    <p>Cenários prontos, mapa com a posição do avião, falhas e tempo.</p>
+    <span class="fase">cenários na fase 1 · mapa na fase 2 · falhas e tempo na fase 4</span>
+  </div>
+</section>
+
+<script src="js/svg.js"></script>
+<script src="js/sim.js"></script>
+<script src="js/gauges.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

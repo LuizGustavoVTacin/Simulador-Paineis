@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Testes – Simulador de Painel</title>
+<style>
+  body { background: #121417; color: #e6e6e6; font-family: "Segoe UI", Arial, sans-serif; margin: 2rem auto; max-width: 900px; }
+  h1 { font-size: 1.3rem; } .resumo { font-size: 1.1rem; font-weight: 700; margin: 1rem 0; }
+  .ok { color: #36d15a; } .falha { color: #ff5a4a; }
+  li { margin: .3rem 0; } li small { display: block; color: #ffb0a8; margin-left: 1.4rem; font-family: Consolas, monospace; }
+</style>
+</head>
+<body>
+<h1>Testes do simulador</h1>
+<p>Abra esta página (também funciona direto do arquivo) após mudar o modelo. Para o terminal: <code>node testes/rodar-node.js</code>.</p>
+<div class="resumo" id="resumo">Rodando…</div>
+<ul id="lista"></ul>
+
+<script src="js/svg.js"></script>
+<script src="js/sim.js"></script>
+<script src="testes/mini-teste.js"></script>
+<script src="testes/testes-sim.js"></script>
+<script>
+  const { res, aprovados, total } = MiniTeste.rodar();
+  const ok = aprovados === total;
+  document.getElementById('resumo').innerHTML = `<span class="${ok ? 'ok' : 'falha'}">${aprovados}/${total} aprovados</span>`;
+  document.getElementById('lista').innerHTML = res.map(r =>
+    `<li class="${r.ok ? 'ok' : 'falha'}">${r.ok ? '✓' : '✗'} ${r.nome}${r.ok ? '' : `<small>${r.erro}</small>`}</li>`).join('');
+  document.title = `${ok ? '✓' : '✗'} ${aprovados}/${total} – Testes`;
+</script>
+</body>
+</html>
