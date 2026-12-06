@@ -16,7 +16,7 @@
 <body>
 <header>
   <h1>Simulador de Painel Analógico</h1>
-  <span class="badge" id="status-badge">EM CONSTRUÇÃO · fase 1 de 7</span>
+  <span class="badge" id="status-badge">EM CONSTRUÇÃO · fase 2 de 7</span>
   <nav>
     <button class="active" data-tab="principal">Painel principal</button>
     <button data-tab="motores">Motores e sistemas</button>
@@ -146,11 +146,94 @@
   </div>
 </section>
 
+<!-- ===================== PEDESTAL ===================== -->
 <section class="tab" id="tab-pedestal">
-  <div class="panel em-construcao">
-    <h2>Pedestal</h2>
-    <p>Rádios COM/NAV/ADF, transponder e FMS com rota que o avião realmente voa.</p>
-    <span class="fase">chega na fase 2</span>
+  <div class="panel ped">
+    <div class="cdu" data-tip="<b>CDU do FMS</b> — Unidade de controle e display do sistema de gerenciamento de voo. Você digita no 'bloco de rascunho' (última linha) e insere o dado na linha desejada com as teclas laterais (LSK). EXEC confirma alterações de rota. Páginas simuladas: RTE, LEGS, DIR, PROG e NAV RAD. <i>Clique no CDU para digitar também pelo teclado do computador (Backspace = CLR, Enter = EXEC, Esc solta).</i>">
+      <div class="cdu-main">
+        <div class="lsk"><span data-tip="<b>LSK esquerda</b> — Insere o conteúdo do bloco de rascunho na linha ao lado, ou copia a linha para o rascunho."></span><span></span><span></span><span></span><span></span><span></span></div>
+<div class="screen"></div>
+        <div class="lsk"><span data-tip="<b>LSK direita</b> — Mesma função, para os campos do lado direito."></span><span></span><span></span><span></span><span></span><span></span></div>
+      </div>
+      <div class="keys">
+        <span class="fn" data-tip="<b>INIT</b> — Inicialização: identificação, posição inicial, combustível e pesos.">INIT</span>
+        <span class="fn" data-tip="<b>RTE</b> — Rota: origem, destino, aerovias e fixos.">RTE</span>
+        <span class="fn" data-tip="<b>LEGS</b> — Lista de pernas da rota, com rumos e distâncias; permite alterar a sequência.">LEGS</span>
+        <span class="fn" data-tip="<b>PROG</b> — Progresso: próximo fixo, distância, hora estimada e combustível previsto.">PROG</span>
+        <span class="fn" data-tip="<b>DIR</b> — Direto: voar direto para qualquer fixo da rota ou digitado.">DIR</span>
+        <span class="fn" data-tip="<b>NAV RAD</b> — Rádios de navegação: mostra/ajusta as frequências e a sintonia automática pelo FMS.">NAV RAD</span>
+        <span class="fn" data-tip="<b>PERF</b> — Performance: velocidades e altitudes de cruzeiro.">PERF</span>
+        <span class="fn" data-tip="<b>MENU</b> — Menu geral do FMS.">MENU</span>
+        <span data-tip="<b>PREV / NEXT</b> — Troca entre as páginas de uma mesma função (1/2, 2/2…).">PREV</span>
+        <span data-tip="<b>PREV / NEXT</b> — Troca entre as páginas de uma mesma função.">NEXT</span>
+        <span data-tip="<b>CLR</b> — Apaga o bloco de rascunho, um caractere por vez. Com o rascunho vazio escreve DELETE: inserido numa linha da rota, apaga aquele ponto.">CLR</span>
+        <span class="ex" data-tip="<b>EXEC</b> — Confirma (executa) uma alteração de rota. Até lá ela fica 'provisória'.">EXEC</span>
+      </div>
+      <div class="alpha" data-tip="<b>Teclado</b> — Números e letras para digitar fixos, frequências, altitudes etc. no bloco de rascunho.">
+        <span>1</span><span>2</span><span>3</span><i></i><span>A</span><span>B</span><span>C</span><span>D</span><span>E</span>
+        <span>4</span><span>5</span><span>6</span><i></i><span>F</span><span>G</span><span>H</span><span>I</span><span>J</span>
+        <span>7</span><span>8</span><span>9</span><i></i><span>K</span><span>L</span><span>M</span><span>N</span><span>O</span>
+        <span>.</span><span>0</span><span>±</span><i></i><span>P</span><span>Q</span><span>R</span><span>S</span><span>T</span>
+        <span>Z</span><span>/</span><span>DEL</span><i></i><span>U</span><span>V</span><span>W</span><span>X</span><span>Y</span>
+      </div>
+    </div>
+
+    <div class="radios">
+      <div class="radio" data-radio="com1" data-tip="<b>VHF COM 1</b> — É AQUI que se ajusta a frequência de comunicação. O botão duplo (externo = MHz, interno = kHz) altera a janela STBY (reserva); a tecla ⇄ troca STBY com ATIVA. Só a ATIVA transmite e recebe.">
+        <div class="rname"><span>VHF COM 1</span><span>118.000–136.975</span></div>
+        <div class="rbody"><div class="rwin"><small>ATIVA</small><b>121.500</b></div><span class="xfer">⇄</span><div class="rwin stby"><small>STBY</small><b>118.700</b></div><span class="sp"></span><span class="knob dual"></span></div></div>
+      <div class="radio" data-radio="com2" data-tip="<b>VHF COM 2</b> — Segundo rádio de comunicação, normalmente usado para ouvir o ATIS ou falar com a companhia enquanto o COM 1 fica no controle.">
+        <div class="rname"><span>VHF COM 2</span><span>118.000–136.975</span></div>
+        <div class="rbody"><div class="rwin"><small>ATIVA</small><b>127.800</b></div><span class="xfer">⇄</span><div class="rwin stby"><small>STBY</small><b>132.450</b></div><span class="sp"></span><span class="knob dual"></span></div></div>
+      <div class="radio" data-radio="nav1" data-tip="<b>VHF NAV 1</b> — Sintoniza VOR ou ILS (108.00–117.95). O DME é sintonizado junto. A estação sintonizada alimenta o HSI 1 e o ponteiro do RMI. Para conferir a estação, ouve-se a identificação em Morse: ligue a escuta NAV 1 no painel de áudio. Sem estação ao alcance (linha de visada), o HSI mostra a bandeira NAV.">
+        <div class="rname"><span>VHF NAV 1</span><span>VOR / ILS / DME</span></div>
+        <div class="rbody"><div class="rwin"><small>ATIVA</small><b>110.30</b></div><span class="xfer">⇄</span><div class="rwin stby"><small>STBY</small><b>113.50</b></div><span class="sp"></span><span class="knob dual"></span></div></div>
+      <div class="radio" data-radio="nav2" data-tip="<b>VHF NAV 2</b> — Segundo receptor VOR/ILS, normalmente para o HSI do copiloto e o ponteiro 2 do RMI.">
+        <div class="rname"><span>VHF NAV 2</span><span>VOR / ILS / DME</span></div>
+        <div class="rbody"><div class="rwin"><small>ATIVA</small><b>116.10</b></div><span class="xfer">⇄</span><div class="rwin stby"><small>STBY</small><b>108.90</b></div><span class="sp"></span><span class="knob dual"></span></div></div>
+      <div class="radio" data-radio="adf1" data-tip="<b>ADF 1</b> — Sintoniza um NDB (190–1750 kHz); o ponteiro do RMI comutado em ADF aponta para ele. Modos: ANT (só áudio, melhor recepção), ADF (aponta a estação), BFO (para ouvir identificações em onda contínua). No simulador o modo fica em ADF. Os NDB da base vêm do OurAirports e podem estar desativados na vida real.">
+        <div class="rname"><span>ADF 1</span><span>190–1750 kHz</span></div>
+        <div class="rbody"><div class="rwin"><small>ATIVA</small><b>0380</b></div><span class="xfer">⇄</span><div class="rwin stby"><small>STBY</small><b>0290</b></div><span class="sp"></span><span class="toggle">ANT · <b>ADF</b> · BFO</span><span class="knob dual"></span></div></div>
+      <div class="radio" data-radio="adf2" data-tip="<b>ADF 2</b> — Segundo receptor ADF.">
+        <div class="rname"><span>ADF 2</span><span>190–1750 kHz</span></div>
+        <div class="rbody"><div class="rwin"><small>ATIVA</small><b>0260</b></div><span class="xfer">⇄</span><div class="rwin stby"><small>STBY</small><b>0415</b></div><span class="sp"></span><span class="toggle">ANT · <b>ADF</b> · BFO</span><span class="knob dual"></span></div></div>
+      <div class="radio" data-tip="<b>HF</b> — <i>(ainda não simulado.)</i> Comunicação de longa distância (2–30 MHz), usada sobre oceano e regiões remotas onde o VHF não alcança. Modos USB/LSB/AM; RF SENS ajusta a sensibilidade. A luz SELCAL acende quando o controle 'chama' a aeronave pelo código dela.">
+        <div class="rname"><span>HF 1</span><span>2.000–29.999 MHz</span></div>
+        <div class="rbody"><div class="rwin"><small>FREQ</small><b>08.855</b></div><span class="toggle"><b>USB</b> · LSB · AM</span><span class="sp"></span><span class="vk"><span class="knob sm"></span>RF SENS</span><span class="alamp" style="min-width:auto">SELCAL</span><span class="knob dual"></span></div></div>
+      <div class="radio" data-tip="<b>Transponder</b> — <i>(ainda não simulado.)</i> Responde ao radar do controle com o código de 4 dígitos (0–7 cada) e, em ALT, com a altitude-pressão. IDENT destaca a aeronave na tela do controlador quando solicitado.">
+        <div class="rname"><span>TRANSPONDER</span><span>CÓDIGO / MODO</span></div>
+        <div class="rbody"><div class="rwin"><small>CÓDIGO</small><b>2000</b></div><span class="toggle">STBY · ON · <b>ALT</b></span><span class="btn">IDENT</span><span class="sp"></span><span class="alamp g" style="min-width:auto">RPLY</span></div></div>
+      <div class="radio" data-tip="<b>SATCOM</b> — <i>(ainda não simulado.)</i> Comunicação por satélite (voz e dados) onde o VHF não alcança. A rede pode ser geoestacionária (GEO) ou de órbita baixa (LEO). Ative o modo educativo avançado para detalhes.">
+        <div class="rname"><span>SATCOM</span><span>VOZ / DADOS · BANDA L</span></div>
+        <div class="rbody"><div class="rwin"><small>REDE</small><b>LEO</b></div><span class="toggle">GEO · <b>LEO</b> · AUTO</span><span class="sp"></span><span class="alamp g" style="min-width:auto">LOG ON</span><span class="btn">CALL</span></div></div>
+      <div class="radio" data-tip="<b>DATALINK / CPDLC</b> — <i>(ainda não simulado.)</i> Mensagens de texto com o controle de tráfego (autorizações, pedidos) e relatórios automáticos de posição (ADS-C). Ative o modo educativo avançado para detalhes.">
+        <div class="rname"><span>DATALINK</span><span>CPDLC · ADS-C</span></div>
+        <div class="rbody"><div class="rwin"><small>ATC</small><b>OCEÂNICO</b></div><span class="sp"></span><span class="alamp g" style="min-width:auto">ADS-C</span><span class="alamp a" style="min-width:auto">MSG ATC</span><span class="btn">WILCO</span></div></div>
+
+      <div class="radio acp" data-tip="<b>Painel de áudio (ACP)</b> — NÃO ajusta frequências. Ele escolhe ONDE você fala (linha TRANSMITIR — só um por vez) e O QUE você ouve (linha OUVIR — vários ao mesmo tempo, cada um com seu volume).">
+        <div class="rname"><span>PAINEL DE ÁUDIO</span><span>ACP</span></div>
+        <div class="acp-row"><span class="lab">TRANSMITIR (seleciona o microfone — um por vez)</span>
+          <span class="btn on" data-tip="<b>MIC VHF 1</b> — Selecionado: ao apertar o PTT você fala no COM 1 (frequência ATIVA do COM 1). Selecionar o microfone também liga a escuta desse rádio.">VHF 1</span>
+          <span class="btn" data-tip="<b>MIC VHF 2</b> — Transmite pelo COM 2.">VHF 2</span>
+          <span class="btn" data-tip="<b>MIC HF</b> — Transmite pelo HF.">HF</span>
+          <span class="btn" data-tip="<b>INT</b> — Interfone entre tripulantes (não sai pelo rádio).">INT</span>
+          <span class="btn" data-tip="<b>PA</b> — Fonia para a cabine de passageiros.">PA</span>
+        </div>
+        <div class="acp-row"><span class="lab">OUVIR (clique = liga/desliga a escuta)</span>
+          <span class="vk" data-ouvir="vhf1" data-tip="<b>Escuta VHF 1</b> — Comunicação: ainda não simulada."><span class="knob"></span>VHF 1</span>
+          <span class="vk" data-ouvir="vhf2" data-tip="<b>Escuta VHF 2</b> — Comunicação: ainda não simulada (o ATIS virá em fase futura)."><span class="knob"></span>VHF 2</span>
+          <span class="vk" data-ouvir="hf" data-tip="<b>Escuta HF</b> — Ainda não simulada."><span class="knob"></span>HF</span>
+          <span class="vk" data-ouvir="nav1" data-tip="<b>Escuta NAV 1</b> — Liga a identificação Morse do VOR/ILS sintonizado no NAV 1 (tom de 1.020 Hz, repetido a cada poucos segundos). Ouvir a identificação é a forma de CONFIRMAR que a estação certa está sintonizada."><span class="knob"></span>NAV 1</span>
+          <span class="vk" data-ouvir="nav2" data-tip="<b>Escuta NAV 2</b> — Identificação Morse da estação do NAV 2."><span class="knob"></span>NAV 2</span>
+          <span class="vk" data-ouvir="adf1" data-tip="<b>Escuta ADF 1</b> — Identificação do NDB."><span class="knob"></span>ADF 1</span>
+          <span class="vk" data-ouvir="adf2" data-tip="<b>Escuta ADF 2</b> — Identificação Morse do NDB do ADF 2."><span class="knob"></span>ADF 2</span>
+          <span class="vk" data-ouvir="mkr" data-tip="<b>Escuta MKR</b> — Tons dos marcadores do ILS: externo 400 Hz em traços, médio 1.300 Hz ponto-traço, interno 3.000 Hz em pontos."><span class="knob"></span>MKR</span>
+          <span class="sp" style="flex:1"></span>
+          <span class="vk" data-tip="<b>Filtro</b> — VOZ: filtra os tons de identificação; IDENT: só a identificação; AMBOS: tudo."><span class="toggle">VOZ · <b>AMBOS</b> · IDENT</span>FILTRO</span>
+          <span class="vk" data-tip="<b>RT / IC</b> — Chave do microfone: RT transmite pelo rádio selecionado; IC fala no interfone."><span class="toggle"><b>RT</b> · IC</span>PTT</span>
+        </div>
+      </div>
+    </div>
   </div>
 </section>
 
@@ -164,22 +247,34 @@
 
 <section class="tab" id="tab-instrutor">
   <div class="ins">
-    <div class="card map-card" data-tip="<b>Mapa</b> — Mostrará a aeronave, aeroportos e estações, o alcance de cada rádio e a rota do FMS (fase 2 do plano).">
-      <h3>Mapa</h3><div class="fake-map">mapa com aeroportos e estações — fase 2</div></div>
+    <div class="card map-card" data-tip="<b>Mapa</b> — Aeroportos, VOR (hexágono), DME (quadrado), NDB (ponto, com zoom), eixos dos ILS (verde), rota do FMS (magenta) e o alcance das estações sintonizadas: círculo verde = NAV 1, ciano = NAV 2. O alcance depende da altitude (linha de visada). Roda do mouse = zoom; arrastar = mover. Dados: AISWEB/DECEA e OurAirports — didáticos, não usar para navegação real.">
+      <div class="map-head"><h3>Mapa</h3><span class="btn-row"><button id="m-zoom-menos">−</button><button id="m-zoom-mais">+</button><button id="m-seguir" class="on">Seguir aeronave</button><button id="m-repos">Reposicionar (clique no mapa)</button></span></div>
+      <svg id="mapa"></svg></div>
     <div class="ins-opts">
       <div class="card" data-tip="<b>Cenários</b> — Coloca a aeronave numa situação pronta, já compensada (voo equilibrado), com as janelas do painel ajustadas.">
         <h3>Cenários</h3>
         <div class="cen-list" id="cenarios"></div></div>
+      <div class="card" data-tip="<b>Posicionar</b> — Coloca a aeronave numa radial e distância de uma estação (VOR: radial magnética da estação; NDB ou aeroporto: marcação magnética DA estação). Ótimo para treinar a leitura do HSI e do RMI.">
+        <h3>Posicionar por estação</h3>
+        <div class="grid2">
+          <label>Estação ou aeroporto<input id="p-id" value="BCO"></label>
+          <label>Radial (°)<input id="p-rad" type="number" value="270" min="0" max="360"></label>
+          <label>Distância (NM)<input id="p-dist" type="number" value="15" min="0" max="200" step="0.5"></label>
+          <label>Altitude (ft)<input id="p-alt" type="number" value="6000" min="0" max="45000" step="100"></label>
+          <label>Rumo (°)<input id="p-hdg" type="number" value="090" min="0" max="360"></label>
+          <label>&nbsp;<button id="p-ok">Posicionar</button></label>
+        </div>
+        <p id="p-msg"></p></div>
       <div class="card" data-tip="<b>Sessão</b> — Pausa e aceleração do tempo da simulação (atalho: P pausa).">
         <h3>Sessão</h3>
         <div class="btn-row" id="sessao"><button data-pausa>Pausar</button><button data-tempo="0.5">×0,5</button><button data-tempo="1" class="on">×1</button><button data-tempo="2">×2</button><button data-tempo="4">×4</button></div>
         <p>Compensar (tecla T) equilibra a aeronave na velocidade e altitude atuais, como um piloto ajustando o compensador.</p>
         <div class="btn-row"><button data-acao="compensar">Compensar</button></div></div>
-      <div class="card" data-tip="<b>Ambiente</b> — O QNH real é a pressão ao nível do mar no local. Se o ajuste do altímetro for diferente dele, o altímetro erra cerca de 27 ft por hPa. A elevação do terreno muda só o rádio-altímetro.">
+      <div class="card" data-tip="<b>Ambiente</b> — O QNH real é a pressão ao nível do mar no local. Se o ajuste do altímetro for diferente dele, o altímetro erra cerca de 27 ft por hPa. O terreno vem de um relevo simplificado da região e define o solo e o rádio-altímetro.">
         <h3>Ambiente</h3>
         <div class="grid2">
           <label>QNH real (hPa)<input type="number" id="env-qnh" min="950" max="1050" step="1"></label>
-          <label>Elevação do terreno (ft)<input type="number" id="env-terrain" min="0" max="15000" step="50"></label>
+          <label>Terreno sob a aeronave<input id="env-terrain" readonly title="Relevo simplificado, interpolado entre pontos conhecidos"></label>
         </div>
         <p id="env-dica"></p></div>
       <div class="card estado-card" data-tip="<b>Estado da aeronave</b> — Valores verdadeiros do modelo de voo, para comparar com o que os instrumentos indicam.">
@@ -203,8 +298,16 @@
 
 <script src="js/svg.js"></script>
 <script src="js/sim.js"></script>
+<script src="js/navdb.js"></script>
+<script src="js/nav.js"></script>
+<script src="js/fms.js"></script>
+<script src="js/cenarios.js"></script>
 <script src="js/gauges.js"></script>
 <script src="js/paineis.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/radios.js"></script>
+<script src="js/cdu.js"></script>
+<script src="js/mapa.js"></script>
 <script src="js/controls.js"></script>
 <script src="js/main.js"></script>
 </body>

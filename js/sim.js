@@ -269,7 +269,7 @@
   };
 
   function applyPreset(name) {
-    const p = PRESETS[name];
+    const p = Painel.sim.PRESETS[name]; // cenarios.js pode substituir a lista
     if (!p) return;
     if (p.pos) { state.lat = p.pos[0]; state.lon = p.pos[1]; }
     if (ambiente.terreno) state.env.terrain = ambiente.terreno(state.lat, state.lon);
@@ -281,6 +281,7 @@
     state.tanks = { l: 1800, c: 800, r: 1800 };
     Object.assign(state.sel, { hdg: p.heading, crs1: p.heading, crs2: p.heading, qnh: state.env.qnh, qnhStby: state.env.qnh }, p.sel);
     if (p.radios) for (const k in p.radios) Object.assign(state.radios[k], p.radios[k]);
+    if (p.depois) p.depois(state);
     controls.flapsCmd = p.flapsCmd;
     controls.gearDown = p.gearDown;
     controls.brakes = false;

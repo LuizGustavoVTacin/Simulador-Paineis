@@ -31,8 +31,16 @@ altitude, velocidade, atitude, motor etc. devem refletir de forma coerente nos i
 - `css/painel.css` – estilos do painel (extraídos do protótipo).
 - `js/svg.js` – utilitários SVG e matemáticos (`Painel.svg`, `Painel.util`).
 - `js/sim.js` – estado da aeronave, comandos e modelo de voo simplificado (`Painel.sim`).
+- `js/navdb.js` – base de navegação da região (aeroportos, pistas, ILS, VOR, DME, NDB, marcadores), relevo e variação magnética (`Painel.navdb`). Fontes no cabeçalho; não usar para navegação real.
+- `js/nav.js` – receptores VOR/ILS/DME/ADF/marcadores pela geometria; preenche `state.nav1/nav2/adf1/adf2/hsi/rmi/markers` (`Painel.nav`).
+- `js/fms.js` – lógica do FMS: plano, MOD/EXEC, direto-para, sequenciamento, DTK/desvio (`Painel.fms`, em `state.fms`).
+- `js/cenarios.js` – cenários em posições reais (substitui `Painel.sim.PRESETS`).
 - `js/gauges.js` – instrumentos; cada um expõe `update(state, dt)` e lê apenas `state`.
 - `js/paineis.js` – painéis que não são mostradores: janelas do piloto automático, lâmpadas e alertas, trem, quadro do instrutor (`Painel.paineis`).
+- `js/audio.js` – Morse e marcadores via Web Audio (`Painel.audio`).
+- `js/radios.js` – rádios do pedestal e escuta do painel de áudio (`Painel.radios`).
+- `js/cdu.js` – tela e teclas do CDU (`Painel.cdu`).
+- `js/mapa.js` – mapa SVG do instrutor (`Painel.mapa`).
 - `js/controls.js` – botões de ajuste (`data-knob`), teclado, barra de comandos e instrutor (`Painel.ui`).
 - `js/main.js` – abas, medidas da tela e laço de animação (física em passos fixos de 1/60 s; `Painel.loop`).
 - `testes.html` + `testes/` – testes sem dependências (também `node testes/rodar-node.js`). Rodar após mudar o modelo.
@@ -45,3 +53,5 @@ altitude, velocidade, atitude, motor etc. devem refletir de forma coerente nos i
 - Unidades: velocidade em nós (kt), altitude em pés, razão vertical em pés/min, QNH em hPa,
   combustível em kg, temperaturas em °C.
 - Ângulos SVG: 0° = 12 horas, sentido horário positivo (`Painel.svg.polar`).
+- `state.heading` é magnético; trajetória verdadeira = rumo + `state.varMag` (oeste negativo).
+- Desvios: `dev` positivo = curso à direita (agulha para a direita); `gsDev` positivo = rampa acima; `xtk` do FMS positivo = aeronave à direita da perna.

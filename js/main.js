@@ -45,10 +45,13 @@
   // os instrumentos são redesenhados uma vez por quadro, suavizados pelo tempo real decorrido.
   const DT = 1 / 60;
   const loop = Painel.loop = { pausado: false, escala: 1 };
-  let acc = 0, ultimo;
+  let acc = 0, ultimo, tMapa = 1;
   function redesenhar(s, dt) {
     (porAba[abaAtiva] || []).forEach(g => g.update(s, dt));
     Painel.paineis.update(s, dt);
+    Painel.radios.update();
+    Painel.cdu.update(dt);
+    if (abaAtiva === 'instrutor') { tMapa += dt; if (tMapa > 0.1) { tMapa = 0; Painel.mapa.update(); } }
   }
   function quadro(t) {
     const dtReal = ultimo === undefined ? 0 : Math.min(0.1, (t - ultimo) / 1000);
@@ -63,12 +66,16 @@
       }
       if (acc > DT) acc = 0; // computador lento: descarta o atraso em vez de acumular
     }
+    // Navegação: FMS e receptores a cada quadro (a posição muda pouco entre quadros).
+    Painel.fms.update(sim.state.fms, sim.state);
+    Painel.nav.update(sim.state);
+    Painel.audio.update(sim.state);
     redesenhar(sim.state, dtReal);
     Painel.ui.sincronizar();
     requestAnimationFrame(quadro);
   }
 
-  sim.applyPreset('aproximacao');
+  Painel.ui.aplicarCenario('aproximacao');
   redesenhar(sim.state, 10);
   requestAnimationFrame(quadro);
 

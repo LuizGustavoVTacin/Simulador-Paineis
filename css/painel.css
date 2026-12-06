@@ -417,3 +417,33 @@ body.pausado::after { content: "PAUSADO"; position: fixed; top: calc(var(--hdr-h
 table.estado td { font-family: Consolas, monospace; white-space: nowrap; }
 .estado-card { grid-column: 1 / -1; }
 table.estado td:first-child { font-family: inherit; color: var(--dim); }
+/* Seletores clicáveis nas janelas do HSI e do RMI */
+.seletor { cursor: pointer; }
+.seletor:hover .win { stroke: #ffb12b; }
+
+/* =================== Fase 2: navegação =================== */
+.cdu.foco { box-shadow: 0 0 0 2px #44c8f0, 0 0 18px #44c8f055; }
+.map-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+.map-head h3 { margin: 0; }
+.map-head .btn-row button { padding: 4px 9px; font-size: .78rem; }
+#mapa { flex: 1; min-height: 0; width: 100%; background: #0f1820; border-radius: 6px; cursor: grab; touch-action: none; user-select: none; }
+#mapa.repos { cursor: crosshair; outline: 2px solid #ffb12b; }
+#mapa text { font-family: Consolas, monospace; font-size: 11px; }
+.m-grade line { stroke: #1d2b38; stroke-width: 1; } .m-grade-t { fill: #3b5266; font-size: 10px !important; }
+.m-pista { stroke: #d8d8d8; stroke-width: 3; stroke-linecap: round; }
+.m-apt { fill: none; stroke: #6f8fa8; stroke-width: 1.5; } .m-apt-t { fill: #cfe3f2; font-weight: 700; }
+.m-ils { stroke: #36d15a; stroke-width: 1.5; stroke-dasharray: 6 4; opacity: .8; } .m-ils-t { fill: #36d15a; font-size: 10px !important; }
+.m-vor { fill: none; stroke: #44c8f0; stroke-width: 1.6; } .m-vor-t { fill: #44c8f0; }
+.m-ndb { fill: #c46be0; } .m-ndb-t { fill: #c46be0; font-size: 10px !important; }
+.m-rota { fill: none; stroke: #e040e0; stroke-width: 2; opacity: .6; } .m-rota-ativa { stroke: #ff6aff; stroke-width: 3; } .m-rota-t { fill: #ff8aff; }
+.m-alc1 { fill: #36d15a10; stroke: #36d15a; stroke-dasharray: 4 5; } .m-alc1l { stroke: #36d15a88; stroke-dasharray: 2 4; }
+.m-alc2 { fill: #44c8f010; stroke: #44c8f0; stroke-dasharray: 4 5; } .m-alc2l { stroke: #44c8f088; stroke-dasharray: 2 4; }
+.m-avi { fill: #ffb12b; stroke: #000; stroke-width: 1; } .m-avi-t { fill: #ffd27a; font-weight: 700; }
+.m-escala { stroke: #9aa0a6; stroke-width: 2; } .m-escala-t { fill: #9aa0a6; text-anchor: middle; }
+#p-ok { width: 100%; background: #2f7a3e; color: #fff; border: 1px solid #6fd384; border-radius: 4px; padding: 5px; cursor: pointer; }
+/* Estado da aeronave em duas colunas, para caber sem rolagem */
+table.estado { width: 100%; }
+table.estado tbody { display: grid; grid-template-columns: 1fr 1fr; column-gap: 28px; }
+table.estado tr { display: flex; justify-content: space-between; gap: 10px; border-bottom: 1px solid #ffffff10; }
+table.estado td { padding: 3px 0; }
+@media (max-width: 1500px) { table.estado tbody { grid-template-columns: 1fr; } }
