@@ -246,5 +246,7 @@ Pendências registradas:
   `ferramentas/baixar-tempo.py`); situações Amazônia, Sul, Nordeste e "à frente da aeronave"; células de chuva
   estimadas do METAR. **Rastro** da trajetória no mapa (`js/rastro.js`).
 - Conferido no navegador (Edge sem janela): tempo real em Brasília, células do METAR, rastro na curva, sem erros.
-- Pendente de decisão: GOES-19 (o produto de chuva parou de ser publicado em 02/11/2026; alternativa:
-  infravermelho + topo das nuvens, exige h5py e numpy no script de download).
+- **Satélite GOES-19** (aprovado pelo usuário): `ferramentas/goes.py` lê a banda 13 (infravermelho) e a altura do
+  topo das nuvens e gera células convectivas (núcleo < 221 K; 40–58 dBZ; uma por caixa de 0,5°). O produto de
+  estimativa de chuva parou de ser publicado em 02/11/2026, por isso o infravermelho. h5py e numpy só no script.
+  No modo real: células do satélite + METAR onde o satélite não cobre; radar consulta só as células a < 300 NM.

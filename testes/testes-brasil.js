@@ -59,4 +59,20 @@
     }
     T.aplicar('calmo');
   });
+
+  teste('Tempo real: células do satélite (quando há) + METAR só onde o satélite não cobre; radar usa as próximas', v => {
+    const T = Painel.tempo, s = Painel.sim.state;
+    if (!T.REAL) { v.ok(true, 'sem fotografia'); return; }
+    Object.assign(s, { lat: -15.87, lon: -47.92 }); T.aplicar('real');
+    const cel = s.tempo.celulas, sat = cel.filter(c => c.sat), met = cel.filter(c => c.metar);
+    if (T.GOES) {
+      v.igual(sat.length, T.GOES.celulas.length, 'todas as células do satélite');
+      v.ok(met.every(m => m.top <= 20000 || !sat.some(g => Painel.navdb.distRumo(m.lat, m.lon, g.lat, g.lon).d < 20)), 'METAR convectivo só fora das do satélite');
+      v.ok(sat.every(c => c.dbz >= 40 && c.dbz <= 58 && c.top >= 20000), 'intensidade e topo plausíveis');
+    }
+    v.ok(s.tempo.perto.length <= cel.length && s.tempo.perto.every(c => Painel.navdb.distRumo(s.lat, s.lon, c.lat, c.lon).d < 300 + c.r), 'células próximas');
+    const t0 = Date.now(); for (let i = 0; i < 20000; i++) T.dbz(s.lat + (i % 100) * 0.02, s.lon + (i / 100 | 0) * 0.02, 10000);
+    v.menor(Date.now() - t0, 1500, '20 mil consultas de refletividade (ms)');
+    T.aplicar('calmo');
+  });
 })();

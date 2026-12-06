@@ -106,11 +106,14 @@
     } else if (!fundo.childNodes.length) desenharFundo();
     while (vivo.firstChild) vivo.removeChild(vivo.firstChild);
     // Células de chuva do tempo (cor pela intensidade do núcleo, como no radar).
+    // Só as que aparecem na tela: com o satélite, são centenas no país.
     (s.tempo ? s.tempo.celulas : []).forEach(c => {
-      const [x, y] = xy(c.lat, c.lon), cor = Painel.radar.WX_COL(c.dbz) || '#1fbf3a';
+      const [x, y] = xy(c.lat, c.lon), rp = c.r * V.k;
+      if (x < -rp || x > W + rp || y < -rp || y > H + rp) return;
+      const cor = Painel.radar.WX_COL(c.dbz) || '#1fbf3a';
       el('circle', { cx: x, cy: y, r: c.r * V.k, class: 'm-cel', fill: cor, 'fill-opacity': 0.22 }, vivo);
       el('circle', { cx: x, cy: y, r: c.r * V.k * 0.45, class: 'm-cel', fill: cor, 'fill-opacity': 0.35 }, vivo);
-      if (V.k >= 2) t(vivo, x + c.r * V.k * 0.7, y - c.r * V.k * 0.7, `${c.dbz} dBZ · topo FL${Math.round(c.top / 1000) * 10}`, 'm-cel-t');
+      if (V.k >= (s.tempo.celulas.length > 60 ? 5 : 2)) t(vivo, x + c.r * V.k * 0.7, y - c.r * V.k * 0.7, `${c.dbz} dBZ · topo FL${Math.round(c.top / 1000) * 10}`, 'm-cel-t');
     });
     // Tráfego do TCAS: cor da classificação e altitude relativa em centenas de pés.
     (s.tcas ? s.tcas.alvos : []).forEach(a => {

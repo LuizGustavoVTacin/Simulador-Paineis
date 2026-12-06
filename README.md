@@ -96,6 +96,7 @@ mesmo estado: dá para mudar o curso, o rumo ou o radar numa e ver o resultado n
 - Receptores VOR, ILS (localizador + rampa), DME, ADF e marcadores calculados pela geometria
 - Identificação em **código Morse** com áudio real (Web Audio)
 - Declinação magnética pelo modelo magnético mundial (WMM2025) e relevo ETOPO1 (NOAA) de todo o país
+- Tempo real opcional: METAR e células de chuva estimadas pelo satélite GOES-19 (`python ferramentas/baixar-tempo.py`)
 
 **FMS e piloto automático**
 - Plano de voo no CDU, MOD/EXEC, direto-para, sequenciamento automático de pontos
