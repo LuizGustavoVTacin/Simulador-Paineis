@@ -1,0 +1,142 @@
+// Interface de comandos: botões de ajuste (data-knob), teclado, barra de comandos e painel do instrutor.
+// Escreve apenas em Painel.sim.controls (comandos de voo) e em state.sel / state.env (ajustes do piloto e do instrutor).
+(function () {
+  const sim = Painel.sim, s = sim.state, c = sim.controls;
+  const { clamp, mod } = Painel.util;
+  const $ = id => document.getElementById(id);
+
+  // ---------- Botões de ajuste ----------
+  // passo: clique; grande: com Shift; volta: valor circular (rumos e cursos).
+  const KNOBS = {
+    hdg: { passo: 1, grande: 10, volta: 360 },
+    crs1: { passo: 1, grande: 10, volta: 360 },
+    crs2: { passo: 1, grande: 10, volta: 360 },
+    ias: { passo: 1, grande: 10, min: 100, max: 340 },
+    alt: { passo: 100, grande: 1000, min: 0, max: 45000 },
+    vs: { passo: 100, grande: 500, min: -6000, max: 6000 },
+    qnh: { passo: 1, grande: 10, min: 950, max: 1050 },
+    qnhStby: { passo: 1, grande: 10, min: 950, max: 1050 },
+    dh: { passo: 10, grande: 50, min: 0, max: 2500 },
+  };
+  function girar(chave, dir, grande) {
+    const k = KNOBS[chave]; if (!k) return;
+    let v = s.sel[chave] + dir * (grande ? k.grande : k.passo);
+    if (k.volta) v = mod(v, k.volta);
+    else v = clamp(v, k.min, k.max);
+    s.sel[chave] = v;
+    sim.derived(); // o altímetro responde ao ajuste mesmo com a simulação pausada
+  }
+  const ladoDireito = (e, ev) => { const b = e.getBoundingClientRect(); return ev.clientX >= b.left + b.width / 2; };
+  document.addEventListener('click', ev => {
+    const e = ev.target.closest('[data-knob]'); if (!e) return;
+    girar(e.dataset.knob, ladoDireito(e, ev) ? 1 : -1, ev.shiftKey);
+  });
+  document.addEventListener('wheel', ev => {
+    const e = ev.target.closest('[data-knob]'); if (!e) return;
+    ev.preventDefault();
+    girar(e.dataset.knob, ev.deltaY < 0 ? 1 : -1, ev.shiftKey);
+  }, { passive: false });
+  document.querySelectorAll('[data-knob]').forEach(e => { e.setAttribute('title', 'Direita: aumenta · esquerda: diminui · Shift: passo maior · roda do mouse'); });
+
+  // ---------- Comandos de voo ----------
+  const FLAPS = [0, 10, 20, 30];
+  const setThrottle = v => { c.throttle = clamp(Math.round(v * 100) / 100, 0, 1); };
+  const flapStep = dir => {
+    const i = FLAPS.findIndex(f => f >= c.flapsCmd);
+    c.flapsCmd = FLAPS[clamp((i < 0 ? FLAPS.length - 1 : i) + dir, 0, FLAPS.length - 1)];
+  };
+  const toggleGear = () => { c.gearDown = !c.gearDown; };
+  const compensar = () => { sim.trim(); };
+  const pausar = () => { Painel.loop.pausado = !Painel.loop.pausado; };
+  const setTempo = x => { Painel.loop.escala = x; };
+
+  // ---------- Teclado ----------
+  // Manche e pedais são "de mola": enquanto a tecla está pressionada o comando vai a ±0,5 (±1 com Shift);
+  // ao soltar, volta a zero. No modelo, comando de profundor = razão de arfagem, então soltar mantém a atitude.
+  const held = new Set();
+  let forte = false, freioTecla = false;
+  const ignorar = ev => ev.ctrlKey || ev.altKey || ev.metaKey || /^(INPUT|SELECT|TEXTAREA)$/.test(ev.target.tagName);
+  const EIXOS = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'z', 'x'];
+  addEventListener('keydown', ev => {
+    if (ignorar(ev)) return;
+    const k = ev.key.length === 1 ? ev.key.toLowerCase() : ev.key;
+    forte = ev.shiftKey;
+    if (EIXOS.includes(k)) { held.add(k); ev.preventDefault(); return; }
+    switch (k) {
+      case 'PageUp': case '+': case '=': setThrottle(c.throttle + 0.05); break;
+      case 'PageDown': case '-': setThrottle(c.throttle - 0.05); break;
+      case 'f': flapStep(ev.shiftKey ? -1 : 1); break;
+      case 'g': if (!ev.repeat) toggleGear(); break;
+      case 'b': freioTecla = true; break;
+      case 't': if (!ev.repeat) compensar(); break;
+      case 'p': if (!ev.repeat) pausar(); break;
+      default: return;
+    }
+    ev.preventDefault();
+  });
+  addEventListener('keyup', ev => {
+    const k = ev.key.length === 1 ? ev.key.toLowerCase() : ev.key;
+    held.delete(k); forte = ev.shiftKey;
+    if (k === 'b') freioTecla = false;
+  });
+  addEventListener('blur', () => { held.clear(); freioTecla = false; });
+  let freioTravado = false;
+
+  // Chamado a cada passo da simulação, antes de sim.step.
+  function aplicar(dt) {
+    const g = forte ? 1 : 0.5;
+    const alvo = {
+      elevator: (held.has('ArrowDown') ? g : 0) - (held.has('ArrowUp') ? g : 0),
+      aileron: (held.has('ArrowRight') ? g : 0) - (held.has('ArrowLeft') ? g : 0),
+      rudder: (held.has('x') ? g : 0) - (held.has('z') ? g : 0),
+    };
+    for (const eixo in alvo) c[eixo] += clamp(alvo[eixo] - c[eixo], -4 * dt, 4 * dt);
+    c.brakes = freioTravado || freioTecla;
+  }
+
+  // ---------- Barra de comandos ----------
+  const thr = $('b-thr'), thrV = $('b-thr-v');
+  thr.addEventListener('input', () => setThrottle(thr.value / 100));
+  document.querySelectorAll('[data-flap]').forEach(b => b.addEventListener('click', () => { c.flapsCmd = +b.dataset.flap; }));
+  $('b-trem').addEventListener('click', toggleGear);
+  $('b-freio').addEventListener('click', () => { freioTravado = !freioTravado; });
+  $('b-pausa').addEventListener('click', pausar);
+  $('gear-lever').addEventListener('click', toggleGear);
+
+  // ---------- Instrutor ----------
+  const cen = $('cenarios');
+  cen.innerHTML = Object.entries(sim.PRESETS).map(([k, p]) => `<button data-cenario="${k}">${p.nome}</button>`).join('');
+  cen.addEventListener('click', ev => { const b = ev.target.closest('[data-cenario]'); if (b) aplicarCenario(b.dataset.cenario); });
+  $('sessao').addEventListener('click', ev => {
+    const b = ev.target.closest('button'); if (!b) return;
+    if (b.hasAttribute('data-pausa')) pausar(); else setTempo(+b.dataset.tempo);
+  });
+  document.querySelector('[data-acao="compensar"]').addEventListener('click', compensar);
+  const envQnh = $('env-qnh'), envTer = $('env-terrain');
+  envQnh.addEventListener('change', () => { s.env.qnh = clamp(Math.round(+envQnh.value || 1013), 950, 1050); sim.derived(); });
+  envTer.addEventListener('change', () => { s.env.terrain = clamp(+envTer.value || 0, 0, 15000); sim.derived(); });
+
+  function aplicarCenario(nome) {
+    freioTravado = false;
+    sim.applyPreset(nome);
+  }
+
+  // Mostra na interface o estado atual dos comandos (também quando mudam pelo teclado).
+  const setCls = (e, cls, on) => { if (e.classList.contains(cls) !== on) e.classList.toggle(cls, on); };
+  function sincronizar() {
+    const pct = Math.round(c.throttle * 100);
+    if (document.activeElement !== thr && +thr.value !== pct) thr.value = pct;
+    const t = pct + '%'; if (thrV.textContent !== t) thrV.textContent = t;
+    document.querySelectorAll('[data-flap]').forEach(b => setCls(b, 'on', +b.dataset.flap === c.flapsCmd));
+    const trem = c.gearDown ? 'TREM ▼' : 'TREM ▲'; if ($('b-trem').textContent !== trem) $('b-trem').textContent = trem;
+    setCls($('b-freio'), 'warn', c.brakes);
+    setCls(document.body, 'pausado', Painel.loop.pausado);
+    document.querySelectorAll('#sessao [data-tempo]').forEach(b => setCls(b, 'on', +b.dataset.tempo === Painel.loop.escala));
+    const sp = document.querySelector('#sessao [data-pausa]'); const tp = Painel.loop.pausado ? 'Continuar' : 'Pausar';
+    if (sp.textContent !== tp) sp.textContent = tp;
+    if (document.activeElement !== envQnh) envQnh.value = s.env.qnh;
+    if (document.activeElement !== envTer) envTer.value = s.env.terrain;
+  }
+
+  Painel.ui = Object.assign(Painel.ui || {}, { aplicar, sincronizar, aplicarCenario, girar });
+})();

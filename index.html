@@ -16,7 +16,7 @@
 <body>
 <header>
   <h1>Simulador de Painel Analógico</h1>
-  <span class="badge" id="status-badge">EM CONSTRUÇÃO · fase 0</span>
+  <span class="badge" id="status-badge">EM CONSTRUÇÃO · fase 1 de 7</span>
   <nav>
     <button class="active" data-tab="principal">Painel principal</button>
     <button data-tab="motores">Motores e sistemas</button>
@@ -26,19 +26,123 @@
   </nav>
 </header>
 
+<!-- ===================== PAINEL PRINCIPAL ===================== -->
 <section class="tab active" id="tab-principal">
-  <div class="panel em-construcao">
-    <h2>Painel principal</h2>
-    <p>Instrumentos de voo e painel do piloto automático, movidos pelo modelo de voo.</p>
-    <span class="fase">chega na fase 1 · piloto automático na fase 3</span>
+  <div class="panel">
+    <div class="fgp">
+      <div class="fgp-sec" data-tip="<b>CRS 1</b> — Seleciona o curso do NAV 1 (radial do VOR ou rumo do localizador). Gira a seta amarela do HSI do lado do comandante. <i>Clique à direita do botão para aumentar, à esquerda para diminuir (Shift = passo maior) ou use a roda do mouse.</i>">
+        <span class="lab">CRS 1</span><span class="seg" data-sel="crs1">---</span><span class="knob" data-knob="crs1"></span></div>
+      <div class="fgp-sec" data-tip="<b>FD</b> — Liga/desliga o diretor de voo (barras magenta no ADI). Com FD ligado e AP desligado, você pilota seguindo as barras. <i>(passa a funcionar na fase 3 do plano: piloto automático.)</i>">
+        <span class="lab">FD</span><span class="toggle">OFF</span></div>
+      <div class="fgp-sec" data-tip="<b>HDG</b> — Janela e botão do rumo selecionado (move o 'bug' laranja do HSI). O botão HDG ativa o modo de manter esse rumo. <i>Clique à direita do botão para aumentar, à esquerda para diminuir (Shift = passo maior) ou use a roda do mouse.</i>">
+        <span class="lab">HDG</span><span class="seg" data-sel="hdg">---</span><span class="knob" data-knob="hdg"></span></div>
+      <div class="fgp-sec" data-tip="<b>Modos laterais</b> — HDG: segue o rumo selecionado. NAV: intercepta e segue a radial do VOR. APP: aproximação (localizador + rampa de planeio). BC: rumo reverso do localizador. Luz verde = modo ativo. <i>(passa a funcionar na fase 3 do plano: piloto automático.)</i>">
+        <span class="lab">MODOS LATERAIS</span>
+        <div class="btns"><span class="btn">HDG</span><span class="btn">NAV</span><span class="btn">APP</span><span class="btn">BC</span></div></div>
+      <div class="fgp-sec" data-tip="<b>IAS</b> — Velocidade indicada a manter (modo IAS: o piloto automático controla a velocidade pela arfagem, em subida/descida). <i>Clique à direita do botão para aumentar, à esquerda para diminuir (Shift = passo maior) ou use a roda do mouse.</i>">
+        <span class="lab">IAS</span><span class="seg" data-sel="ias">---</span><div class="btns"><span class="knob sm" data-knob="ias"></span><span class="btn">IAS</span></div></div>
+      <div class="fgp-sec" data-tip="<b>ALT</b> — Altitude pré-selecionada (alvo). Na aproximação, coloca-se a altitude de arremetida. O botão ALT mantém a altitude atual. <i>Clique à direita do botão para aumentar, à esquerda para diminuir (Shift = passo maior) ou use a roda do mouse.</i>">
+        <span class="lab">ALT</span><span class="seg" data-sel="alt">---</span><div class="btns"><span class="knob sm" data-knob="alt"></span><span class="btn">ALT</span></div></div>
+      <div class="fgp-sec" data-tip="<b>VS</b> — Razão vertical a manter, ajustada pela roda. Em APP a rampa do ILS comanda a descida, então a janela fica em branco. <i>Clique à direita do botão para aumentar, à esquerda para diminuir (Shift = passo maior) ou use a roda do mouse.</i>">
+        <span class="lab">VS</span><span class="seg" data-sel="vs">---</span><div class="btns"><span class="knob sm" data-knob="vs"></span><span class="btn">VS</span></div></div>
+      <div class="fgp-sec" data-tip="<b>LNAV</b> — Navegação lateral pelo FMS: o piloto automático segue a rota programada no CDU (aba Pedestal). <i>(passa a funcionar na fase 3 do plano: piloto automático.)</i>">
+        <span class="lab">FMS</span><span class="btn">LNAV</span></div>
+      <div class="fgp-sec" data-tip="<b>AP / YD</b> — AP liga o piloto automático (que passa a seguir os modos). YD é o amortecedor de guinada, que coordena as curvas e reduz o 'balanço' da cauda. <i>(passa a funcionar na fase 3 do plano: piloto automático.)</i>">
+        <span class="lab">AP / YD</span><div class="btns"><span class="btn">AP</span><span class="btn">YD</span></div></div>
+      <div class="fgp-sec" data-tip="<b>CRS 2</b> — Curso do NAV 2, usado no HSI do lado do copiloto. <i>Clique à direita do botão para aumentar, à esquerda para diminuir (Shift = passo maior) ou use a roda do mouse.</i>">
+        <span class="lab">CRS 2</span><span class="seg" data-sel="crs2">---</span><span class="knob" data-knob="crs2"></span></div>
+    </div>
+
+    <div class="annun analog-only" data-tip="<b>Anunciador de modos do diretor de voo</b> — Mostra o que o FD/AP está fazendo agora: modo lateral (LOC), vertical (GS) e estado do AP. Verde = capturado/ativo; branco = armado (aguardando captura). <i>(passa a funcionar na fase 3 do plano: piloto automático.)</i>">
+      <span class="alamp">AP</span><span class="alamp">YD</span><span class="alamp">LOC</span><span class="alamp">GS</span><span class="alamp">ALT</span><span class="alamp">VS</span><span class="alamp">IAS</span><span class="alamp">LNAV</span>
+    </div>
+
+    <div class="main-layout analog-only">
+      <div class="side side-left">
+        <p class="section-title">INSTRUMENTOS DE RESERVA (independentes dos sistemas principais)</p>
+        <div class="sb-grid">
+          <figure class="inst small" id="sb-asi" data-tip="<b>Velocímetro de reserva</b> — Pneumático, ligado direto ao pitot/estática. Usado para comparação ou se os instrumentos principais falharem."><figcaption>Velocidade</figcaption></figure>
+          <figure class="inst small" id="sb-adi" data-tip="<b>Horizonte de reserva</b> — Giroscópio independente com bateria própria."><figcaption>Atitude</figcaption></figure>
+          <figure class="inst small" id="sb-alt" data-tip="<b>Altímetro de reserva</b> — Pneumático, com ajuste de QNH próprio (botão no canto inferior esquerdo)."><figcaption>Altitude</figcaption></figure>
+          <figure class="inst small" id="compass" data-tip="<b>Bússola magnética</b> — Não depende de eletricidade. Sofre erros em curvas e acelerações, por isso só é lida em voo reto e nivelado."><figcaption>Bússola</figcaption></figure>
+        </div>
+      </div>
+      <div class="center-grid">
+        <figure class="inst big" id="asi" data-tip="<b>Velocímetro com Mach</b> — Ponteiro: velocidade indicada (kt). Janela: número Mach. Ponteiro listrado vermelho/branco: velocidade máxima (Vmo/Mmo), que recua com a altitude. Triângulos laranja na borda: marcadores de velocidades de referência (ex.: Vref)."><figcaption>Velocímetro / Mach</figcaption></figure>
+        <figure class="inst big" id="adi" data-tip="<b>ADI</b> — Horizonte artificial com diretor de voo. Barras magenta: comando do FD (coloque o símbolo laranja nelas). Escala inferior: desvio do localizador; escala direita: desvio da rampa de planeio (diamante verde). Bola: derrapagem. Luz DH acende ao atingir a altura de decisão."><figcaption>ADI (atitude + diretor de voo)</figcaption></figure>
+        <figure class="inst big" id="alt" data-tip="<b>Altímetro servo</b> — Contador de tambor mostra a altitude (milhares grandes, centenas menores); o ponteiro dá uma volta a cada 1.000 ft. Janela inferior: ajuste do altímetro (QNH), ajustada pelo botão no canto inferior esquerdo (clique à direita/esquerda dele ou use a roda do mouse)."><figcaption>Altímetro (servo)</figcaption></figure>
+        <figure class="inst big" id="rmi" data-tip="<b>RMI</b> — Sem estação válida os ponteiros ficam estacionados nas 3 horas. Rosa dos ventos segue o rumo (como o HSI). Ponteiro 1 (verde, fino) e ponteiro 2 (amarelo, duplo) apontam para as estações sintonizadas; cada um pode ser comutado entre VOR e ADF. A ponta indica a marcação magnética PARA a estação; a cauda indica a radial em que você está."><figcaption>RMI (indicador radiomagnético)</figcaption></figure>
+        <figure class="inst big" id="hsi" data-tip="<b>HSI</b> — Sem um rádio sintonizado com sinal válido aparece a bandeira vermelha NAV e o desvio não deve ser usado (rádios: fase 2). Rosa giratória mostra o rumo. Seta amarela: curso selecionado; barra central: desvio lateral do curso (cada ponto = 2° no VOR, ~0,5° no LOC). Triângulo branco: TO/FROM. Bug laranja: rumo selecionado. Escala direita: rampa de planeio. Janelas: distância DME, curso, fonte (NAV1/NAV2/FMS) e velocidade no solo."><figcaption>HSI (situação horizontal)</figcaption></figure>
+        <figure class="inst big" id="ivsi" data-tip="<b>IVSI</b> — Variômetro instantâneo: razão de subida/descida em milhares de ft/min. Escala não linear (mais precisão perto de zero). 'Instantâneo' porque usa acelerômetros e não tem o atraso do variômetro comum."><figcaption>IVSI (velocidade vertical)</figcaption></figure>
+      </div>
+      <div class="side side-right">
+        <div class="mkr" data-tip="<b>Marcadores (MB)</b> — Acendem ao sobrevoar os rádio-faróis do ILS: O (azul, externo, ~4–7 NM), M (âmbar, médio), I (branco, interno). Cada um tem um tom de áudio próprio, ouvido via painel de áudio (MKR)."><div class="om" id="mk-o">O</div><div class="mm" id="mk-m">M</div><div class="im" id="mk-i">I</div></div>
+        <figure class="inst med" id="ra" data-tip="<b>Rádio-altímetro</b> — Altura real sobre o terreno (não sobre o nível do mar), de 0 a 2.500 ft. O marcador laranja é a altura de decisão (DH), ajustada pelo botão no canto; ao descer abaixo dela, acende a luz DH no ADI. Acima de 2.500 ft o ponteiro se esconde atrás da máscara."><figcaption>Rádio-altímetro</figcaption></figure>
+        <figure class="inst med" id="clock" data-tip="<b>Relógio</b> — Hora UTC (do relógio do computador). Em aviões dessa geração inclui cronômetro (ponteiro de segundos) para cronometrar procedimentos e esperas."><figcaption>Relógio (UTC)</figcaption></figure>
+      </div>
+    </div>
   </div>
 </section>
 
+<!-- ===================== MOTORES E SISTEMAS ===================== -->
 <section class="tab" id="tab-motores">
-  <div class="panel em-construcao">
-    <h2>Motores e sistemas</h2>
-    <p>Dois motores, combustível por tanque, óleo, vibração, flaps e trem de pouso.</p>
-    <span class="fase">chega na fase 1</span>
+  <div class="panel">
+    <div class="eng-layout analog-only">
+      <div>
+        <p class="section-title">MOTORES</p>
+        <div class="eng-grid">
+          <span></span><span class="hd">MOTOR 1</span><span class="hd">MOTOR 2</span>
+          <span class="rl">N1</span>
+          <figure class="inst small" id="n1-1" data-tip="<b>N1</b> — Rotação do fan/compressor de baixa (% do máximo). É o principal indicador de empuxo do motor a jato."></figure>
+          <figure class="inst small" id="n1-2" data-tip="<b>N1</b> — Rotação do fan/compressor de baixa do motor 2."></figure>
+          <span class="rl">EGT</span>
+          <figure class="inst small" id="egt-1" data-tip="<b>EGT</b> — Temperatura dos gases de escape (°C). Limite de linha vermelha protege a turbina."></figure>
+          <figure class="inst small" id="egt-2" data-tip="<b>EGT</b> — Temperatura dos gases de escape do motor 2."></figure>
+          <span class="rl">N2</span>
+          <figure class="inst small" id="n2-1" data-tip="<b>N2</b> — Rotação do compressor de alta (%). Importante na partida e para verificar o motor."></figure>
+          <figure class="inst small" id="n2-2" data-tip="<b>N2</b> — Rotação do compressor de alta do motor 2."></figure>
+          <span class="rl">FLUXO</span>
+          <figure class="inst small" id="ff-1" data-tip="<b>Fluxo de combustível</b> — Consumo instantâneo do motor em kg/h."></figure>
+          <figure class="inst small" id="ff-2" data-tip="<b>Fluxo de combustível</b> — Consumo instantâneo do motor 2 em kg/h."></figure>
+        </div>
+      </div>
+      <div>
+        <p class="section-title">ÓLEO E VIBRAÇÃO (ponteiros 1 e 2)</p>
+        <div class="oil-grid">
+          <figure class="inst small" id="oilp" data-tip="<b>Pressão do óleo</b> — Dois ponteiros, um por motor (marcados 1 e 2). Pressão baixa aciona alerta."><figcaption>Pressão óleo</figcaption></figure>
+          <figure class="inst small" id="oilt" data-tip="<b>Temperatura do óleo</b> — Um ponteiro por motor."><figcaption>Temp. óleo</figcaption></figure>
+          <figure class="inst small" id="oilq" data-tip="<b>Quantidade de óleo</b> — Em quartos (qt). Queda contínua em voo indica vazamento."><figcaption>Qtd. óleo</figcaption></figure>
+          <figure class="inst small" id="vib" data-tip="<b>Vibração</b> — Nível de vibração de cada motor (unidades relativas). Valores altos indicam dano ou desbalanceamento."><figcaption>Vibração</figcaption></figure>
+        </div>
+        <p class="section-title" style="margin-top:14px">COMBUSTÍVEL</p>
+        <div class="row">
+          <figure class="inst small" id="fq-l" data-tip="<b>Tanque esquerdo</b> — Quantidade em kg."><figcaption>Esquerdo</figcaption></figure>
+          <figure class="inst small" id="fq-c" data-tip="<b>Tanque central</b> — Quantidade em kg. Normalmente consumido primeiro."><figcaption>Central</figcaption></figure>
+          <figure class="inst small" id="fq-r" data-tip="<b>Tanque direito</b> — Quantidade em kg."><figcaption>Direito</figcaption></figure>
+        </div>
+      </div>
+      <div class="col">
+        <p class="section-title">ALERTAS</p>
+        <div class="master">
+          <div class="mw" id="mw" data-tip="<b>MASTER WARNING</b> — Pisca vermelho em situações que exigem ação imediata (fogo, estol, sobrevelocidade). Clique para reconhecer e apagar; acende de novo se surgir outro alerta.">ALERTA GERAL</div>
+          <div class="mc" id="mc" data-tip="<b>MASTER CAUTION</b> — Âmbar: algo exige atenção, mas não ação imediata. A causa aparece no painel abaixo. Clique para reconhecer.">ATENÇÃO GERAL</div>
+        </div>
+        <div class="warn-grid" data-tip="<b>Painel de alertas</b> — Cada lâmpada identifica a causa de um alerta. Apagadas = tudo normal.">
+          <span class="wl" data-w="fogo1">FOGO MOT 1</span><span class="wl" data-w="fogo2">FOGO MOT 2</span><span class="wl" data-w="estol">ESTOL</span><span class="wl" data-w="sobrevel">SOBREVELOC</span>
+          <span class="wl" data-w="poleo1">P ÓLEO 1</span><span class="wl" data-w="poleo2">P ÓLEO 2</span><span class="wl" data-w="comb">COMB BAIXO</span><span class="wl" data-w="trem">TREM</span>
+          <span class="wl" data-w="ger1">GERADOR 1</span><span class="wl" data-w="ger2">GERADOR 2</span><span class="wl" data-w="hid">HIDRÁULICO</span><span class="wl" data-w="altcab">ALT CABINE</span>
+        </div>
+        <div class="gear-flaps">
+          <div class="gear" data-tip="<b>Trem de pouso</b> — Três luzes verdes = trem embaixo e travado. Vermelho = em trânsito ou discordância com a alavanca. Apagado = recolhido. A alavanca sobe e desce o trem (clique nela ou tecla G).">
+            <div class="lever" id="gear-lever" title="Clique para subir/baixar o trem (tecla G)"></div>
+            <div class="gl-grid">
+              <span></span><div class="gl off" id="gl-n">NARIZ</div><span></span><div class="gl off" id="gl-e">ESQ</div><span></span><div class="gl off" id="gl-d">DIR</div>
+            </div>
+          </div>
+          <figure class="inst small" id="flaps" data-tip="<b>Flaps</b> — Posição dos flaps em graus. Mais flap = menor velocidade de estol e mais arrasto."><figcaption>Flaps</figcaption></figure>
+        </div>
+      </div>
+    </div>
   </div>
 </section>
 
@@ -59,16 +163,49 @@
 </section>
 
 <section class="tab" id="tab-instrutor">
-  <div class="panel em-construcao">
-    <h2>Instrutor</h2>
-    <p>Cenários prontos, mapa com a posição do avião, falhas e tempo.</p>
-    <span class="fase">cenários na fase 1 · mapa na fase 2 · falhas e tempo na fase 4</span>
+  <div class="ins">
+    <div class="card map-card" data-tip="<b>Mapa</b> — Mostrará a aeronave, aeroportos e estações, o alcance de cada rádio e a rota do FMS (fase 2 do plano).">
+      <h3>Mapa</h3><div class="fake-map">mapa com aeroportos e estações — fase 2</div></div>
+    <div class="ins-opts">
+      <div class="card" data-tip="<b>Cenários</b> — Coloca a aeronave numa situação pronta, já compensada (voo equilibrado), com as janelas do painel ajustadas.">
+        <h3>Cenários</h3>
+        <div class="cen-list" id="cenarios"></div></div>
+      <div class="card" data-tip="<b>Sessão</b> — Pausa e aceleração do tempo da simulação (atalho: P pausa).">
+        <h3>Sessão</h3>
+        <div class="btn-row" id="sessao"><button data-pausa>Pausar</button><button data-tempo="0.5">×0,5</button><button data-tempo="1" class="on">×1</button><button data-tempo="2">×2</button><button data-tempo="4">×4</button></div>
+        <p>Compensar (tecla T) equilibra a aeronave na velocidade e altitude atuais, como um piloto ajustando o compensador.</p>
+        <div class="btn-row"><button data-acao="compensar">Compensar</button></div></div>
+      <div class="card" data-tip="<b>Ambiente</b> — O QNH real é a pressão ao nível do mar no local. Se o ajuste do altímetro for diferente dele, o altímetro erra cerca de 27 ft por hPa. A elevação do terreno muda só o rádio-altímetro.">
+        <h3>Ambiente</h3>
+        <div class="grid2">
+          <label>QNH real (hPa)<input type="number" id="env-qnh" min="950" max="1050" step="1"></label>
+          <label>Elevação do terreno (ft)<input type="number" id="env-terrain" min="0" max="15000" step="50"></label>
+        </div>
+        <p id="env-dica"></p></div>
+      <div class="card estado-card" data-tip="<b>Estado da aeronave</b> — Valores verdadeiros do modelo de voo, para comparar com o que os instrumentos indicam.">
+        <h3>Estado da aeronave</h3>
+        <table class="estado" id="estado"></table></div>
+    </div>
   </div>
 </section>
+
+<footer id="barra">
+  <div id="cmd">
+    <button id="b-pausa" title="Pausar / continuar (P)">⏸</button>
+    <label class="thr" data-tip="<b>Potência</b> — Manete dos dois motores. Teclas: PageUp/PageDown ou + e −."><span>POT</span><input type="range" id="b-thr" min="0" max="100" step="1"><b id="b-thr-v"></b></label>
+    <span class="flp" data-tip="<b>Flaps</b> — Posições 0, 10, 20 e 30. Teclas: F estende, Shift+F recolhe."><span>FLAPS</span><button data-flap="0">0</button><button data-flap="10">10</button><button data-flap="20">20</button><button data-flap="30">30</button></span>
+    <button id="b-trem" data-tip="<b>Trem de pouso</b> — Tecla G.">TREM</button>
+    <button id="b-freio" data-tip="<b>Freios</b> — Clique para travar/soltar; ou segure a tecla B.">FREIO</button>
+    <button id="b-teclas" data-tip="<b>Teclado</b> — ↑/↓ picar/cabrar · ←/→ inclinar · Z/X leme · PageUp/PageDown ou +/− potência · F/Shift+F flaps · G trem · B freio · T compensar · P pausa. Shift nas setas = comando mais forte.">TECLAS</button>
+  </div>
+  <div id="tip">Passe o mouse sobre qualquer instrumento ou controle para ver a explicação.</div>
+</footer>
 
 <script src="js/svg.js"></script>
 <script src="js/sim.js"></script>
 <script src="js/gauges.js"></script>
+<script src="js/paineis.js"></script>
+<script src="js/controls.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>
