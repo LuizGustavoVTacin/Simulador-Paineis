@@ -72,6 +72,13 @@
       if (x < W * 0.2 || x > W * 0.8 || y < H * 0.2 || y > H * 0.8 || fundo.childNodes.length === 0) { V.lat = s.lat; V.lon = s.lon; desenharFundo(); }
     } else if (!fundo.childNodes.length) desenharFundo();
     while (vivo.firstChild) vivo.removeChild(vivo.firstChild);
+    // Células de chuva do tempo (cor pela intensidade do núcleo, como no radar).
+    (s.tempo ? s.tempo.celulas : []).forEach(c => {
+      const [x, y] = xy(c.lat, c.lon), cor = Painel.radar.WX_COL(c.dbz) || '#1fbf3a';
+      el('circle', { cx: x, cy: y, r: c.r * V.k, class: 'm-cel', fill: cor, 'fill-opacity': 0.22 }, vivo);
+      el('circle', { cx: x, cy: y, r: c.r * V.k * 0.45, class: 'm-cel', fill: cor, 'fill-opacity': 0.35 }, vivo);
+      if (V.k >= 2) t(vivo, x + c.r * V.k * 0.7, y - c.r * V.k * 0.7, `${c.dbz} dBZ · topo FL${Math.round(c.top / 1000) * 10}`, 'm-cel-t');
+    });
     // Alcance (linha de visada) das estações sintonizadas nos NAV 1 e 2.
     [['nav1', 'm-alc1'], ['nav2', 'm-alc2']].forEach(([k, cls]) => {
       const r = s[k]; if (!r || !r.st) return;
@@ -94,7 +101,16 @@
     const [x, y] = xy(s.lat, s.lon);
     const g = el('g', { transform: `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${s.trk.toFixed(1)})` }, vivo);
     el('path', { d: 'M0 -11 L2 -4 L10 1 L10 3 L2 1 L1.5 7 L5 10 L5 11.5 L0 10.5 L-5 11.5 L-5 10 L-1.5 7 L-2 1 L-10 3 L-10 1 L-2 -4 Z', class: 'm-avi' }, g);
-    t(vivo, x + 14, y + 4, `${Math.round(s.altitude / 100) * 100} ft · ${Math.round(s.gs)} kt`, 'm-avi-t');
+    t(vivo, x + 14, y + 4, `${Math.round(s.altitude / 100) * 100} ft · ${Math.round(s.gs)} kt` +
+      (s.windSpd >= 1 ? ` · vento ${String(Math.round(s.windDir) || 360).padStart(3, '0')}/${Math.round(s.windSpd)}` : ''), 'm-avi-t');
+    // Onde o FMS "acha" que a aeronave está (fusão de sensores), quando difere da posição verdadeira.
+    const fu = s.sens && s.sens.fusao;
+    if (fu && fu.erro > 0.05) {
+      const [fx, fy] = xy(fu.lat, fu.lon);
+      el('line', { x1: x, y1: y, x2: fx, y2: fy, class: 'm-fms-l' }, vivo);
+      el('path', { d: `M${fx} ${fy - 7} L${fx + 7} ${fy} L${fx} ${fy + 7} L${fx - 7} ${fy} Z`, class: 'm-fms' }, vivo);
+      t(vivo, fx + 10, fy + 14, `FMS (${fu.fonte}) · erro ${fu.erro.toFixed(2).replace('.', ',')} NM`, 'm-rota-t');
+    }
   }
 
   // ---------- Interação ----------

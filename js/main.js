@@ -51,6 +51,7 @@
     Painel.paineis.update(s, dt);
     Painel.radios.update();
     Painel.cdu.update(dt);
+    Painel.abaSensores.update(dt);
     if (abaAtiva === 'instrutor') { tMapa += dt; if (tMapa > 0.1) { tMapa = 0; Painel.mapa.update(); } }
   }
   function quadro(t) {
@@ -65,6 +66,7 @@
         Painel.ap.step(sim.state, sim.controls, DT, Painel.ui.aplicar(DT));
         sim.step(DT);
         sim.warnings();
+        Painel.sensores.update(sim.state, DT);
         acc -= DT;
       }
       if (acc > DT) acc = 0; // computador lento: descarta o atraso em vez de acumular
@@ -72,6 +74,7 @@
     // Pausado ou entre passos: mantém a navegação em dia para os mostradores (ajustes de curso, sintonia).
     Painel.fms.update(sim.state.fms, sim.state);
     Painel.nav.update(sim.state);
+    Painel.sensores.indicados(sim.state); // ajustes feitos com a simulação pausada (ex.: QNH)
     Painel.audio.update(sim.state);
     redesenhar(sim.state, dtReal);
     Painel.ui.sincronizar();

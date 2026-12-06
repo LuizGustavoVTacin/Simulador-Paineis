@@ -2,8 +2,10 @@
 (function () {
   const sim = Painel.sim, s = sim.state, c = sim.controls, db = Painel.navdb, nav = Painel.nav, fms = Painel.fms, ap = Painel.ap;
   const { angDiff } = Painel.util;
+  // Região real, ar calmo (o vento tem testes próprios) e sem falhas.
   const teste = (nome, fn) => MiniTeste.teste(nome, v => {
-    Object.assign(sim.ambiente, { terreno: db.terreno, varMag: db.varMag });
+    Object.assign(sim.ambiente, { terreno: db.terreno, varMag: db.varMag }, Painel.tempo.ambiente);
+    Painel.tempo.aplicar('calmo'); s.falhas = {};
     fn(v);
   });
 
@@ -15,6 +17,7 @@
       fms.update(s.fms, s); nav.update(s);
       ap.step(s, c, dt, false);
       sim.step(dt); sim.warnings();
+      Painel.sensores.update(s, dt);
       if (n % 60 === 0 && cada) cada(t);
       if (ate && ate()) return t;
     }
@@ -24,7 +27,7 @@
     Object.assign(c, { throttle: 0, elevator: 0, aileron: 0, rudder: 0, flapsCmd: 0, gearDown: false, brakes: false });
     sim.applyPreset(nome);
     ap.reset(s);
-    fms.update(s.fms, s); nav.update(s);
+    nav.update(s); Painel.sensores.reset(s); fms.update(s.fms, s); nav.update(s);
   }
   const ilsDe = id => db.ils.find(x => x.id === id);
 

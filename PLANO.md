@@ -26,8 +26,8 @@ conteúdo e é promovido aos poucos para o app, sem reescrever do zero.
 | 1 | Núcleo vivo | Painel principal e motores analógicos movidos pelo modelo de voo | 0 | ✅ concluída |
 | 2 | Navegação | Posição, base de navegação, rádios VOR/ILS/DME/ADF, Morse, seletor HSI/RMI, FMS que voa a rota, mapa | 1 | ✅ concluída |
 | 3 | Piloto automático | HDG, NAV/LNAV, LOC, ALT, VS, IAS, GS; diretor de voo; modos armados/capturados | 2 | ✅ concluída |
-| 4 | Sensores, falhas e tempo | Erros de GPS/IRS/AHRS/DME-DME, fusão/ANP, card de falhas, tempo "verdade", radar na posição real | 2 | ⏳ próxima |
-| 5 | Glass vivo | PFD, ND (mapa, radar, TCAS), EICAS com alertas reais, sinóticos | 3 e 4 | |
+| 4 | Sensores, falhas e tempo | Erros de GPS/IRS/AHRS/DME-DME, fusão/ANP, card de falhas, tempo "verdade", radar na posição real | 2 | ✅ concluída |
+| 5 | Glass vivo | PFD, ND (mapa, radar, TCAS), EICAS com alertas reais, sinóticos | 3 e 4 | ⏳ próxima |
 | 6 | Tutorial e educativo | Verificações lendo o estado; 7 atividades "em breve"; fichas com valores ao vivo | 2 a 5 | |
 | 7 | Revisão e polimento | Revisão técnica das fichas, desempenho, acessibilidade, cenários salvos, auditoria das regras do CLAUDE.md | todas | |
 
@@ -119,3 +119,35 @@ Pendências registradas para fases futuras:
 
 Pendências registradas:
 - Autoacelerador, VNAV e arremetida (TOGA) não estão no escopo.
+
+## Fase 4: sensores, falhas e tempo (concluída)
+
+1. `tempo.js`: tempo "verdade" definido pelo instrutor (`s.tempo`).
+   - Vento em duas camadas (superfície até 2.000 ft AGL; altitude a partir do FL200), interpolado entre elas.
+   - Desvio da ISA: muda TAS, Mach, temperatura externa e a isoterma de 0 °C.
+   - Células de chuva em posições reais (conjuntos: calmo, bom tempo, trovoadas em Guarulhos, frente fria SP–RJ),
+     com turbulência dentro das fortes.
+   - Litoral aproximado (mar × terra) e relevo em cache, para o radar.
+2. `sim.js`: trajetória e GS com vento (deriva), TAS/Mach com temperatura, motor apagado (N1 em moinho,
+   guinada e bola pela assimetria), fogo (EGT sobe e lâmpada FOGO), compensar com um motor só.
+3. `sensores.js`:
+   - GPS (céu com satélites, HDOP, RAIM), IRS (OFF/ALIGN/NAV/ATT, alinhamento de 10 min parado, deriva com
+     Schuler), AHRS (escravizado/livre, SLEW, magnetômetro), DME/DME (varredura e geometria), VOR/DME,
+     TACAN (canal pareado com o NAV 2).
+   - Fusão: melhor fonte por ANP, IRS segura a posição sem atualização, estima sem nada; RNP por fase
+     (rota 2, terminal 1, aproximação 0,3) e UNABLE RNP (também no CDU).
+   - O FMS e o LNAV voam a posição ESTIMADA (`s.posFms`); o mapa mostra a diferença para a verdadeira.
+   - Valores indicados (`s.ind`): pitot e estática obstruídos afetam velocímetro, altímetro e variômetro
+     principais; a reserva continua certa. AHRS em pane: bandeiras ATT/HDG, AP e FD saem.
+4. AP: modos de navegação seguem a TRAJETÓRIA (corrigem a deriva sozinhos); HDG usa o rumo do AHRS; IAS usa a
+   velocidade indicada.
+5. `radar.js` + aba "Radar e sensores": radar do protótipo enxergando o tempo na posição real (eco de solo/mar,
+   atenuação, isoterma, vista lateral), figuras e valores ao vivo dos sensores, botões do IRS e do AHRS.
+6. Instrutor: cards Tempo e Falhas (15 falhas), linhas de vento/temperatura e fusão no quadro de estado,
+   células e posição do FMS no mapa.
+7. Testes: 23 novos (74 no total).
+
+Pendências registradas:
+- Tempo real (METAR ao vivo, opcional) não foi feito: exigiria um serviço externo; continua desligado.
+- Procedimento de fogo (punho, corte de combustível) e alertas de motor ficam para o EICAS (fase 5).
+- Erro de temperatura do altímetro (dia frio) não simulado.

@@ -31,6 +31,10 @@
     // Derivados (calculados a cada passo): velocidade verdadeira, Mach, velocidade no solo,
     // altura sobre o terreno e altitudes indicadas pelos altímetros principal e de reserva.
     tas: 0, mach: 0, gs: 0, ra: 0, altInd: 0, altIndStby: 0,
+    // Ar externo no ponto da aeronave: temperatura estática (°C), vento (de onde sopra, verdadeiro, kt) e deriva (°).
+    sat: 15, windDir: 0, windSpd: 0, drift: 0,
+    // Falhas ativas (card de falhas do instrutor; efeitos em sim.js, nav.js e sensores.js).
+    falhas: {},
     eng: [motor(), motor()],
     tanks: { l: 1800, c: 800, r: 1800 }, fuelQty: 4400, fuelFlow: 0,
     flaps: 0, gearPos: 0, aoa: 0, stall: false,
@@ -51,7 +55,8 @@
 
   // Ambiente externo, fornecido pela base de navegação quando carregada (navdb.js):
   // variação magnética e elevação do terreno em função da posição. Sem ela: variação 0 e terreno de env.terrain.
-  const ambiente = { varMag: null, terreno: null };
+  // Também (tempo.js): vento(lat, lon, alt, terreno) → { dir, vel }, isaDev() → °C e turbulencia(lat, lon, alt) → 0..1.
+  const ambiente = { varMag: null, terreno: null, vento: null, isaDev: null, turbulencia: null };
 
   // Comandos do piloto. elevator > 0 = cabrar; aileron > 0 = rolar à direita; rudder > 0 = direita.
   const controls = {
@@ -60,11 +65,26 @@
   };
 
   const lapse = alt => clamp(1 - alt / 80000, 0.3, 1);
-  const tasFactor = alt => 1 + 0.02 * Math.max(0, alt) / 1000;
+  const isaDev = () => ambiente.isaDev ? ambiente.isaDev() : 0;
+  // Temperatura absoluta (K) na ISA e com o desvio do dia. Ar mais quente é menos denso: mais TAS para a mesma IAS.
+  const tIsa = alt => Math.max(216.65, 288.15 - 1.9812 * Math.max(0, alt) / 1000);
+  const tasFactor = (alt, dev = 0) => (1 + 0.02 * Math.max(0, alt) / 1000) * Math.sqrt((tIsa(alt) + dev) / tIsa(alt));
 
-  function speedOfSound(alt) {
-    const h = clamp(alt, 0, 36089);
-    return 661.5 * Math.sqrt(1 - 6.875e-6 * h);
+  function speedOfSound(alt, dev = 0) {
+    return 38.967854 * Math.sqrt(tIsa(alt) + dev);
+  }
+
+  // Velocidade no solo e trajetória verdadeira: vetor do ar (rumo verdadeiro, TAS horizontal) + vento.
+  // No solo o vento não arrasta a aeronave (as rodas mandam).
+  function vetorSolo(s, tasH, noSolo) {
+    const hdgT = mod(s.heading + s.varMag, 360);
+    const w = !noSolo && ambiente.vento ? ambiente.vento(s.lat, s.lon, s.altitude, s.env.terrain) : { dir: 0, vel: 0 };
+    s.windDir = w.dir; s.windSpd = w.vel;
+    const n = tasH * Math.cos(hdgT * D2R) - w.vel * Math.cos(w.dir * D2R);
+    const e = tasH * Math.sin(hdgT * D2R) - w.vel * Math.sin(w.dir * D2R);
+    const gs = Math.hypot(n, e), trk = gs > 0.5 ? mod(Math.atan2(e, n) * R2D, 360) : hdgT;
+    s.drift = mod(trk - hdgT + 180, 360) - 180;
+    return { gs, trk };
   }
 
   // Velocidade máxima operacional indicada (limitada por Vmo e Mmo).
@@ -106,6 +126,7 @@
   // (Alimentação cruzada e falhas de bomba chegam nas próximas fases.)
   const feedTank = i => state.tanks.c > 0 ? 'c' : (i === 0 ? 'l' : 'r');
 
+  let turbT = 0;
   const approach = (cur, target, dt, tau) => cur + (target - cur) * Math.min(1, dt / tau);
   const approachLinear = (cur, target, maxStep) => cur + clamp(target - cur, -maxStep, maxStep);
 
@@ -124,11 +145,14 @@
 
     // Motores
     let thrust = 0;
+    const empuxos = [];
     s.eng.forEach((e, i) => {
-      const tk = feedTank(i), fuelOk = s.tanks[tk] > 0;
-      const n1Cmd = fuelOk ? K.IDLE_N1 + (100 - K.IDLE_N1) * c.throttle + i * 0.2 : 0;
+      // Motor apagado (falha do instrutor) = sem combustível: N1 cai até a rotação de "moinho" pelo vento relativo.
+      const tk = feedTank(i), apagado = !!s.falhas['motor' + (i + 1)], fuelOk = s.tanks[tk] > 0 && !apagado;
+      const n1Cmd = fuelOk ? K.IDLE_N1 + (100 - K.IDLE_N1) * c.throttle + i * 0.2 : Math.min(12, s.ias / 25);
       e.n1 = approach(e.n1, n1Cmd, dt, e.n1 < n1Cmd ? 2.5 : 1.8);
       const et = engineTargets(e.n1, fuelOk, i);
+      if (s.falhas['fogo' + (i + 1)]) et.egt += 220; // fogo: temperatura dos gases sobe muito
       e.n2 = approach(e.n2, et.n2, dt, 2);
       e.egt = approach(e.egt, et.egt, dt, 3);
       e.oilP = approach(e.oilP, et.oilP, dt, 1.5);
@@ -137,8 +161,10 @@
       e.running = fuelOk && e.n2 > 50;
       e.ff = fuelOk ? fuelFlowAt(e.n1, s.altitude) / 2 : 0;
       s.tanks[tk] = Math.max(0, s.tanks[tk] - e.ff / 3600 * dt);
-      thrust += thrustAt(e.n1, s.altitude) / 2;
+      const ti = fuelOk ? thrustAt(e.n1, s.altitude) / 2 : 0;
+      empuxos.push(ti); thrust += ti;
     });
+    const assimetria = empuxos[1] - empuxos[0]; // > 0: motor 2 empurra mais → nariz vai para a esquerda
     s.fuelFlow = s.eng[0].ff + s.eng[1].ff;
     s.fuelQty = tankTotal(s.tanks);
 
@@ -151,6 +177,13 @@
     } else {
       s.roll = clamp(s.roll + c.aileron * 40 * dt, -80, 80);
       s.pitch = clamp(s.pitch + pitchRate * dt, -30, 30);
+      // Turbulência dentro de células fortes: sacudidas de atitude (somas de senos, sem acaso, para ser repetível).
+      const tb = ambiente.turbulencia ? ambiente.turbulencia(s.lat, s.lon, s.altitude) : 0;
+      if (tb > 0) {
+        turbT += dt;
+        s.roll += tb * 6 * (Math.sin(turbT * 2.1) + 0.6 * Math.sin(turbT * 5.3 + 1)) * dt;
+        s.pitch += tb * 3 * (Math.sin(turbT * 1.7 + 2) + 0.5 * Math.sin(turbT * 4.1)) * dt;
+      }
     }
 
     // Aerodinâmica
@@ -173,7 +206,7 @@
     s.ias = Math.max(0, s.ias + accel * dt);
 
     // Vertical
-    const tas = s.ias * tasFactor(s.altitude);
+    const tas = s.ias * tasFactor(s.altitude, isaDev());
     const vsTrue = tas * 101.27 * Math.sin(gamma * D2R); // pés/min
     s.altitude = Math.max(solo, s.altitude + vsTrue / 60 * dt);
     s.vs = s.altitude <= solo && vsTrue < 0 ? 0 : vsTrue;
@@ -181,18 +214,21 @@
     // Rumo, curva e derrapagem
     const vms = Math.max(tas, 60) * 0.5144;
     const bankTurn = onGround ? 0 : 9.81 * Math.tan(s.roll * D2R) / vms * R2D;
-    const yaw = c.rudder * (onGround ? 15 * Math.min(1, s.ias / 30) : 3);
+    // Guinada: leme e, em voo, assimetria de empuxo (um motor parado puxa o nariz para o lado dele).
+    const yaw = c.rudder * (onGround ? 15 * Math.min(1, s.ias / 30) : 3) - (onGround ? 0 : assimetria * 0.5);
     s.turnRate = bankTurn + yaw;
     s.heading = mod(s.heading + s.turnRate * dt, 360);
 
     // Posição: avança pela trajetória verdadeira com a velocidade no solo (1 NM = 1/60 de grau de latitude).
     s.varMag = ambiente.varMag ? ambiente.varMag(s.lat, s.lon) : 0;
-    s.trk = mod(s.heading + s.varMag, 360);
-    const gsNow = tas * Math.cos(gamma * D2R), nm = gsNow * dt / 3600;
+    const vg = vetorSolo(s, tas * Math.cos(gamma * D2R), onGround);
+    s.trk = vg.trk;
+    const nm = vg.gs * dt / 3600;
     s.lat += nm * Math.cos(s.trk * D2R) / 60;
     s.lon += nm * Math.sin(s.trk * D2R) / 60 / Math.max(0.2, Math.cos(s.lat * D2R));
-    // Guinada adversa: o aileron sozinho desloca a bola para o lado da curva; o amortecedor de guinada (YD) a anula.
-    s.slip = onGround ? 0 : clamp(-c.rudder * 0.9 + (c.yd ? 0 : c.aileron * 0.6), -1, 1);
+    // Bola: leme, guinada adversa do aileron (o amortecedor de guinada, YD, a anula) e assimetria de empuxo
+    // (a bola vai para o lado do motor bom: "pise na bola").
+    s.slip = onGround ? 0 : clamp(-c.rudder * 0.9 + (c.yd ? 0 : c.aileron * 0.6) + assimetria * 0.15, -1, 1);
 
     // Fator de carga
     if (onGround) s.gLoad = 1;
@@ -206,11 +242,13 @@
   // Grandezas derivadas do estado (também usadas após trim/preset).
   function derived() {
     const s = state;
-    s.tas = s.ias * tasFactor(s.altitude);
-    s.mach = s.tas / speedOfSound(s.altitude);
-    s.gs = s.tas; // sem vento por enquanto (vento chega com o tempo, na fase 4)
+    const dev = isaDev();
+    s.tas = s.ias * tasFactor(s.altitude, dev);
+    s.mach = s.tas / speedOfSound(s.altitude, dev);
+    s.sat = tIsa(s.altitude) + dev - 273.15;
     s.varMag = ambiente.varMag ? ambiente.varMag(s.lat, s.lon) : 0;
-    s.trk = mod(s.heading + s.varMag, 360);
+    const v = vetorSolo(s, s.tas, s.altitude <= s.env.terrain + 0.01);
+    s.gs = v.gs; s.trk = v.trk;
     s.ra = Math.max(0, s.altitude - s.env.terrain);
     // Altímetro barométrico: cada hPa de diferença entre o ajuste e o QNH real ≈ 27 ft.
     s.altInd = s.altitude + (s.sel.qnh - s.env.qnh) * 27;
@@ -241,13 +279,14 @@
       const aoa = Math.min(aoaRequired(s.ias, 0, s.flaps), K.AOA_MAX);
       s.pitch = aoa;
       const drag = dragAt(s.ias, aoa, s.flaps, s.gearPos);
-      const r = clamp(Math.pow(drag / (K.THRUST_MAX * lapse(s.altitude)), 2 / 3), 0, 1);
+      const bons = s.eng.filter((e, i) => !s.falhas['motor' + (i + 1)]).length || 1; // um motor apagado: o outro faz tudo
+      const r = clamp(Math.pow(drag / (K.THRUST_MAX * lapse(s.altitude) * bons / 2), 2 / 3), 0, 1);
       c.throttle = r;
       n1 = K.IDLE_N1 + (100 - K.IDLE_N1) * r;
     }
     s.eng.forEach((e, i) => {
-      const fuelOk = s.tanks[feedTank(i)] > 0;
-      e.n1 = fuelOk ? n1 + i * 0.2 : 0;
+      const fuelOk = s.tanks[feedTank(i)] > 0 && !s.falhas['motor' + (i + 1)];
+      e.n1 = fuelOk ? n1 + i * 0.2 : Math.min(12, s.ias / 25);
       Object.assign(e, engineTargets(e.n1, fuelOk, i));
       e.running = fuelOk && e.n2 > 50;
       e.ff = fuelOk ? fuelFlowAt(e.n1, s.altitude) / 2 : 0;

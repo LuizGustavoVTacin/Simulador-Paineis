@@ -128,6 +128,7 @@
     if (s.altitude > s.env.terrain + 50 && s.ias < 120) s.ias = 160;
     Painel.ap.reset(s); // altitude e rumo mudaram de repente: os modos não valem mais
     sim.trim();
+    Painel.sensores.reset(s, { tNav: s.sens.irs.tNav }); // sensores "reposicionados" junto (o IRS mantém o tempo em NAV)
     Painel.nav.update(s);
   }
   $('p-ok').addEventListener('click', () => {
@@ -155,11 +156,52 @@
     Painel.nav.update(s);
   });
 
+  // ---------- Tempo ----------
+  const tPreset = $('t-preset'), tIn = { isa: $('t-isa'), sd: $('t-sd'), sv: $('t-sv'), ad: $('t-ad'), av: $('t-av') };
+  tPreset.innerHTML = Object.entries(Painel.tempo.PRESETS).map(([k, p]) => `<option value="${k}">${p.nome}</option>`).join('');
+  tPreset.addEventListener('change', () => { Painel.tempo.aplicar(tPreset.value); sim.derived(); });
+  const num = (e, a, b, def = 0) => clamp(Math.round(+e.value || def), a, b);
+  Object.values(tIn).forEach(e => e.addEventListener('change', () => {
+    const T = s.tempo;
+    T.isaDev = num(tIn.isa, -30, 30);
+    T.vento.sup = { dir: mod(num(tIn.sd, 0, 360), 360), vel: num(tIn.sv, 0, 80) };
+    T.vento.alt = { dir: mod(num(tIn.ad, 0, 360), 360), vel: num(tIn.av, 0, 150) };
+    sim.derived();
+  }));
+  function sincronizarTempo() {
+    const T = s.tempo, v = { isa: T.isaDev, sd: T.vento.sup.dir, sv: T.vento.sup.vel, ad: T.vento.alt.dir, av: T.vento.alt.vel };
+    for (const k in tIn) if (document.activeElement !== tIn[k] && +tIn[k].value !== v[k]) tIn[k].value = v[k];
+    if (tPreset.value !== T.preset) tPreset.value = T.preset;
+    const n = T.celulas.length, info = n ? `${n} células de chuva (veja o mapa e o radar). Isoterma de 0 °C a ${Math.round(Painel.tempo.isoterma0() / 100) * 100} ft.` : 'Sem células de chuva.';
+    if ($('t-info').textContent !== info) $('t-info').textContent = info;
+  }
+
+  // ---------- Falhas ----------
+  const caixa = $('falhas');
+  let grupo = '';
+  caixa.innerHTML = Painel.sensores.FALHAS.map(f => {
+    const h = f.grupo !== grupo ? `<h4>${(grupo = f.grupo)}</h4>` : '';
+    return `${h}<label><input type="checkbox" data-falha="${f.k}">${f.nome}</label>`;
+  }).join('');
+  caixa.addEventListener('change', ev => {
+    const e = ev.target.closest('[data-falha]'); if (!e) return;
+    if (e.checked) s.falhas[e.dataset.falha] = true; else delete s.falhas[e.dataset.falha];
+  });
+  $('f-limpar').addEventListener('click', () => { s.falhas = {}; });
+  function sincronizarFalhas() {
+    caixa.querySelectorAll('[data-falha]').forEach(e => {
+      const on = !!s.falhas[e.dataset.falha];
+      if (e.checked !== on) e.checked = on;
+      setCls(e.parentNode, 'on', on);
+    });
+  }
+
   function aplicarCenario(nome) {
     freioTravado = false;
     sim.applyPreset(nome);
     Painel.ap.reset(s);
     Painel.nav.update(s);
+    Painel.sensores.reset(s, { tNav: sim.PRESETS[nome].solo ? 0 : 2700 });
   }
 
   // Mostra na interface o estado atual dos comandos (também quando mudam pelo teclado).
@@ -177,6 +219,7 @@
     if (sp.textContent !== tp) sp.textContent = tp;
     if (document.activeElement !== envQnh) envQnh.value = s.env.qnh;
     const ter = Math.round(s.env.terrain) + ' ft'; if (envTer.value !== ter) envTer.value = ter;
+    if (document.getElementById('tab-instrutor').classList.contains('active')) { sincronizarTempo(); sincronizarFalhas(); }
   }
 
   Painel.ui = Object.assign(Painel.ui || {}, { aplicar, sincronizar, aplicarCenario, girar, posicionar });

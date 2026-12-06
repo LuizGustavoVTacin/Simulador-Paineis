@@ -12,7 +12,9 @@
   // Ponto de partida conhecido: zera falhas de testes anteriores e aplica um cenário.
   function cenario(nome) {
     Object.assign(c, { throttle: 0, elevator: 0, aileron: 0, rudder: 0, flapsCmd: 0, gearDown: false, brakes: false });
-    Object.assign(sim.ambiente, { terreno: null, varMag: null }); // modelo puro, sem a base de navegação
+    // Modelo puro: sem a base de navegação nem o tempo (vento, temperatura e turbulência).
+    Object.assign(sim.ambiente, { terreno: null, varMag: null, vento: null, isaDev: null, turbulencia: null });
+    s.falhas = {};
     Object.assign(s.env, { qnh: 1013, terrain: 0 });
     const reais = sim.PRESETS;
     sim.PRESETS = GENERICOS; sim.applyPreset(nome); sim.PRESETS = reais;
@@ -111,11 +113,12 @@
     v.igual(s.vs, 0, 'razão vertical');
   });
 
-  teste('Sem combustível o motor para', v => {
+  teste('Sem combustível o motor para (fica girando em moinho)', v => {
     cenario('cruzeiro');
     s.tanks = { l: 0, c: 0, r: 0 };
     voar(30);
-    s.eng.forEach((e, i) => { v.menor(e.n1, 5, `N1 motor ${i + 1}`); v.ok(!e.running, `motor ${i + 1} parado`); });
+    // Parado, mas girando "em moinho" pelo vento relativo (N1 baixo, sem empuxo).
+    s.eng.forEach((e, i) => { v.menor(e.n1, 13, `N1 motor ${i + 1}`); v.ok(!e.running, `motor ${i + 1} parado`); });
     v.igual(s.fuelFlow, 0, 'fluxo');
   });
 

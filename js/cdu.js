@@ -77,6 +77,7 @@
     if (F.mod) linhas[10] = L('<CANCELAR', 'c');
     return linhas;
   }
+  const pf = () => s.posFms || s; // posição estimada pela fusão de sensores
   function paginaPROG() {
     const F = f(), o = F.out || {};
     const comb = min => min == null ? '----' : String(Math.max(0, Math.round((s.fuelQty - s.fuelFlow * min / 60) / 10) * 10));
@@ -88,8 +89,8 @@
       ok ? lr(' ' + String(plano().dest || '----').padEnd(6) + nf(o.distDest, 0).padStart(6), hhmm(o.eteDest) + ' ' + comb(o.eteDest).padStart(4) + ' ') : ' ----',
       L(lr(' DTK  DESVIO LATERAL', 'VEL SOLO '), 's'),
       ok ? lr(' ' + pad3(o.dtk) + '° ' + nf(Math.abs(o.xtk), 2) + (o.xtk >= 0 ? 'D' : 'E'), Math.round(s.gs) + 'KT ') : lr(' ---', Math.round(s.gs) + 'KT '),
-      L(' POSIÇÃO (GPS)', 's'),
-      ' ' + coord(s.lat, 'NS') + ' ' + coord(s.lon, 'EW'),
+      L(lr(' POSIÇÃO FMS', s.sens ? 'ANP ' + nf(s.sens.fusao.anp, 2) + ' ' : ''), 's'),
+      ' ' + coord(pf().lat, 'NS') + ' ' + coord(pf().lon, 'EW'),
       L(lr(' COMB A BORDO', 'FLUXO '), 's'),
       lr(' ' + Math.round(s.fuelQty) + ' KG', Math.round(s.fuelFlow) + ' KG/H ')];
   }
@@ -217,7 +218,14 @@
 
   // Páginas com dados ao vivo são atualizadas algumas vezes por segundo.
   let t = 0;
-  function update(dt) { t += dt; if (t > 0.4 && cdu.offsetParent) { t = 0; render(); } }
+  // Alerta UNABLE RNP: aparece no rascunho quando a ANP passa do RNP exigido (CLR apaga).
+  let unableAnt = false;
+  function update(dt) {
+    const u = !!(s.sens && s.sens.fusao.unable);
+    if (u && !unableAnt) { C.msg = 'UNABLE RNP'; render(); }
+    unableAnt = u;
+    t += dt; if (t > 0.4 && cdu.offsetParent) { t = 0; render(); }
+  }
   render();
 
   Painel.cdu = Object.assign(C, { update, render, lsk, tecla, digitar });
