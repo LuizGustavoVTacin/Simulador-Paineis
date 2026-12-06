@@ -57,8 +57,14 @@
     ['N1 motor 1 / 2', s => `${nf(s.eng[0].n1, 1)} / ${nf(s.eng[1].n1, 1)} %`],
     ['Combustível E / C / D', s => `${nf(s.tanks.l)} / ${nf(s.tanks.c)} / ${nf(s.tanks.r)} kg`],
     ['Fluxo total · autonomia', s => `${nf(s.fuelFlow)} kg/h · ${s.fuelFlow > 0 ? autonomia(s.fuelQty / s.fuelFlow) : '—'}`],
+    ['Posição · terreno', s => `${s.lat.toFixed(4)}, ${s.lon.toFixed(4)} · ${nf(s.env.terrain)} ft`],
+    ['Trajetória verdadeira · variação', s => `${pad3(s.trk)}° · ${nf(Math.abs(s.varMag), 1)}° ${s.varMag < 0 ? 'W' : 'E'}`],
+    ['NAV 1 · NAV 2 (estação, distância)', s => `${rec(s.nav1)} · ${rec(s.nav2)}`],
+    ['ADF 1 · ADF 2', s => `${rec(s.adf1)} · ${rec(s.adf2)}`],
+    ['FMS (próximo ponto)', s => s.fms && s.fms.out && s.fms.out.valid ? `${s.fms.out.toId} ${nf(s.fms.out.dist, 1)} NM · desvio ${nf(s.fms.out.xtk, 2)} NM` : 'sem rota ativa'],
     ['Flaps · trem', s => `${nf(s.flaps)}° · ${s.gearPos >= 1 ? 'embaixo' : s.gearPos <= 0 ? 'recolhido' : 'em trânsito'}`],
   ];
+  const rec = r => !r ? '—' : r.valid || r.dmeValid ? `${r.id} ${r.dist != null ? nf(r.dist, 1) + ' NM' : ''}${r.valid ? '' : ' (só DME)'}` : 'sem sinal';
   const autonomia = h => `${Math.floor(h)} h ${String(Math.floor((h % 1) * 60)).padStart(2, '0')} min`;
   let celulas = [];
   if (tabela) {

@@ -24,8 +24,8 @@ conteúdo e é promovido aos poucos para o app, sem reescrever do zero.
 |---|------|---------|------------|--------|
 | 0 | Fundação | git, casca do app (`index.html`, `css/painel.css`, `js/main.js`), testes | — | ✅ concluída |
 | 1 | Núcleo vivo | Painel principal e motores analógicos movidos pelo modelo de voo | 0 | ✅ concluída |
-| 2 | Navegação | Posição, base de navegação, rádios VOR/ILS/DME/ADF, Morse, seletor HSI/RMI, FMS que voa a rota, mapa | 1 | ⏳ próxima |
-| 3 | Piloto automático | HDG, NAV/LNAV, LOC, ALT, VS, IAS, GS; diretor de voo; modos armados/capturados | 2 | |
+| 2 | Navegação | Posição, base de navegação, rádios VOR/ILS/DME/ADF, Morse, seletor HSI/RMI, FMS que voa a rota, mapa | 1 | ✅ concluída |
+| 3 | Piloto automático | HDG, NAV/LNAV, LOC, ALT, VS, IAS, GS; diretor de voo; modos armados/capturados | 2 | ⏳ próxima |
 | 4 | Sensores, falhas e tempo | Erros de GPS/IRS/AHRS/DME-DME, fusão/ANP, card de falhas, tempo "verdade", radar na posição real | 2 | |
 | 5 | Glass vivo | PFD, ND (mapa, radar, TCAS), EICAS com alertas reais, sinóticos | 3 e 4 | |
 | 6 | Tutorial e educativo | Verificações lendo o estado; 7 atividades "em breve"; fichas com valores ao vivo | 2 a 5 | |
@@ -56,3 +56,46 @@ Interfaces já previstas para as próximas fases (campos opcionais lidos pelos i
 - `state.rmi[i]`: `{ valid, brg, fonte }`.
 - `state.fd`: `{ on, pitch, roll }`.
 - `state.markers`: `{ o, m, i }`.
+
+## Fase 2: navegação (concluída)
+
+1. `navdb.js`: região real de São Paulo e Rio de Janeiro.
+   - Aeroportos, pistas, ILS e marcadores: AISWEB/DECEA.
+   - VOR/DME e NDB: OurAirports (domínio público); os itens não conferidos no AISWEB levam `fonte: 'OA'`.
+   - Regra 1: SBSJ, SBGP e as estações ligadas a eles ficaram de fora.
+   - Simplificações: relevo interpolado entre pontos conhecidos; variação magnética aproximada por uma reta;
+     todas as rampas com 3°.
+2. `sim.js`: latitude/longitude, trajetória verdadeira (rumo magnético + variação), solo na elevação do terreno,
+   frequências dos rádios.
+3. `nav.js`: receptores calculados pela geometria.
+   - VOR: radial, TO/FROM e cone de confusão.
+   - ILS: localizador e rampa, com setores de cobertura.
+   - DME: distância inclinada.
+   - ADF e marcadores.
+   - Linha de visada: a estação some em baixa altitude e longe.
+   - Saídas `state.hsi` e `state.rmi` conforme a fonte escolhida.
+4. `fms.js` + `cdu.js`:
+   - Rota com MOD/EXEC, direto-para e sequenciamento.
+   - DTK e desvio lateral para o HSI (fonte FMS).
+   - Páginas RTE, LEGS, DIR, PROG e NAV RAD.
+   - Teclado físico quando o CDU tem foco.
+   - "Voar a rota" sozinho depende do piloto automático (fase 3); hoje o piloto segue a agulha.
+5. `radios.js` + `audio.js`:
+   - Botões duplos de sintonia e tecla de troca.
+   - Escuta no painel de áudio.
+   - Identificação Morse e tons dos marcadores gerados por Web Audio.
+6. `mapa.js`: mapa do instrutor com estações, eixos de ILS, rota, alcance das estações sintonizadas, zoom,
+   arraste e reposicionamento por clique. Card "Posicionar por estação" (radial, distância, altitude, rumo).
+7. `cenarios.js`: cenários em posições reais.
+   - Solo em SBGR.
+   - Subida.
+   - Cruzeiro para PAI.
+   - ILS 10L SBGR.
+   - ILS 17R SBSP.
+8. Janelas FONTE (HSI: NAV1 → NAV2 → FMS) e PONT. 1/2 (RMI: ADF ↔ VOR) clicáveis.
+9. Testes: 20 de navegação (39 no total).
+
+Pendências registradas para fases futuras:
+- HF, transponder, SATCOM e DATALINK continuam estáticos.
+- O tutorial do protótipo usa o VOR fictício "VRD" e deve ser refeito com a base real (fase 6).
+

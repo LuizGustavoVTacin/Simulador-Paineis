@@ -51,6 +51,7 @@
   const setTempo = x => { Painel.loop.escala = x; };
 
   // ---------- Teclado ----------
+  // (Quando o CDU está com foco, ele recebe as teclas antes — ver cdu.js.)
   // Manche e pedais são "de mola": enquanto a tecla está pressionada o comando vai a ±0,5 (±1 com Shift);
   // ao soltar, volta a zero. No modelo, comando de profundor = razão de arfagem, então soltar mantém a atitude.
   const held = new Set();
@@ -114,11 +115,42 @@
   document.querySelector('[data-acao="compensar"]').addEventListener('click', compensar);
   const envQnh = $('env-qnh'), envTer = $('env-terrain');
   envQnh.addEventListener('change', () => { s.env.qnh = clamp(Math.round(+envQnh.value || 1013), 950, 1050); sim.derived(); });
-  envTer.addEventListener('change', () => { s.env.terrain = clamp(+envTer.value || 0, 0, 15000); sim.derived(); });
+
+  // Reposicionar a aeronave (mapa ou card "Posicionar por estação"). Se ficar abaixo do terreno, vai para o solo.
+  function posicionar(lat, lon, alt, hdg) {
+    Object.assign(s, { lat, lon });
+    if (sim.ambiente.terreno) s.env.terrain = sim.ambiente.terreno(lat, lon);
+    if (alt != null) s.altitude = alt;
+    if (hdg != null) s.heading = mod(hdg, 360);
+    if (s.altitude < s.env.terrain) s.altitude = s.env.terrain;
+    if (s.altitude > s.env.terrain + 50 && s.ias < 120) s.ias = 160;
+    sim.trim();
+    Painel.nav.update(s);
+  }
+  $('p-ok').addEventListener('click', () => {
+    const db = Painel.navdb, id = $('p-id').value.trim().toUpperCase(), st = db.buscar(id), msg = $('p-msg');
+    if (!st) { msg.textContent = `"${id}" não consta na base.`; return; }
+    const rad = +$('p-rad').value || 0, dist = clamp(+$('p-dist').value || 0, 0, 200);
+    // Radial do VOR usa a declinação da estação; para NDB e aeroporto, a variação magnética local.
+    const decl = st.tipo === 'VOR' ? st.decl : db.varMag(st.lat, st.lon);
+    const [la, lo] = db.destino(st.lat, st.lon, rad + decl, dist);
+    posicionar(la, lo, clamp(+$('p-alt').value || 0, 0, 45000), +$('p-hdg').value || 0);
+    msg.textContent = `Aeronave na radial ${String(Math.round(rad)).padStart(3, '0')} de ${st.id}, a ${dist} NM.`;
+  });
+
+  // Seletores de fonte no HSI (NAV1 → NAV2 → FMS) e no RMI (ADF ↔ VOR), clicando nas janelas.
+  document.addEventListener('click', ev => {
+    const e = ev.target.closest('[data-src]'); if (!e) return;
+    const k = e.dataset.src;
+    if (k === 'hsi') { const o = ['NAV1', 'NAV2', 'FMS']; s.sel.hsiSrc = o[(o.indexOf(s.sel.hsiSrc) + 1) % o.length]; }
+    else { const i = k === 'rmi1' ? 0 : 1, r = [...s.sel.rmi]; r[i] = r[i] === 'ADF' ? 'VOR' : 'ADF'; s.sel.rmi = r; }
+    Painel.nav.update(s);
+  });
 
   function aplicarCenario(nome) {
     freioTravado = false;
     sim.applyPreset(nome);
+    Painel.nav.update(s);
   }
 
   // Mostra na interface o estado atual dos comandos (também quando mudam pelo teclado).
@@ -135,8 +167,8 @@
     const sp = document.querySelector('#sessao [data-pausa]'); const tp = Painel.loop.pausado ? 'Continuar' : 'Pausar';
     if (sp.textContent !== tp) sp.textContent = tp;
     if (document.activeElement !== envQnh) envQnh.value = s.env.qnh;
-    if (document.activeElement !== envTer) envTer.value = s.env.terrain;
+    const ter = Math.round(s.env.terrain) + ' ft'; if (envTer.value !== ter) envTer.value = ter;
   }
 
-  Painel.ui = Object.assign(Painel.ui || {}, { aplicar, sincronizar, aplicarCenario, girar });
+  Painel.ui = Object.assign(Painel.ui || {}, { aplicar, sincronizar, aplicarCenario, girar, posicionar });
 })();

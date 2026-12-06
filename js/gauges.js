@@ -174,7 +174,7 @@
           fdP.setAttribute('transform', `translate(0 ${(-clamp(fd.pitch, -15, 15) * PPD).toFixed(2)})`);
           fdR.setAttribute('transform', `translate(${(clamp(fd.roll, -15, 15) * 2).toFixed(2)} 0)`);
         }
-        const nav = s.nav1, ils = !!(nav && nav.valid && nav.ils);
+        const nav = s.hsi, ils = !!(nav && nav.valid && nav.ils);
         show(loc, ils); show(gs, ils && nav.gsValid);
         if (ils) {
           loc.setAttribute('transform', `translate(${(clamp(nav.dev, -2.3, 2.3) * 18).toFixed(2)} 0)`);
@@ -224,10 +224,12 @@
     }
     return g;
   }
-  function cornerWin(svg, x, y, label) {
-    el('rect', { x, y, width: 46, height: 22, rx: 3, class: 'win' }, svg);
-    txt(svg, x + 23, y + 7, label, 6.5, 'cwin-l');
-    return live(txt(svg, x + 23, y + 16, '', 9, 'cwin-t'));
+  // Janela de canto. Com "acao", vira um seletor clicável (data-src), tratado em controls.js.
+  function cornerWin(svg, x, y, label, acao) {
+    const g = el('g', acao ? { class: 'seletor', 'data-src': acao } : {}, svg);
+    el('rect', { x, y, width: 46, height: 22, rx: 3, class: 'win' }, g);
+    txt(g, x + 23, y + 7, label, 6.5, 'cwin-l');
+    return live(txt(g, x + 23, y + 16, '', 9, 'cwin-t'));
   }
   function topPlane(svg, sc) {
     el('path', { d: 'M100 70 L103 78 L103 94 L130 105 L130 109 L103 104 L102 120 L111 126 L111 129 L100 127 L89 129 L89 126 L98 120 L97 104 L70 109 L70 105 L97 94 L97 78 Z',
@@ -254,23 +256,24 @@
     [-32, -16, 16, 32].forEach(d => el('circle', { cx: 176, cy: 100 + d, r: 2.6, class: 'devdot' }, svg));
     const gsd = el('path', { d: 'M176 94 L181 100 L176 106 L171 100 Z', class: 'diamond' }, svg);
     const wDme = cornerWin(svg, 2, 2, 'DME NM'), wCrs = cornerWin(svg, 152, 2, 'CRS');
-    const wSrc = cornerWin(svg, 2, 176, 'FONTE'), wGs = cornerWin(svg, 152, 176, 'GS KT');
+    const wSrc = cornerWin(svg, 2, 176, 'FONTE', 'hsi'), wGs = cornerWin(svg, 152, 176, 'GS KT');
     let h, dev;
     return {
       update(s, dt) {
         h = smoothAng(h, s.heading, dt, 6);
         setRot(cg0, -h);
         setRot(bug, s.sel.hdg);
-        setRot(cg, s.sel.crs1 - h);
-        const nav = s.nav1, ok = !!(nav && nav.valid);
+        const nav = s.hsi, crs = nav && nav.crs != null ? nav.crs : s.sel.crs1;
+        setRot(cg, crs - h);
+        const ok = !!(nav && nav.valid);
         dev = smooth(dev, ok ? clamp(nav.dev, -2.5, 2.5) : 0, dt, 5);
         cdi.setAttribute('x', (98 + dev * 16).toFixed(2));
         show(flag, !ok); show(tf, ok);
         if (ok) tf.setAttribute('transform', nav.from ? 'rotate(180 100 100)' : '');
         show(gsd, ok && nav.ils && nav.gsValid);
         if (ok && nav.ils && nav.gsValid) gsd.setAttribute('transform', `translate(0 ${(-clamp(nav.gsDev, -2.3, 2.3) * 16).toFixed(2)})`);
-        wDme(ok && nav.dme != null ? nav.dme.toFixed(1) : '---');
-        wCrs(pad3(s.sel.crs1));
+        wDme(nav && nav.dme != null ? (nav.dme < 100 ? nav.dme.toFixed(1) : String(Math.round(nav.dme))) : '---');
+        wCrs(pad3(crs));
         wSrc((nav && nav.fonte) || 'NAV1');
         wGs(String(Math.round(s.gs)));
       },
@@ -289,7 +292,7 @@
     el('line', { x1: 100, y1: 32, x2: 100, y2: 172, class: 'rmi1' }, g1);
     el('path', { d: 'M100 18 L106 34 L94 34 Z', class: 'rmi1h' }, g1);
     topPlane(svg, 0.4); hub(svg);
-    const w1 = cornerWin(svg, 2, 176, 'PONT. 1'), w2 = cornerWin(svg, 152, 176, 'PONT. 2');
+    const w1 = cornerWin(svg, 2, 176, 'PONT. 1', 'rmi1'), w2 = cornerWin(svg, 152, 176, 'PONT. 2', 'rmi2');
     let h; const rel = [];
     return {
       update(s, dt) {
@@ -301,8 +304,8 @@
           rel[i] = rel[i] === undefined ? alvo : rel[i] + angDiff(rel[i], alvo) * Math.min(1, dt * 3);
           setRot(g, rel[i]);
         });
-        w1((s.rmi && s.rmi[0] && s.rmi[0].fonte) || 'ADF');
-        w2((s.rmi && s.rmi[1] && s.rmi[1].fonte) || 'VOR');
+        w1((s.rmi && s.rmi[0] && s.rmi[0].fonte) || 'ADF1');
+        w2((s.rmi && s.rmi[1] && s.rmi[1].fonte) || 'VOR2');
       },
     };
   }
