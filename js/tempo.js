@@ -1,9 +1,18 @@
 // Tempo "verdade" da simulação (definido pelo instrutor): vento em camadas, temperatura (desvio da ISA) e células
-// de chuva em posições reais da região. É o que existe lá fora; os sensores e o radar medem isso, com seus erros.
+// de chuva em posições reais. É o que existe lá fora; os sensores e o radar medem isso, com seus erros.
 // Também guarda o litoral (mar × terra, para o eco de solo do radar) e um cache do relevo.
 //
+// Três modos:
+//  - manual: vento e temperatura fixos, iguais em todo lugar (os campos do instrutor);
+//  - clima:  vento e temperatura típicos da REGIÃO onde a aeronave está (variam com a latitude), recalculados
+//            a cada segundo; as situações regionais (Amazônia, Sul, Nordeste) usam este modo;
+//  - real:   o tempo observado (METAR) da fotografia js/tempo-real.js (ferramentas/baixar-tempo.py): vento de
+//            superfície, temperatura e QNH das estações mais próximas, e células de chuva estimadas a partir do
+//            tempo presente de cada METAR. O vento em altitude segue o clima da região (o METAR não o informa).
+//
 // s.tempo = {
-//   preset: nome do conjunto escolhido
+//   preset: nome do conjunto escolhido;  modo: 'manual' | 'clima' | 'real'
+//   metar:  no modo real, o METAR mais próximo { id, dist, texto }
 //   vento:  { sup: { dir, vel }, alt: { dir, vel } }  → direção DE ONDE sopra (verdadeira) e velocidade (kt).
 //           "sup" vale até 2.000 ft acima do terreno; "alt" a partir de FL200; entre os dois, interpolação.
 //   isaDev: desvio da temperatura em relação à atmosfera padrão (°C)
@@ -41,14 +50,104 @@
     return v;
   }
 
+  // ---------- Clima típico por região (didático, valores médios aproximados) ----------
+  // Faixas de latitude: vento de superfície, vento em altitude (FL200 para cima) e desvio da ISA.
+  //  - Norte/equador: alísios de leste e ar quente;  - Centro: leste fraco embaixo, oeste em cima;
+  //  - Sudeste: brisa de leste no litoral e oeste moderado em altitude;  - Sul: norte antes das frentes e a corrente
+  //    de jato subtropical (oeste forte) em altitude, ar mais frio.
+  const CLIMA = [ // [lat, sup dir, sup vel, alt dir, alt vel, isaDev]
+    [5, 70, 10, 90, 15, 8], [-5, 80, 10, 90, 12, 9], [-12, 80, 7, 120, 10, 9], [-18, 70, 6, 280, 20, 7],
+    [-23, 90, 7, 270, 35, 5], [-28, 20, 9, 270, 55, 3], [-34, 330, 12, 270, 70, 1],
+  ];
+  const vetor = (dir, vel) => [vel * Math.cos(dir * D2R), vel * Math.sin(dir * D2R)];
+  const deVetor = (n, e) => { const vel = Math.hypot(n, e); return { dir: vel > 0.01 ? Math.round(mod(Math.atan2(e, n) / D2R, 360)) : 0, vel: Math.round(vel) }; };
+  function clima(lat, lon) {
+    let i = CLIMA.findIndex(f => lat >= f[0]);
+    if (i <= 0) i = i < 0 ? CLIMA.length - 1 : 1;
+    const a = CLIMA[i - 1], b = CLIMA[i], f = clamp((a[0] - lat) / (a[0] - b[0]), 0, 1);
+    const mix = (d1, v1, d2, v2) => { const [n1, e1] = vetor(d1, v1), [n2, e2] = vetor(d2, v2); return deVetor(n1 + (n2 - n1) * f, e1 + (e2 - e1) * f); };
+    let sup = mix(a[1], a[2], b[1], b[2]);
+    // Litoral do Nordeste: alísios de sudeste mais fortes perto da costa.
+    const w = clamp((lon + 41) / 4, 0, 1) * clamp((lat + 18) / 6, 0, 1);
+    if (w > 0) { const [n, e] = vetor(sup.dir, sup.vel), [n2, e2] = vetor(120, 13); sup = deVetor(n + (n2 - n) * w, e + (e2 - e) * w); }
+    return { sup, alt: mix(a[3], a[4], b[3], b[4]), isaDev: Math.round(a[5] + (b[5] - a[5]) * f) };
+  }
+
+  // ---------- Tempo observado (METAR) ----------
+  const REAL = typeof Painel.tempoReal === 'object' ? Painel.tempoReal : null;
+  const metars = REAL ? REAL.metars.map(([id, lat, lon, elev, obs, wdir, wspd, gust, temp, dewp, qnh, wx, texto]) =>
+    ({ id, lat, lon, elev, obs, wdir, wspd, gust, temp, dewp, qnh, wx, texto })) : [];
+  // Média das estações até 150 NM, com peso 1/d² (a mais próxima manda). null = nenhuma por perto.
+  function observado(lat, lon) {
+    const perto = metars.map(m => ({ m, d: Math.max(1, db.distRumo(lat, lon, m.lat, m.lon).d) })).filter(x => x.d <= 150).sort((a, b) => a.d - b.d);
+    if (!perto.length) return null;
+    let sp = 0, n = 0, e = 0, sv = 0, dev = 0, sd = 0, q = 0, sq = 0;
+    for (const { m, d } of perto) {
+      const p = 1 / (d * d);
+      if (m.wspd != null) { const [vn, ve] = m.wdir == null ? [0, 0] : vetor(m.wdir, m.wspd); n += vn * p; e += ve * p; sv += p; }
+      if (m.temp != null) { dev += (m.temp - (15 - 1.98 * m.elev / 1000)) * p; sd += p; }
+      if (m.qnh != null) { q += m.qnh * p; sq += p; }
+      sp += p;
+    }
+    return { sup: sv ? deVetor(n / sv, e / sv) : null, isaDev: sd ? Math.round(dev / sd) : null, qnh: sq ? Math.round(q / sq) : null,
+      prox: perto[0] };
+  }
+  // Células de chuva estimadas a partir do METAR: o METAR diz O QUE acontece na estação (e "nas vizinhanças",
+  // sem dizer para que lado), não a forma nem o tamanho da chuva. Topo pela latitude (convecção mais alta nos
+  // trópicos). As posições "nas vizinhanças" saem do indicador da estação, para serem sempre as mesmas.
+  const hash = str => { let h = 7; for (const ch of String(str)) h = (h * 31 + ch.charCodeAt(0)) | 0; return Math.abs(h); };
+  function celulasMetar() {
+    const out = [];
+    for (const m of metars) {
+      const corpo = m.texto.split(/ (TEMPO|BECMG|NOSIG|RMK) /)[0], wx = ' ' + m.wx + ' ', h = hash(m.id);
+      const topo = (m.lat > -15 ? 45000 : m.lat > -25 ? 40000 : 36000) + (h % 5 - 2) * 1000;
+      const em = (r, dbz, top, lado) => {
+        const [la, lo] = lado ? db.destino(m.lat, m.lon, (h * 37 + lado * 120) % 360, 8) : [m.lat, m.lon];
+        out.push({ id: m.id + (lado ? '-VC' : ''), lat: la, lon: lo, r, dbz, top, metar: true });
+      };
+      if (/ \+TS/.test(wx)) em(7, 55, topo + 2000);
+      else if (/ (-)?TS/.test(wx)) em(6, /-TS/.test(wx) ? 46 : 50, topo);
+      else if (/ \+SH/.test(wx)) em(5, 44, topo - 8000);
+      else if (/ (-)?SH/.test(wx)) em(4, /-SH/.test(wx) ? 32 : 38, topo - 12000);
+      else if (/ \+RA/.test(wx)) em(12, 40, 20000);
+      else if (/ RA/.test(wx)) em(14, 32, 18000);
+      else if (/ (-RA|DZ|-DZ)/.test(wx)) em(15, 24, 15000);
+      else if (/\d{3}CB/.test(corpo)) em(4, 40, topo - 4000);
+      else if (/\d{3}TCU/.test(corpo)) em(3, 30, 25000);
+      if (/ VCTS/.test(wx)) em(5, 46, topo, 1);
+      else if (/ VCSH/.test(wx)) em(4, 34, topo - 12000, 2);
+    }
+    return out;
+  }
+
+  // Gerador repetível para espalhar células nas situações regionais.
+  const sorteio = semente => () => { semente = (semente * 1103515245 + 12345) & 0x7fffffff; return semente / 0x7fffffff; };
+  function espalhar(lat, lon, n, raio, dbz0, dbz1, top0, top1, semente) {
+    const r = sorteio(semente);
+    return Array.from({ length: n }, (_, i) => {
+      const [la, lo] = db.destino(lat, lon, r() * 360, raio * Math.sqrt(r()));
+      return { id: 'R' + (i + 1), lat: la, lon: lo, r: 3 + r() * 5, dbz: Math.round(dbz0 + r() * (dbz1 - dbz0)), top: Math.round((top0 + r() * (top1 - top0)) / 1000) * 1000 };
+    });
+  }
+  // Linha de células de A para B (frente, linha de instabilidade).
+  function linha(a, b, n, dbz0, dbz1, top0, top1, semente) {
+    const r = sorteio(semente), dr = db.distRumo(a.lat, a.lon, b.lat, b.lon);
+    return Array.from({ length: n }, (_, i) => {
+      const [la, lo] = db.destino(a.lat, a.lon, dr.b, dr.d * (i + 0.5) / n);
+      const [la2, lo2] = db.destino(la, lo, dr.b + 90, (r() - 0.5) * 20);
+      return { id: 'L' + (i + 1), lat: la2, lon: lo2, r: 5 + r() * 4, dbz: Math.round(dbz0 + r() * (dbz1 - dbz0)), top: Math.round((top0 + r() * (top1 - top0)) / 1000) * 1000 };
+    });
+  }
+  const apt = id => db.buscar(id) || { lat: 0, lon: 0 };
+
   // ---------- Conjuntos de tempo ----------
   // Células posicionadas em relação a lugares da base (rumo verdadeiro e distância em NM).
   const perto = (id, rumo, dist) => { const p = db.buscar(id); return db.destino(p.lat, p.lon, rumo, dist); };
   const celula = (id, [lat, lon], r, dbz, top) => ({ id, lat, lon, r, dbz, top });
   const PRESETS = {
-    calmo: { nome: 'Calmo (sem vento, ISA, sem nuvens)', vento: { sup: { dir: 0, vel: 0 }, alt: { dir: 0, vel: 0 } }, isaDev: 0, celulas: () => [] },
-    bom: { nome: 'Bom tempo, vento fraco', vento: { sup: { dir: 90, vel: 8 }, alt: { dir: 260, vel: 30 } }, isaDev: 5, celulas: () => [] },
-    trovoadas: { nome: 'Trovoadas isoladas em Guarulhos', vento: { sup: { dir: 330, vel: 12 }, alt: { dir: 290, vel: 35 } }, isaDev: 10,
+    calmo: { nome: 'Calmo (sem vento, ISA, sem nuvens)', modo: 'manual', vento: { sup: { dir: 0, vel: 0 }, alt: { dir: 0, vel: 0 } }, isaDev: 0, celulas: () => [] },
+    bom: { nome: 'Bom tempo, vento fraco', modo: 'manual', vento: { sup: { dir: 90, vel: 8 }, alt: { dir: 260, vel: 30 } }, isaDev: 5, celulas: () => [] },
+    trovoadas: { nome: 'Trovoadas isoladas em Guarulhos', modo: 'manual', vento: { sup: { dir: 330, vel: 12 }, alt: { dir: 290, vel: 35 } }, isaDev: 10,
       celulas: () => [
         // Longe das finais do 10L de SBGR (que chega pelo oeste-sudoeste) e do 17R de Congonhas (que chega pelo norte).
         celula('C1', perto('SBGR', 300, 12), 4.5, 56, 42000), // forte, sobre a Serra da Cantareira
@@ -56,17 +155,53 @@
         celula('C3', perto('SBGR', 120, 18), 6, 44, 34000),
         celula('C4', perto('SBGR', 20, 22), 8, 30, 18000),    // chuva fraca e rasa
       ] },
-    frente: { nome: 'Frente fria na rota São Paulo – Rio', vento: { sup: { dir: 200, vel: 15 }, alt: { dir: 280, vel: 55 } }, isaDev: 3,
+    frente: { nome: 'Frente fria na rota São Paulo – Rio', modo: 'manual', vento: { sup: { dir: 200, vel: 15 }, alt: { dir: 280, vel: 55 } }, isaDev: 3,
       celulas: () => [
         celula('F1', perto('PAI', 230, 45), 6, 50, 40000), celula('F2', perto('PAI', 215, 35), 6, 46, 38000),
         celula('F3', perto('PAI', 195, 28), 5, 53, 43000), celula('F4', perto('PAI', 175, 25), 7, 42, 33000),
         celula('F5', perto('PAI', 155, 30), 6, 47, 37000), celula('F6', perto('PAI', 250, 60), 9, 32, 22000),
       ] },
+    clima: { nome: 'Clima típico da região (vento e temperatura mudam com a posição)', modo: 'clima', celulas: () => [] },
+    perto: { nome: 'Trovoadas isoladas à frente da aeronave (qualquer região)', modo: 'clima',
+      celulas: s => { const [la, lo] = db.destino(s.lat, s.lon, s.trk, 45); return espalhar(la, lo, 6, 35, 38, 56, 34000, 45000, 7); } },
+    amazonia: { nome: 'Tarde convectiva na Amazônia (Manaus)', modo: 'clima',
+      celulas: () => espalhar(apt('SBMN').lat, apt('SBMN').lon, 14, 140, 40, 58, 42000, 52000, 11) },
+    sul: { nome: 'Frente fria no Sul (Porto Alegre – Curitiba)', modo: 'clima',
+      celulas: () => linha(apt('SBPA'), apt('SBCT'), 9, 40, 55, 34000, 42000, 23) },
+    nordeste: { nome: 'Zona de convergência no Norte/Nordeste (São Luís – Fortaleza)', modo: 'clima',
+      celulas: () => linha(apt('SBSL'), apt('SBFZ'), 8, 38, 52, 40000, 48000, 31) },
+    ...(REAL ? { real: { nome: `Tempo real: METAR de ${REAL.obtido.slice(8, 10)}/${REAL.obtido.slice(11, 16).replace(':', '')}Z (${metars.length} estações)`, modo: 'real',
+      celulas: () => celulasMetar() } } : {}),
   };
 
   function aplicar(nome) {
-    const p = PRESETS[nome]; if (!p) return;
-    sim.state.tempo = { preset: nome, vento: JSON.parse(JSON.stringify(p.vento)), isaDev: p.isaDev, celulas: p.celulas() };
+    const p = PRESETS[nome], s = sim.state; if (!p) return;
+    s.tempo = { preset: nome, modo: p.modo, vento: JSON.parse(JSON.stringify(p.vento || { sup: { dir: 0, vel: 0 }, alt: { dir: 0, vel: 0 } })),
+      isaDev: p.isaDev || 0, celulas: p.celulas(s), metar: null, tLocal: 99 };
+    update(s, 0, true);
+  }
+
+  // Modos clima e real: vento, temperatura (e QNH, no real) do lugar onde a aeronave está, uma vez por segundo.
+  function update(s, dt, ja) {
+    const T = s.tempo; if (!T || !T.modo || T.modo === 'manual') return;
+    T.tLocal = (T.tLocal || 0) + dt;
+    if (!ja && T.tLocal < 1) return;
+    T.tLocal = 0;
+    const c = clima(s.lat, s.lon);
+    let sup = c.sup, isa = c.isaDev;
+    T.metar = null;
+    if (T.modo === 'real') {
+      const o = observado(s.lat, s.lon);
+      if (o) {
+        if (o.sup) sup = o.sup;
+        // A superfície esquenta (ou esfria) bem mais que o ar em altitude: só 40 % do desvio medido no METAR
+        // entra no desvio da ISA usado em todas as altitudes.
+        if (o.isaDev != null) isa = Math.round(c.isaDev + 0.4 * (o.isaDev - c.isaDev));
+        if (o.qnh != null) s.env.qnh = o.qnh;
+        T.metar = { id: o.prox.m.id, dist: Math.round(o.prox.d), texto: o.prox.m.texto };
+      }
+    }
+    T.vento.sup = sup; T.vento.alt = c.alt; T.isaDev = isa;
   }
 
   // ---------- Consultas ----------
@@ -119,5 +254,5 @@
   };
   Object.assign(sim.ambiente, ambiente);
 
-  Painel.tempo = { ambiente, PRESETS, aplicar, vento, temperatura, isoterma0, dbz, turbulencia, agua, relevo, latLitoral };
+  Painel.tempo = { ambiente, PRESETS, aplicar, update, clima, observado, celulasMetar, metars, REAL, vento, temperatura, isoterma0, dbz, turbulencia, agua, relevo, latLitoral };
 })();

@@ -126,6 +126,22 @@
       el('circle', { cx: x, cy: y, r: raio, class: cls }, vivo);
       el('line', { x1: x, y1: y, ...(([a, b]) => ({ x2: a, y2: b }))(xy(s.lat, s.lon)), class: cls + 'l' }, vivo);
     });
+    // Rastro: a trajetória voada desde a origem, em pontos (mais densos nas curvas). Pontos a menos de 3 px do
+    // último desenhado são pulados, para não pesar com o mapa afastado.
+    const R = s.rastro || [];
+    if (R.length) {
+      const gr = el('g', { class: 'm-rastro' }, vivo);
+      let px = null, py = null;
+      R.forEach((p, i) => {
+        const [x, y] = xy(p[0], p[1]);
+        if (x < -10 || x > W + 10 || y < -10 || y > H + 10) return;
+        if (i && px != null && Math.abs(x - px) < 3 && Math.abs(y - py) < 3) return;
+        el('circle', { cx: x.toFixed(1), cy: y.toFixed(1), r: i ? 1.7 : 4 }, gr).classList.toggle('m-rastro-o', !i);
+        px = x; py = y;
+      });
+      const [ox, oy] = xy(R[0][0], R[0][1]);
+      t(vivo, ox + 7, oy + 13, 'origem', 'm-rastro-t');
+    }
     // Rota do FMS.
     const F = s.fms;
     if (F && F.ativo && F.pontos.length > 1) {

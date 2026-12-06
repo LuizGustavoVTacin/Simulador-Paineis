@@ -473,6 +473,7 @@ table.estado td:first-child { font-family: inherit; color: var(--dim); }
 .m-rota { fill: none; stroke: #e040e0; stroke-width: 2; opacity: .6; } .m-rota-ativa { stroke: #ff6aff; stroke-width: 3; } .m-rota-t { fill: #ff8aff; }
 .m-alc1 { fill: #36d15a10; stroke: #36d15a; stroke-dasharray: 4 5; } .m-alc1l { stroke: #36d15a88; stroke-dasharray: 2 4; }
 .m-alc2 { fill: #44c8f010; stroke: #44c8f0; stroke-dasharray: 4 5; } .m-alc2l { stroke: #44c8f088; stroke-dasharray: 2 4; }
+.m-rastro circle { fill: #ffe066; opacity: .85; } .m-rastro circle.m-rastro-o { fill: none; stroke: #ffe066; stroke-width: 2; } .m-rastro-t { fill: #ffe066; font-size: 11px; }
 .m-avi { fill: #ffb12b; stroke: #000; stroke-width: 1; } .m-avi-t { fill: #ffd27a; font-weight: 700; }
 .m-escala { stroke: #9aa0a6; stroke-width: 2; } .m-escala-t { fill: #9aa0a6; text-anchor: middle; }
 #p-ok { width: 100%; background: #2f7a3e; color: #fff; border: 1px solid #6fd384; border-radius: 4px; padding: 5px; cursor: pointer; }

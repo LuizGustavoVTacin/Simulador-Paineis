@@ -94,6 +94,8 @@
         Painel.ap.step(sim.state, sim.controls, DT, manual);
         sim.step(DT);
         sim.warnings();
+        Painel.rastro.registrar(sim.state);
+        Painel.tempo.update(sim.state, DT);
         Painel.sensores.update(sim.state, DT);
         Painel.trafego.update(sim.state, DT);
         acc -= DT;

@@ -17,6 +17,7 @@
       gd.step(s, c, dt, false);
       ap.step(s, c, dt, false);
       sim.step(dt); sim.warnings();
+      Painel.rastro.registrar(s);
       sens.update(s, dt);
       if (n % 60 === 0 && cada) cada(t);
       if (ate && ate()) return t;
@@ -149,5 +150,23 @@
     v.ok(perto.valid, 'perto de São Paulo: válido');
     v.menor(perto.anp, anpLonge, 'mais perto = ANP menor');
     v.menor(perto.anp, 0.4, 'ANP perto das estações');
+  });
+
+  teste('Rastro: pontos desde a origem, mais densos na curva que na reta, e recomeça num salto de posição', v => {
+    cenario('cruzeiro'); Painel.rastro.limpar(s);
+    gd.ligar(s, c);
+    voar(60); // reta: ~4 NM a 250 kt (TAS ~ 360 kt) → um ponto a cada 0,5 NM
+    const nReta = s.rastro.length;
+    v.ok(nReta >= 10 && nReta <= 16, `pontos na reta: ${nReta}`);
+    s.sel.hdg = Math.round((s.heading + 180) % 360);
+    voar(150); // curva de 180° (~2,5 min a 25° de inclinação): em reta seriam ~2,5 × os pontos acima
+    const nCurva = s.rastro.length - nReta;
+    v.maior(nCurva, nReta * 3.5, `pontos no trecho com curva: ${nCurva}`);
+    // A trajetória desenhada segue a curva: rumos entre pontos variam de forma gradual (nenhum salto > 20°).
+    const rumos = s.rastro.slice(nReta - 1).map((p, i, a) => i ? Painel.navdb.distRumo(a[i - 1][0], a[i - 1][1], p[0], p[1]).b : null).filter(x => x != null);
+    const maxPasso = Math.max(...rumos.slice(1).map((r, i) => Math.abs(Painel.util.angDiff(rumos[i], r))));
+    v.menor(maxPasso, 20, 'variação de rumo entre pontos');
+    s.lat += 1; Painel.rastro.registrar(s);
+    v.igual(s.rastro.length, 1, 'salto de posição recomeça o rastro');
   });
 })();
