@@ -49,6 +49,10 @@ altitude, velocidade, atitude, motor etc. devem refletir de forma coerente nos i
 - `js/radar.js` – radar meteorológico sobre o tempo da simulação (`Painel.radar`).
 - `js/glass.js` – cabine glass: PFD, ND (mapa, radar, TCAS, sensores), EICAS, sinóticos e reserva integrada (`Painel.glass`).
 - `js/aba-sensores.js` – aba Radar e sensores: unidades, figuras e fusão ao vivo (`Painel.abaSensores`).
+- `js/conteudo-educativo.js` – fichas do modo educativo (`Painel.conteudo`); fontes públicas em cada ficha.
+- `js/educativo.js` – modo educativo: barra lateral, ligação elemento → ficha e valores ao vivo (`Painel.educativo.VIVO`).
+- `js/atividades.js` – atividades do tutorial; cada passo verifica o ESTADO, não a tela (`Painel.atividades`).
+- `js/tutorial.js` – janela e motor do tutorial (`Painel.tutorial`).
 - `js/controls.js` – botões de ajuste (`data-knob`), teclado, barra de comandos e instrutor (`Painel.ui`).
 - `js/main.js` – abas, medidas da tela e laço de animação (física em passos fixos de 1/60 s; `Painel.loop`).
 - `testes.html` + `testes/` – testes sem dependências (também `node testes/rodar-node.js`). Rodar após mudar o modelo.

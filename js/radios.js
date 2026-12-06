@@ -57,9 +57,42 @@
     });
   });
 
+  // ---------- Transponder ----------
+  // Código octal de 4 dígitos (clique = +1, Shift/roda para baixo = −1) e modos STBY → ALT → TA → TA/RA.
+  const MODOS_XP = ['STBY', 'ALT', 'TA', 'TA/RA'];
+  const xp = document.getElementById('xpdr');
+  const mudarDigito = (i, dir) => {
+    const X = s.radios.xpdr, d = X.code.split('').map(Number);
+    d[i] = (d[i] + dir + 8) % 8; X.code = d.join('');
+  };
+  if (xp) {
+    xp.querySelectorAll('[data-xd]').forEach(e => {
+      e.addEventListener('click', ev => mudarDigito(+e.dataset.xd, ev.shiftKey ? -1 : 1));
+      e.addEventListener('wheel', ev => { ev.preventDefault(); mudarDigito(+e.dataset.xd, ev.deltaY < 0 ? 1 : -1); }, { passive: false });
+    });
+    xp.querySelector('.xp-modo').addEventListener('click', () => {
+      const X = s.radios.xpdr; X.mode = MODOS_XP[(MODOS_XP.indexOf(X.mode) + 1) % MODOS_XP.length];
+    });
+    xp.querySelector('.xp-ident').addEventListener('click', () => { if (s.radios.xpdr.mode !== 'STBY') s.radios.xpdr.ident = 18; });
+  }
+  const xpDig = xp ? [...xp.querySelectorAll('[data-xd]')] : [], xpModo = xp && xp.querySelector('.xp-modo');
+  const xpRply = xp && xp.querySelector('.xp-rply'), xpId = xp && xp.querySelector('.xp-ident');
+  let modoHtml = '';
+  function updateXpdr() {
+    const X = s.radios.xpdr;
+    xpDig.forEach((e, i) => { if (e.textContent !== X.code[i]) e.textContent = X.code[i]; });
+    const h = MODOS_XP.map(m => m === X.mode ? `<b>${m}</b>` : m).join(' · ');
+    if (h !== modoHtml) { xpModo.innerHTML = modoHtml = h; }
+    // RPLY: pisca a cada resposta às interrogações dos radares (aqui, ~2 por segundo); aceso direto durante o IDENT.
+    const resp = X.mode !== 'STBY' && (X.ident > 0 || (performance.now() / 250 | 0) % 2 === 0);
+    xpRply.classList.toggle('g', resp);
+    xpId.classList.toggle('on', X.ident > 0);
+  }
+
   // Janelas: refletem o estado (inclusive mudanças feitas pelo CDU ou pelos cenários).
   const wins = cards.map(card => ({ k: card.dataset.radio, w: card.querySelectorAll('.rwin b') }));
   function update() {
+    if (xp) updateXpdr();
     for (const { k, w } of wins) {
       const r = s.radios[k], a = fmt(k, r.a), b = fmt(k, r.s);
       if (w[0].textContent !== a) w[0].textContent = a;

@@ -53,6 +53,8 @@
     Painel.cdu.update(dt);
     Painel.abaSensores.update(dt);
     Painel.glass.update(s, dt, abaAtiva);
+    Painel.educativo.update(dt);
+    Painel.tutorial.update(dt);
     if (abaAtiva === 'instrutor') { tMapa += dt; if (tMapa > 0.1) { tMapa = 0; Painel.mapa.update(); } }
   }
   function quadro(t) {

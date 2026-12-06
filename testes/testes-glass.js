@@ -108,6 +108,25 @@
     v.ok(ta && !ra, 'TA sem RA');
   });
 
+  teste('TCAS depende do transponder: ALT desliga, TA não dá ordens', v => {
+    cenario('cruzeiro', 'conflito');
+    s.radios.xpdr.mode = 'ALT';
+    let ta = false;
+    voar(50, () => { ta = ta || s.tcas.ta; });
+    v.ok(!ta && !s.tcas.ligado, 'TCAS desligado com o transponder em ALT');
+    cenario('cruzeiro', 'conflito');
+    s.radios.xpdr.mode = 'TA';
+    let ra = false; ta = false;
+    voar(70, () => { ra = ra || s.tcas.ra; ta = ta || s.tcas.ta; });
+    v.ok(ta && !ra, 'em TA: aviso sem ordem');
+  });
+  teste('Transponder: STBY no solo, TA/RA em voo; IDENT dura ~18 s', v => {
+    cenario('solo'); v.igual(s.radios.xpdr.mode, 'STBY', 'solo');
+    cenario('cruzeiro'); v.igual(s.radios.xpdr.mode, 'TA/RA', 'voo');
+    s.radios.xpdr.ident = 18; voar(10); v.ok(s.radios.xpdr.ident > 7 && s.radios.xpdr.ident < 9, 'contando');
+    voar(9); v.igual(s.radios.xpdr.ident, 0, 'acabou');
+  });
+
   // ---------- Fita de velocidade ----------
   teste('Velocidade de estol: menor com flaps e maior em curva', v => {
     const limpo = sim.vEstol(0), flap = sim.vEstol(30), curva = sim.vEstol(0, 45);

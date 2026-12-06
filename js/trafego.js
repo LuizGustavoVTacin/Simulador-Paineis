@@ -6,6 +6,7 @@
 // Simplificação didática do critério "tau" (tempo até a menor distância = distância ÷ velocidade de aproximação),
 // sem as tabelas por faixa de altitude nem a coordenação entre aviões. Fonte: FAA AC 20-151 e "Introduction to
 // TCAS II Version 7.1" (FAA, gratuitos).
+// O TCAS depende do transponder: desligado em STBY e ALT; em TA só avisa.
 (function () {
   const sim = Painel.sim, db = Painel.navdb;
   const D2R = Math.PI / 180;
@@ -43,6 +44,9 @@
   function update(s, dt) {
     if (!s.tcas) s.tcas = novo();
     const T = s.tcas, noSolo = s.ra < 50;
+    // O TCAS só funciona com o transponder em TA ou TA/RA; em TA, as ordens (RA) viram avisos (TA).
+    const modo = s.radios && s.radios.xpdr ? s.radios.xpdr.mode : 'TA/RA';
+    T.ligado = modo === 'TA' || modo === 'TA/RA';
     // Vetor da nossa velocidade (kt) em leste/norte.
     const ve = s.gs * Math.sin(s.trk * D2R), vn = s.gs * Math.cos(s.trk * D2R);
     let ta = false, ra = null;
@@ -61,9 +65,9 @@
       const altPerto = lim => Math.abs(dAlt) < lim || (isFinite(tau) && Math.abs(dAltCpa) < lim && Math.abs(dAlt) < lim * 3);
       Object.assign(a, { dist: d, brgV: b, dAlt, tau, fecha });
       let cls = d <= K.PROX_NM && Math.abs(dAlt) <= K.PROX_FT ? 'PROX' : 'OUTRO';
-      if (!noSolo) {
+      if (!noSolo && T.ligado) {
         if ((tau < K.TAU_TA || d < K.DMOD_TA) && altPerto(K.DALT_TA)) cls = 'TA';
-        if ((tau < K.TAU_RA || d < K.DMOD_RA) && altPerto(K.DALT_RA) && s.ra > 1000) cls = 'RA';
+        if ((tau < K.TAU_RA || d < K.DMOD_RA) && altPerto(K.DALT_RA) && s.ra > 1000 && modo === 'TA/RA') cls = 'RA';
       }
       a.cls = cls;
       if (cls === 'TA') ta = true;

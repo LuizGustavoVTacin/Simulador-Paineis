@@ -179,7 +179,8 @@ svg text { font-family: Arial, Helvetica, sans-serif; user-select: none; }
 /* ---- Motores: 3 colunas de borda a borda; tamanho (--small) limitado pela altura da tela ---- */
 #tab-motores { padding: 8px 10px; }
 #tab-motores .panel { max-width: none; padding: 10px 18px; margin-bottom: 0; }
-#tab-motores { --small: clamp(115px, min(calc((100vh - 15rem) / 4), calc((100vw - var(--edu-w) - 320px) / 8.4)), 360px); }
+/* Piso de 100 px: com o modo educativo (tela estreita) a coluna de alertas desce para uma segunda linha, que precisa caber na altura. */
+#tab-motores { --small: clamp(100px, min(calc((100vh - 15rem) / 4), calc((100vw - var(--edu-w) - 320px) / 8.4)), 360px); }
 .eng-layout { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 20px; }
 .eng-layout > div { display: flex; flex-direction: column; align-items: center; }
 .oil-grid { display: grid; grid-template-columns: repeat(2, var(--small)); gap: 8px 12px; }
@@ -537,3 +538,12 @@ table.estado td { padding: 3px 0; }
 #tab-motores .fogo-mot span { font-size: .7rem; }
 .gphys .master { flex-direction: column; }
 
+
+/* ---- Fase 6: fichas ao vivo, transponder ---- */
+#edu-body .edu-vivo { background: #0f1a12; border: 1px solid #2f5a37; border-radius: 6px; padding: 2px 10px 6px; margin: 10px 0 4px; }
+#edu-body .edu-vivo h3 { color: #9fe0ad; border-bottom-color: #2f5a37; margin-top: 8px; }
+#edu-body .edu-vivo td:last-child { color: #fff; font-variant-numeric: tabular-nums; }
+.xp-cod i { font-style: normal; cursor: pointer; padding: 0 1px; border-radius: 2px; }
+.xp-cod i:hover { background: #ffffff22; }
+.xp-modo { cursor: pointer; user-select: none; }
+.xp-ident.on { color: var(--green); border-color: var(--green); }
