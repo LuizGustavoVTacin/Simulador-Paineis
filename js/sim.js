@@ -19,7 +19,7 @@
     GEAR_TIME: 6,         // s
     IDLE_N1: 20,          // %
     VMO: 340,             // kt
-    MMO: 0.82,
+    MMO: 0.81,           // valores de propósito diferentes dos de aeronaves reais (regra 1 do CLAUDE.md)
   };
 
   const motor = () => ({ n1: 0, n2: 0, egt: 30, ff: 0, oilP: 0, oilT: 30, oilQ: 17, vib: 0, running: false });

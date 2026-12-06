@@ -29,7 +29,7 @@ conteúdo e é promovido aos poucos para o app, sem reescrever do zero.
 | 4 | Sensores, falhas e tempo | Erros de GPS/IRS/AHRS/DME-DME, fusão/ANP, card de falhas, tempo "verdade", radar na posição real | 2 | ✅ concluída |
 | 5 | Glass vivo | PFD, ND (mapa, radar, TCAS), EICAS com alertas reais, sinóticos | 3 e 4 | ✅ concluída |
 | 6 | Tutorial e educativo | Verificações lendo o estado; 7 atividades "em breve"; fichas com valores ao vivo | 2 a 5 | ✅ concluída |
-| 7 | Revisão e polimento | Revisão técnica das fichas, desempenho, acessibilidade, cenários salvos, auditoria das regras do CLAUDE.md | todas | ⏳ próxima |
+| 7 | Revisão e polimento | Revisão técnica das fichas, desempenho, acessibilidade, cenários salvos, auditoria das regras do CLAUDE.md | todas | ✅ concluída |
 
 ## Fase 1: núcleo vivo (concluída)
 
@@ -196,3 +196,32 @@ Pendências registradas:
 - A atividade do PFD depende da página (troca de cabine): os testes só conferem a preparação dela.
 - Atividades concluídas ficam no armazenamento local do navegador; abrindo por `file://` alguns navegadores não
   guardam (o tutorial funciona, só não lembra o ✓).
+
+## Fase 7: revisão e polimento (concluída)
+
+1. Auditoria das regras do CLAUDE.md: busca por marcas e modelos em todo o repositório (inclusive o protótipo):
+   nada encontrado. Nenhuma dependência, fonte, imagem ou serviço externo é carregado. O Mmo do modelo passou de
+   0,82 para 0,81, para não coincidir com o de nenhuma família de aeronaves real.
+2. Revisão técnica das fichas: radar (não usa mais "dados de exemplo"), modos do piloto automático iguais aos do
+   simulador (ROL/PIT, LNAV, GS), cores do CAS, declinação magnética no Sudeste, transponder em STBY e TCAS, DME
+   no HSI com fonte FMS. Dicas da interface sem referências a fases antigas.
+3. Cenários salvos (`salvos.js`, card Cenários do instrutor): salva a situação inteira (voo, rádios, FMS, piloto
+   automático, sensores, tempo, falhas, tráfego) no navegador, carrega, apaga, exporta e importa arquivo `.json`.
+   Arquivos inválidos são recusados sem mexer no estado. A semente aleatória dos sensores passou para o estado,
+   para que um cenário restaurado continue exatamente igual.
+4. Acessibilidade (`acessibilidade.js`): 139 controles que não eram botões recebem foco pelo Tab e nome para
+   leitores de tela; Enter/Espaço clicam, setas giram (Shift = passo maior), Esc solta o foco. Abas com
+   `tablist`/`tab`/`tabpanel`, contorno de foco visível, dica da barra inferior acompanha o foco e, com
+   "reduzir movimento" no sistema, nada pisca nem pulsa.
+5. Encaixe na tela (`main.js`): a aba que não couber na altura da janela é reduzida proporcionalmente (CSS zoom),
+   sem rolagem — antes, Pedestal e Motores com o modo educativo passavam da tela em janelas de ~800 px de altura.
+6. Desempenho medido (2560 × 1440, todas as abas, as duas cabines, com e sem modo educativo): o trabalho de script
+   por quadro fica em 0,4–2,1 ms (p95 ≤ 3,7 ms, o maior na aba principal da cabine glass). Nenhuma otimização
+   necessária.
+7. Testes: 4 novos (103 no total).
+
+Pendências registradas:
+- Cenários salvos ficam no armazenamento local; abrindo por `file://` alguns navegadores não guardam — use
+  Exportar/Importar arquivo.
+- O encaixe usa CSS `zoom` (navegadores atuais); em telas muito baixas o texto do Pedestal fica pequeno.
+

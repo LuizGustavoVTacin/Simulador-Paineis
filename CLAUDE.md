@@ -39,6 +39,7 @@ altitude, velocidade, atitude, motor etc. devem refletir de forma coerente nos i
 - `js/ap.js` – diretor de voo e piloto automático: modos laterais/verticais, armados/capturados (`Painel.ap`, em `state.ap`; barras em `state.fd`).
 - `js/trafego.js` – tráfego simulado e TCAS (TA/RA) em `state.tcas` (`Painel.trafego`).
 - `js/alertas.js` – mensagens do CAS a partir do estado; alimentam o EICAS e os alertas gerais (`Painel.alertas`).
+- `js/salvos.js` – cenários salvos: capturar/restaurar o estado, armazenamento local e arquivo .json (`Painel.salvos`).
 - `js/cenarios.js` – cenários em posições reais (substitui `Painel.sim.PRESETS`).
 - `js/gauges.js` – instrumentos; cada um expõe `update(state, dt)` e lê apenas `state`.
 - `js/paineis.js` – painéis que não são mostradores: janelas do piloto automático, lâmpadas e alertas, trem, quadro do instrutor (`Painel.paineis`).
@@ -54,7 +55,8 @@ altitude, velocidade, atitude, motor etc. devem refletir de forma coerente nos i
 - `js/atividades.js` – atividades do tutorial; cada passo verifica o ESTADO, não a tela (`Painel.atividades`).
 - `js/tutorial.js` – janela e motor do tutorial (`Painel.tutorial`).
 - `js/controls.js` – botões de ajuste (`data-knob`), teclado, barra de comandos e instrutor (`Painel.ui`).
-- `js/main.js` – abas, medidas da tela e laço de animação (física em passos fixos de 1/60 s; `Painel.loop`).
+- `js/acessibilidade.js` – foco pelo teclado e nomes para leitores de tela nos controles do painel; abas com ARIA (`Painel.acessibilidade`).
+- `js/main.js` – abas, medidas e encaixe na tela (zoom quando a aba não cabe) e laço de animação (física em passos fixos de 1/60 s; `Painel.loop`).
 - `testes.html` + `testes/` – testes sem dependências (também `node testes/rodar-node.js`). Rodar após mudar o modelo.
 - `prototipo/` – protótipo estático: referência visual e de conteúdo, congelado. Não é carregado pelo app.
 - `PLANO.md` – fases de execução e estado de cada uma.
