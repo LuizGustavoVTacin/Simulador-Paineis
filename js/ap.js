@@ -65,14 +65,20 @@
   // Captura: a distância ao eixo já é menor que o "avanço" da curva para entrar nele (ou a aeronave já está no eixo).
   function podeCapturar(s, g) {
     if (!g.valid) return false;
-    const delta = Math.min(90, Math.abs(angDiff(s.heading, g.crs)));
+    const delta = Math.min(90, Math.abs(angDiff(trajMag(s), g.crs)));
     const avanco = raioCurva(s) * (1 - Math.cos(delta * D2R)) + 0.05;
-    const aproximando = g.y * Math.sin(angDiff(g.crs, s.heading) * D2R) > 0;
+    const aproximando = g.y * Math.sin(angDiff(g.crs, trajMag(s)) * D2R) > 0;
     return Math.abs(g.y) < 0.05 || (Math.abs(g.y) <= avanco && (aproximando || delta < 10));
   }
 
-  // Inclinação para levar o rumo a "alvo" (2° de inclinação por grau de erro, até o limite).
-  const inclinarPara = (s, alvo) => clamp(angDiff(s.heading, alvo) * 2, -LIM.BANK, LIM.BANK);
+  // Inclinação para levar o rumo indicado (AHRS) a "alvo" (2° de inclinação por grau de erro, até o limite).
+  // Nos modos de navegação o alvo é uma TRAJETÓRIA: com vento, o rumo fica corrigido da deriva sozinho.
+  const rumoInd = s => s.ind ? s.ind.hdg : s.heading;
+  const trajMag = s => mod(s.trk - s.varMag, 360);
+  const inclinarPara = (s, alvo) => clamp(angDiff(rumoInd(s), alvo) * 2, -LIM.BANK, LIM.BANK);
+  const inclinarTrajetoria = (s, alvo) => clamp(angDiff(trajMag(s), alvo) * 2, -LIM.BANK, LIM.BANK);
+  const iasInd = s => s.ind ? s.ind.ias : s.ias;
+  const atitudeOk = s => !s.ind || s.ind.attOk;
 
   // Arfagem para obter uma razão vertical: ângulo de trajetória necessário + ângulo de ataque atual.
   function arfagemPara(s, vs) {
@@ -117,7 +123,7 @@
         return;
       case 'AP':
         if (a.ap) { desligarAP(a, true); return; }
-        if (noSolo(s)) return; // não engata no solo
+        if (noSolo(s) || !atitudeOk(s)) return; // não engata no solo nem sem atitude
         a.ap = true; a.yd = true; a.fd = true; a.aviso = 0; // o AP liga junto o FD e o YD
         if (!a.lat) ROL(a, s);
         if (!a.vert) PIT(a, s);
@@ -151,7 +157,7 @@
         break;
       case 'IAS':
         if (a.vert === 'IAS' && tinhaFD) PIT(a, s);
-        else { a.vert = 'IAS'; s.sel.ias = clamp(Math.round(s.ias), 100, 340); }
+        else { a.vert = 'IAS'; s.sel.ias = clamp(Math.round(iasInd(s)), 100, 340); }
         break;
     }
   }
@@ -178,8 +184,9 @@
     }
 
     // Aceleração filtrada (kt/s), usada pelo modo IAS.
-    if (a.iasAnt != null && dt > 0) a.acel += ((s.ias - a.iasAnt) / dt - a.acel) * Math.min(1, dt / 0.5);
-    a.iasAnt = s.ias;
+    // (Usa a velocidade INDICADA: com o pitot obstruído, o modo IAS persegue um valor falso.)
+    if (a.iasAnt != null && dt > 0) a.acel += ((iasInd(s) - a.iasAnt) / dt - a.acel) * Math.min(1, dt / 0.5);
+    a.iasAnt = iasInd(s);
 
     // ----- Comando de inclinação -----
     let roll = a.rollHold;
@@ -191,13 +198,13 @@
         const L = Math.max(s.gs, 80) / 3600 * LIM.TAU_LAT[a.lat];
         const alvo = g.crs + clamp(Math.atan2(g.y, L) * R2D, -45, 45);
         a.hdgHold = alvo;
-        roll = inclinarPara(s, alvo);
+        roll = inclinarTrajetoria(s, alvo);
       } else {
-        // Sem sinal (ex.: cone sobre o VOR): mantém o último rumo comandado.
-        roll = inclinarPara(s, a.hdgHold);
+        // Sem sinal (ex.: cone sobre o VOR): mantém a última trajetória comandada.
+        roll = inclinarTrajetoria(s, a.hdgHold);
       }
     } else if (a.lat !== 'ROL') roll = 0;
-    if (!a.lat || !['VOR', 'LOC', 'BC', 'LNAV'].includes(a.lat)) a.hdgHold = s.heading;
+    if (!a.lat || !['VOR', 'LOC', 'BC', 'LNAV'].includes(a.lat)) a.hdgHold = trajMag(s);
     a.cmdRoll = clamp(roll, -LIM.BANK, LIM.BANK);
 
     // ----- Comando de arfagem -----
@@ -219,7 +226,7 @@
         // excesso = empuxo − arrasto (kt/s), estimado pela aceleração atual + componente do peso na trajetória.
         const g = sim.K.G_KTS, gamma = s.pitch - s.aoa;
         const excesso = a.acel + g * Math.sin(gamma * D2R);
-        const desejada = clamp((s.sel.ias - s.ias) / 8, -1.5, 1.5);
+        const desejada = clamp((s.sel.ias - iasInd(s)) / 8, -1.5, 1.5);
         let gc = Math.asin(clamp((excesso - desejada) / g, -0.3, 0.3)) * R2D;
         // Sobe ou desce sempre em direção à altitude selecionada (nunca o contrário).
         gc = erroAlt >= 0 ? Math.max(0, gc) : Math.min(0, gc);
@@ -235,7 +242,9 @@
   function step(s, c, dt, manual) {
     const a = s.ap;
     if (a.aviso > 0) a.aviso = Math.max(0, a.aviso - dt);
-    if (a.ap && (manual || noSolo(s))) desligarAP(a, true); // manche ou toque no solo desligam o AP
+    // Manche, toque no solo ou perda da atitude (AHRS) desligam o AP; sem atitude, o FD também sai.
+    if (a.ap && (manual || noSolo(s) || !atitudeOk(s))) desligarAP(a, true);
+    if (!atitudeOk(s) && a.fd) { a.fd = false; if (!a.ap) limpar(a); }
     if (a.fd || a.ap) modos(s, dt);
     if (a.ap) {
       c.elevator = clamp((a.cmdPitch - s.pitch) * 0.6, -0.5, 0.5);

@@ -1,0 +1,270 @@
+// Sensores de navegação e atitude, com seus erros, falhas e a fusão feita pelo FMS (simplificados, didáticos).
+//
+// A "verdade" é a posição e a atitude do modelo de voo. Cada sensor mede essa verdade com um erro próprio,
+// guardado como um vetor em NM (e = leste, n = norte). A fusão escolhe a melhor fonte disponível, calcula a
+// incerteza (ANP) e a compara com a precisão exigida na fase do voo (RNP). O FMS voa a posição ESTIMADA
+// (s.posFms): com sensores ruins, a aeronave sai da rota mesmo com o desvio "zerado" no HSI.
+//
+// s.sens = { t, gps, irs, ahrs, dmedme, vordme, tacan, fusao }  ·  s.ind = valores que os instrumentos principais
+// mostram (velocidade, razão vertical, rumo e atitude), afetados por falhas de pitot, estática e AHRS.
+// Falhas: s.falhas[chave] = true (lista em FALHAS).
+(function () {
+  const sim = Painel.sim, db = Painel.navdb;
+  const { clamp, mod, angDiff } = Painel.util;
+  const D2R = Math.PI / 180;
+
+  const FALHAS = [
+    { k: 'gps', grupo: 'Navegação', nome: 'GPS: perda de sinal (interferência)' },
+    { k: 'raim', grupo: 'Navegação', nome: 'GPS: integridade (RAIM) indisponível' },
+    { k: 'irs', grupo: 'Navegação', nome: 'IRS: falha (FAULT)' },
+    { k: 'irsDeriva', grupo: 'Navegação', nome: 'IRS: deriva alta (8 NM/h)' },
+    { k: 'nav1', grupo: 'Navegação', nome: 'Receptor NAV 1' },
+    { k: 'nav2', grupo: 'Navegação', nome: 'Receptor NAV 2' },
+    { k: 'adf', grupo: 'Navegação', nome: 'Receptores ADF' },
+    { k: 'ahrs', grupo: 'Atitude e dados do ar', nome: 'AHRS: atitude e rumo (ADI, HSI e RMI)' },
+    { k: 'mag', grupo: 'Atitude e dados do ar', nome: 'Magnetômetro (rumo deixa de ser corrigido)' },
+    { k: 'pitot', grupo: 'Atitude e dados do ar', nome: 'Pitot principal obstruído (gelo)' },
+    { k: 'estatica', grupo: 'Atitude e dados do ar', nome: 'Tomada estática principal obstruída' },
+    { k: 'motor1', grupo: 'Motores', nome: 'Motor 1 apagado' },
+    { k: 'motor2', grupo: 'Motores', nome: 'Motor 2 apagado' },
+    { k: 'fogo1', grupo: 'Motores', nome: 'Fogo no motor 1' },
+    { k: 'fogo2', grupo: 'Motores', nome: 'Fogo no motor 2' },
+  ];
+
+  const K = {
+    ALINH_S: 600,          // alinhamento do IRS: 10 min parado no solo
+    IRS_TAXA: 0.8,         // deriva normal do IRS (NM/h); com a falha "deriva alta", 8 NM/h
+    IRS_ANP_H: 2,          // crescimento da incerteza só com IRS (NM/h): valor conservador da especificação
+    DR_TAXA: 4, DR_ANP_H: 8, // estima (sem IRS nem atualização): erro e incerteza crescem rápido
+    AHRS_DERIVA: 0.5,      // giroscópio livre: deriva do rumo (°/min)
+    AHRS_ESCRAV: 6,        // correção pelo magnetômetro (°/min)
+    DME_SIGMA: 0.1,        // erro típico de um DME (NM)
+    VOR_ERRO: 1.0,         // erro típico de radial (°)
+  };
+
+  // Gerador pseudoaleatório com semente (testes repetíveis).
+  function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  const hash = str => { let h = 7; for (const ch of String(str)) h = (h * 31 + ch.charCodeAt(0)) | 0; return h; };
+  const vet = (e = 0, n = 0) => ({ e, n });
+  const norma = v => Math.hypot(v.e, v.n);
+
+  // Constelação didática: 16 satélites em órbitas "de mentira", mas que sobem e descem no céu com o tempo.
+  const SATS = Array.from({ length: 16 }, (_, i) => ({ prn: [2, 3, 5, 7, 9, 11, 13, 14, 17, 19, 22, 24, 28, 30, 31, 32][i], az0: i * 137.5 % 360, fase: i * 0.71 }));
+  const PERIODO = 6 * 3600; // s
+
+  function novo(opt = {}) {
+    const r = rng(opt.semente || 12345);
+    return {
+      t: 0, rand: r,
+      gps: { valid: true, sats: [], nUsados: 0, hdop: 1, raim: true, err: vet(), anp: 0.05 },
+      irs: { knob: 'NAV', estado: 'NAV', alinh: 1, tNav: opt.tNav != null ? opt.tNav : 2700, dir: r() * 360, err: vet(), valid: true },
+      ahrs: { modo: 'ESCRAV', erro: 0, ok: true, magOk: true },
+      dmedme: { valid: false, est: [], ang: null, anp: null, err: vet(), tScan: 99 },
+      vordme: { valid: false },
+      tacan: { canal: null },
+      fusao: { fonte: 'GPS', err: vet(), anp: 0.05, rnp: 2, fase: 'ROTA', unable: false, drDir: r() * 360, irsAnt: null, gpsIrs: null },
+      snap: {}, // valores congelados no momento de uma falha de pitot/estática
+    };
+  }
+  sim.state.sens = novo();
+  sim.state.ind = { ias: 0, vs: 0, hdg: 0, pitch: 0, roll: 0, attOk: true, hdgOk: true };
+
+  const noSolo = s => s.altitude <= s.env.terrain + 1;
+
+  // ---------- GPS ----------
+  function gps(s, G, dt, t) {
+    const falha = !!s.falhas.gps;
+    G.sats = SATS.map(x => {
+      const el = 90 * Math.sin(x.fase + 2 * Math.PI * t / PERIODO);
+      return { prn: x.prn, az: mod(x.az0 + 360 * t / PERIODO / 2, 360), el, usado: !falha && el > 5 };
+    }).filter(x => x.el > 0);
+    G.nUsados = G.sats.filter(x => x.usado).length;
+    G.hdop = G.nUsados >= 4 ? 2.4 / Math.sqrt(G.nUsados - 3) : null;
+    G.valid = G.nUsados >= 4;
+    G.raim = G.valid && G.nUsados >= 5 && !s.falhas.raim;
+    // Erro: passeio aleatório lento (≈ 0,004 NM ≈ 7 m), proporcional ao HDOP.
+    const r = s.sens.rand, sig = 0.004 * (G.hdop || 1), a = Math.min(1, dt / 120);
+    G.err.e += (sig * (r() * 2 - 1) * 1.7 - G.err.e) * a;
+    G.err.n += (sig * (r() * 2 - 1) * 1.7 - G.err.n) * a;
+    // Sem integridade garantida, o FMS não pode afirmar precisão melhor que ~0,6 NM com o GPS.
+    G.anp = G.valid ? (G.raim ? 0.05 : 0.6) : null;
+  }
+
+  // ---------- IRS ----------
+  function irs(s, I, dt) {
+    const parado = noSolo(s) && s.gs < 1;
+    if (s.falhas.irs) { I.estado = 'FAULT'; I.valid = false; return; }
+    if (I.knob === 'OFF') { Object.assign(I, { estado: 'OFF', alinh: 0, tNav: 0, valid: false }); return; }
+    if (I.knob === 'ATT') { I.estado = 'ATT'; I.valid = false; return; } // reversão: só atitude, sem posição
+    if (I.alinh < 1) {
+      // Alinhamento: precisa ficar parado no solo; mexeu, recomeça. No ar não há como alinhar.
+      I.valid = false;
+      if (!noSolo(s)) { I.estado = 'SEM ALINH.'; return; }
+      I.estado = 'ALIGN';
+      I.alinh = parado ? Math.min(1, I.alinh + dt / K.ALINH_S) : 0;
+      if (I.alinh >= 1) { I.tNav = 0; I.dir = s.sens.rand() * 360; I.err = vet(); }
+      return;
+    }
+    if (I.knob === 'ALIGN') { I.estado = 'ALIGN'; I.valid = false; return; } // alinhado, aguardando NAV
+    I.estado = 'NAV'; I.valid = true;
+    I.tNav += dt;
+    // Erro de posição: cresce com o tempo em NAV numa direção, com a oscilação de Schuler (período de 84 min).
+    const taxa = s.falhas.irsDeriva ? 8 : K.IRS_TAXA, h = I.tNav / 3600;
+    I.taxa = taxa;
+    const m = taxa * h + 0.15 * Math.sin(2 * Math.PI * I.tNav / 5040);
+    I.err = vet(m * Math.sin(I.dir * D2R), m * Math.cos(I.dir * D2R));
+  }
+
+  // ---------- AHRS ----------
+  function ahrs(s, A, dt) {
+    A.ok = !s.falhas.ahrs;
+    A.magOk = !s.falhas.mag;
+    if (!A.ok) return;
+    if (A.modo === 'ESCRAV' && A.magOk) {
+      // Escravizado: o magnetômetro puxa o giroscópio de volta ao rumo magnético, devagar.
+      const passo = K.AHRS_ESCRAV / 60 * dt;
+      A.erro = Math.abs(A.erro) <= passo ? 0 : A.erro - Math.sign(A.erro) * passo;
+    } else {
+      A.erro += K.AHRS_DERIVA / 60 * dt; // livre (ou sem magnetômetro): o giroscópio deriva
+    }
+  }
+  function slew(s, dir) { s.sens.ahrs.erro += dir; }
+
+  // ---------- DME/DME (varredura automática do FMS, 1 vez por segundo) ----------
+  function dmedme(s, D) {
+    const cands = [...db.vor, ...db.dmeSo].map(x => {
+      const r = db.distRumo(s.lat, s.lon, x.lat, x.lon);
+      return { x, d: r.d, b: r.b, alc: Math.min(x.alcance, Painel.nav.linhaDeVisada(s.altitude - (x.elev || 0))) };
+    }).filter(c => c.d <= c.alc && c.d > 0.5).sort((a, b) => a.d - b.d).slice(0, 6);
+    let melhor = null;
+    for (let i = 0; i < cands.length; i++) for (let j = i + 1; j < cands.length; j++) {
+      const ang = Math.abs(angDiff(cands[i].b, cands[j].b)), sq = Math.sin(ang * D2R);
+      if (ang >= 30 && ang <= 150 && (!melhor || sq > melhor.sq)) melhor = { a: cands[i], b: cands[j], ang, sq };
+    }
+    D.est = cands.slice(0, 3).map(c => ({ id: c.x.id, dist: Math.hypot(c.d, (s.altitude - (c.x.elev || 0)) / 6076.1), brg: c.b }));
+    if (!melhor) { Object.assign(D, { valid: false, ang: null, anp: null, par: null }); return; }
+    D.valid = true; D.ang = melhor.ang; D.par = [melhor.a.x.id, melhor.b.x.id];
+    D.anp = clamp(2 * K.DME_SIGMA / melhor.sq, 0.1, 2);
+    // Erro: cada par de estações tem um pequeno erro próprio (direção e tamanho fixos).
+    const h = hash(D.par.join('')), dir = mod(h, 360), m = D.anp * (0.2 + (Math.abs(h >> 9) % 100) / 400);
+    D.err = vet(m * Math.sin(dir * D2R), m * Math.cos(dir * D2R));
+  }
+
+  // ---------- VOR/DME (rho-theta) a partir do NAV 2 (ou do NAV 1) ----------
+  function vordme(s, V) {
+    const r = [s.nav2, s.nav1].find(x => x && x.valid && x.tipo === 'VOR' && x.dmeValid);
+    if (!r) { Object.assign(V, { valid: false, id: null }); return; }
+    const st = r.st, bias = ((Math.abs(hash(st.id)) % 200) / 100 - 1) * K.VOR_ERRO; // erro de radial da estação (°)
+    const bV = mod(r.radial + st.decl, 360); // direção verdadeira estação → aeronave
+    const lat = r.dist * Math.sin(bias * D2R), lon = 0.05;
+    const p = (bV + 90) * D2R, q = bV * D2R;
+    Object.assign(V, { valid: true, id: st.id, freq: st.freq, radial: r.radial, dme: r.dme, nav: r === s.nav2 ? 'NAV 2' : 'NAV 1',
+      err: vet(lat * Math.sin(p) + lon * Math.sin(q), lat * Math.cos(p) + lon * Math.cos(q)),
+      anp: 2 * Math.hypot(r.dist * Math.sin(K.VOR_ERRO * D2R), K.DME_SIGMA) });
+  }
+
+  // ---------- TACAN: canal pareado com a frequência VHF do NAV 2 ----------
+  // Pareamento padrão VOR/ILS ↔ DME/TACAN: 108,00–112,25 MHz → canais 17–59; 112,30–117,95 MHz → 70–126; ",x5" → Y.
+  function canalTacan(freq) {
+    if (!(freq >= 107.995 && freq <= 117.955)) return null;
+    const c = Math.round(freq * 100), y = c % 10 === 5;    // centésimos de MHz; ",x5" = canal Y
+    const k = Math.round((c - 10800 - (y ? 5 : 0)) / 10);  // passos de 0,1 MHz a partir de 108,00
+    return `${k <= 42 ? k + 17 : k + 27}${y ? 'Y' : 'X'}`;
+  }
+  function tacan(s, T) {
+    const r = s.nav2;
+    T.canal = canalTacan(s.radios.nav2.a);
+    T.id = r && (r.valid || r.dmeValid) ? r.id : null;
+    T.dme = r && r.dmeValid ? r.dme : null;
+  }
+
+  // ---------- Precisão exigida (RNP) pela fase do voo ----------
+  function rnpAtual(s) {
+    const o = s.fms && s.fms.out;
+    if (o && o.valid) {
+      const dest = s.fms.pontos[s.fms.pontos.length - 1];
+      if (dest && dest.tipo === 'APT' && o.distDest < 15 && s.altitude - s.env.terrain < 5000) return ['APCH', 0.3];
+      if (o.terminal) return ['TERM', 1];
+    }
+    return ['ROTA', 2];
+  }
+
+  // ---------- Fusão ----------
+  function fusao(s, F, dt) {
+    const S = s.sens, I = S.irs;
+    const fontes = [
+      { nome: 'GPS', ok: S.gps.valid, anp: S.gps.anp, err: S.gps.err },
+      { nome: 'DME/DME', ok: S.dmedme.valid, anp: S.dmedme.anp, err: S.dmedme.err },
+      { nome: 'VOR/DME', ok: S.vordme.valid, anp: S.vordme.anp, err: S.vordme.err },
+    ].filter(f => f.ok).sort((a, b) => a.anp - b.anp);
+    const irsErr = I.valid ? { ...I.err } : null;
+    if (fontes.length) {
+      // Atualização: a posição converge para a da melhor fonte (filtro de poucos segundos, sem saltos).
+      const f = fontes[0], a = Math.min(1, dt / 5);
+      F.err.e += (f.err.e - F.err.e) * a; F.err.n += (f.err.n - F.err.n) * a;
+      F.anp = f.anp; F.fonte = f.nome + (I.valid ? ' + IRS' : '');
+    } else if (I.valid && F.irsAnt) {
+      // Só IRS: a posição segue o inercial desde a última atualização (herda a deriva dele).
+      F.err.e += irsErr.e - F.irsAnt.e; F.err.n += irsErr.n - F.irsAnt.n;
+      F.anp += K.IRS_ANP_H / 3600 * dt; F.fonte = 'IRS';
+    } else {
+      // Estima (dead reckoning): rumo + velocidade + último vento conhecido; o erro cresce depressa.
+      const m = K.DR_TAXA / 3600 * dt;
+      F.err.e += m * Math.sin(F.drDir * D2R); F.err.n += m * Math.cos(F.drDir * D2R);
+      F.anp += K.DR_ANP_H / 3600 * dt; F.fonte = 'ESTIMA';
+    }
+    F.irsAnt = irsErr;
+    [F.fase, F.rnp] = rnpAtual(s);
+    F.unable = F.anp > F.rnp;
+    F.erro = norma(F.err); // erro real (só o instrutor sabe)
+    F.lat = s.lat + F.err.n / 60;
+    F.lon = s.lon + F.err.e / 60 / Math.max(0.2, Math.cos(s.lat * D2R));
+    F.gpsIrs = S.gps.valid && I.valid ? Math.hypot(S.gps.err.e - I.err.e, S.gps.err.n - I.err.n) : null;
+    s.posFms = { lat: F.lat, lon: F.lon };
+  }
+
+  // Chamado a cada passo da física (depois de sim.step).
+  function update(s, dt) {
+    const S = s.sens;
+    S.t += dt;
+    gps(s, S.gps, dt, S.t);
+    irs(s, S.irs, dt);
+    ahrs(s, S.ahrs, dt);
+    S.dmedme.tScan += dt;
+    if (S.dmedme.tScan >= 1) { S.dmedme.tScan = 0; dmedme(s, S.dmedme); }
+    vordme(s, S.vordme);
+    tacan(s, S.tacan);
+    fusao(s, S.fusao, dt);
+    indicados(s);
+  }
+
+  // ---------- Valores indicados pelos instrumentos principais ----------
+  // Pitot obstruído (com o dreno também): o ar fica preso; a velocidade indicada passa a variar com a altitude,
+  // como um altímetro (sobe ao subir). Estática obstruída: altímetro congela, variômetro em zero e a velocidade
+  // erra ao mudar de altitude (indica menos ao subir). Os instrumentos de reserva têm tomadas próprias.
+  function indicados(s) {
+    const f = s.falhas, sn = s.sens.snap, I = s.ind;
+    if (f.pitot && !sn.pitot) sn.pitot = { ias: s.ias, alt: s.altitude };
+    if (!f.pitot) sn.pitot = null;
+    if (f.estatica && !sn.est) sn.est = { alt: s.altitude };
+    if (!f.estatica) sn.est = null;
+    let ias = s.ias;
+    if (sn.pitot) ias = sn.pitot.ias + (s.altitude - sn.pitot.alt) * 0.015;
+    if (sn.est) ias += (sn.est.alt - s.altitude) * 0.01;
+    I.ias = Math.max(0, ias);
+    if (sn.est) { s.altInd = sn.est.alt + (s.sel.qnh - s.env.qnh) * 27; I.vs = 0; } else I.vs = s.vs;
+    const A = s.sens.ahrs;
+    I.attOk = I.hdgOk = A.ok;
+    I.pitch = s.pitch; I.roll = s.roll;
+    I.hdg = mod(s.heading + A.erro, 360);
+  }
+
+  // Botões das unidades (aba Radar e sensores).
+  function irsKnob(s, k) { s.sens.irs.knob = k; if (k === 'OFF') s.sens.irs.alinh = 0; }
+  function ahrsModo(s, m) { s.sens.ahrs.modo = m; }
+
+  // Novo cenário: sensores alinhados e sem erro acumulado (o IRS já em NAV há "tNav" segundos).
+  function reset(s, opt = {}) { s.sens = novo(opt); s.posFms = null; update(s, 0); }
+
+  Painel.sensores = { FALHAS, K, novo, update, indicados, reset, slew, irsKnob, ahrsModo, canalTacan, rnpAtual };
+})();

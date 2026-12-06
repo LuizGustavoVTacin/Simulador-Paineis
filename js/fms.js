@@ -37,11 +37,11 @@
     f.ativo = true;
     if (direto) {
       f.idx = f.pontos.findIndex(p => p.id === direto);
-      f.de = { id: 'PPOS', lat: s.lat, lon: s.lon };
+      f.de = { id: 'PPOS', lat: posicao(s).lat, lon: posicao(s).lon };
     } else {
       const i = proxId ? f.pontos.findIndex((p, k) => k > 0 && p.id === proxId) : -1;
       f.idx = i > 0 ? i : 1;
-      f.de = f.idx > 1 || i > 0 ? { id: 'PPOS', lat: s.lat, lon: s.lon } : f.pontos[0];
+      f.de = f.idx > 1 || i > 0 ? { id: 'PPOS', lat: posicao(s).lat, lon: posicao(s).lon } : f.pontos[0];
     }
     return true;
   }
@@ -61,8 +61,12 @@
     return true;
   }
 
-  // Orientação ao longo da perna DE → PARA (fórmulas de círculo máximo).
-  function update(f, s) {
+  // Posição que o FMS conhece: a estimada pela fusão de sensores (sensores.js); sem ela, a verdadeira.
+  const posicao = s => s.posFms || s;
+
+  // Orientação ao longo da perna DE → PARA (fórmulas de círculo máximo), a partir da posição ESTIMADA.
+  function update(f, s0) {
+    const p = posicao(s0), s = { lat: p.lat, lon: p.lon, varMag: s0.varMag, gs: s0.gs };
     const out = f.out = { valid: false };
     if (!f.ativo || !f.pontos[f.idx]) return;
     let para = f.pontos[f.idx];
@@ -75,7 +79,7 @@
     // Sequenciamento: passou do ponto (ele ficou para trás) ou chegou a menos de 0,3 NM.
     const passou = Math.abs(angDiff(perna.b, ac.b)) > 90 && ac.d < 5;
     if (ac.d < 0.3 || passou) {
-      if (f.idx < f.pontos.length - 1) { f.de = para; f.idx++; return update(f, s); }
+      if (f.idx < f.pontos.length - 1) { f.de = para; f.idx++; return update(f, s0); }
       f.fim = true;
     }
     let distDest = ac.d;

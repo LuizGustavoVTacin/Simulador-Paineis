@@ -98,7 +98,8 @@
       fs: small ? 15 : 13, labelR: 62,
       arcs: [{ from: 90, to: 200, c: '#f4f4f4', r: 76, w: 5 }, { from: 120, to: 300, c: '#2fb344' }, { from: 300, to: 340, c: '#e8b10e' }],
       red: [340], title: small ? 'KT' : 'NÓS', titleY: 72, titleFs: 9,
-      value: s => s.ias, k: 5,
+      // O principal lê o pitot/estática principais (s.ind, com falhas); o de reserva tem tomadas próprias.
+      value: s => small || !s.ind ? s.ias : s.ind.ias, k: 5,
       extra(svg, map) {
         if (small) return null;
         // Ponteiro listrado: velocidade máxima operacional (Vmo/Mmo), que recua com a altitude.
@@ -140,7 +141,7 @@
     el('path', { d: 'M100 24 L94.5 35 L105.5 35 Z', class: 'ai-ptr' }, bk);
     [-60, -45, -30, -20, -10, 10, 20, 30, 45, 60].forEach(a => { const l = Math.abs(a) % 30 === 0; tick(svg, a, 88, l ? 76 : 81, l ? 2.6 : 1.8); });
     el('path', { d: 'M100 21 L94 11 L106 11 Z', class: 'ai-idx' }, svg);
-    let fdP, fdR, loc, gs, ball, dhR, dhT;
+    let fdP, fdR, loc, gs, ball, dhR, dhT, attF;
     if (!opt.std) {
       // Diretor de voo (ap.js): barras recolhidas com o FD desligado.
       fdP = el('line', { x1: 62, y1: 100, x2: 138, y2: 100, class: 'fd' }, svg);
@@ -159,12 +160,19 @@
       ball = el('circle', { cx: 100, cy: 176.5, r: 4.5, class: 'ball' }, svg);
       dhR = el('rect', { x: 26, y: 36, width: 20, height: 12, rx: 2, class: 'dh-off' }, svg);
       dhT = txt(svg, 36, 42.5, 'DH', 8, 'dh-off-t');
+      // Bandeira ATT: o AHRS falhou; a atitude mostrada não vale (use o horizonte de reserva).
+      attF = el('g', {}, svg);
+      el('rect', { x: 150, y: 36, width: 26, height: 12, rx: 1.5, class: 'flag' }, attF);
+      txt(attF, 163, 42.5, 'ATT', 8, 'flag-t');
     }
     let pitch, roll, slip;
     return {
       update(s, dt) {
-        pitch = smooth(pitch, s.pitch, dt, 8);
-        roll = smooth(roll, s.roll, dt, 8);
+        const falhou = !opt.std && s.ind && !s.ind.attOk;
+        if (attF) show(attF, falhou);
+        // Sem AHRS o horizonte principal tomba devagar e fica parado num ângulo sem sentido.
+        if (falhou) { pitch = smooth(pitch, -12, dt, 0.3); roll = smooth(roll, 35, dt, 0.3); }
+        else { pitch = smooth(pitch, s.pitch, dt, 8); roll = smooth(roll, s.roll, dt, 8); }
         hz.setAttribute('transform', `rotate(${(-roll).toFixed(2)} 100 100) translate(0 ${(pitch * PPD).toFixed(2)})`);
         setRot(bk, -roll);
         if (opt.std) return;
@@ -236,6 +244,14 @@
       class: 'plane-top', transform: `translate(100 100) scale(${sc}) translate(-100 -100)` }, svg);
   }
 
+  // Bandeira HDG: rumo do AHRS inválido (a rosa para; use a bússola).
+  function flagHdg(svg) {
+    const g = el('g', {}, svg);
+    el('rect', { x: 52, y: 70, width: 26, height: 12, rx: 1.5, class: 'flag' }, g);
+    txt(g, 65, 76.5, 'HDG', 8, 'flag-t');
+    return g;
+  }
+
   function hsi(c) {
     const svg = face(c, { noScrews: true });
     const cg0 = card(svg, 66);
@@ -257,10 +273,13 @@
     const gsd = el('path', { d: 'M176 94 L181 100 L176 106 L171 100 Z', class: 'diamond' }, svg);
     const wDme = cornerWin(svg, 2, 2, 'DME NM'), wCrs = cornerWin(svg, 152, 2, 'CRS');
     const wSrc = cornerWin(svg, 2, 176, 'FONTE', 'hsi'), wGs = cornerWin(svg, 152, 176, 'GS KT');
+    const hdgF = flagHdg(svg);
     let h, dev;
     return {
       update(s, dt) {
-        h = smoothAng(h, s.heading, dt, 6);
+        const hOk = !s.ind || s.ind.hdgOk;
+        show(hdgF, !hOk);
+        if (hOk || h === undefined) h = smoothAng(h, s.ind ? s.ind.hdg : s.heading, dt, 6); // rumo vem do AHRS (com o erro dele)
         setRot(cg0, -h);
         setRot(bug, s.sel.hdg);
         const nav = s.hsi, crs = nav && nav.crs != null ? nav.crs : s.sel.crs1;
@@ -293,14 +312,19 @@
     el('path', { d: 'M100 18 L106 34 L94 34 Z', class: 'rmi1h' }, g1);
     topPlane(svg, 0.4); hub(svg);
     const w1 = cornerWin(svg, 2, 176, 'PONT. 1', 'rmi1'), w2 = cornerWin(svg, 152, 176, 'PONT. 2', 'rmi2');
+    const hdgF = flagHdg(svg);
     let h; const rel = [];
     return {
       update(s, dt) {
-        h = smoothAng(h, s.heading, dt, 6);
+        const hOk = !s.ind || s.ind.hdgOk;
+        show(hdgF, !hOk);
+        if (hOk || h === undefined) h = smoothAng(h, s.ind ? s.ind.hdg : s.heading, dt, 6);
         setRot(cg, -h);
+        // Os ponteiros mostram a marcação RELATIVA medida pelo receptor (independe do rumo do AHRS);
+        // a rosa vem do AHRS. Com erro de rumo, a ponta cai na marcação errada da rosa.
         // Sem estação válida, o ponteiro estaciona apontando para as 3 horas (90° relativos).
         [g1, g2].forEach((g, i) => {
-          const p = s.rmi && s.rmi[i], alvo = p && p.valid ? angDiff(h, p.brg) : 90;
+          const p = s.rmi && s.rmi[i], alvo = p && p.valid ? angDiff(s.heading, p.brg) : 90;
           rel[i] = rel[i] === undefined ? alvo : rel[i] + angDiff(rel[i], alvo) * Math.min(1, dt * 3);
           setRot(g, rel[i]);
         });
@@ -319,7 +343,7 @@
       major: [0, 500, 1000, 1500, 2000, 4000, 6000, -500, -1000, -1500, -2000, -4000, -6000],
       labels: [...lbl, ...lbl.filter(([x]) => x).map(([x, t]) => [-x, t])], fs: 14, labelR: 62,
       title: 'IVSI', titleY: 122, titleFs: 9, unit: '×1000 FT/MIN', unitY: 133,
-      value: s => s.vs, k: 3,
+      value: s => s.ind ? s.ind.vs : s.vs, k: 3,
       extra(svg) { txt(svg, 130, 70, 'SOBE', 7, 'unit'); txt(svg, 130, 152, 'DESCE', 7, 'unit'); return null; },
     });
   }

@@ -47,7 +47,7 @@
 
   // ---------- Lâmpadas de alerta: r = vermelho (alerta), a = âmbar (atenção) ----------
   const LAMPADAS = {
-    fogo1: ['r', () => false], fogo2: ['r', () => false], // falhas: fase 4
+    fogo1: ['r', s => !!s.falhas.fogo1], fogo2: ['r', s => !!s.falhas.fogo2], // falhas do instrutor
     estol: ['r', s => s.warn.stall],
     sobrevel: ['r', s => s.warn.overspeed],
     trem: ['r', s => s.warn.gear],
@@ -84,6 +84,8 @@
     ['N1 motor 1 / 2', s => `${nf(s.eng[0].n1, 1)} / ${nf(s.eng[1].n1, 1)} %`],
     ['Combustível E / C / D', s => `${nf(s.tanks.l)} / ${nf(s.tanks.c)} / ${nf(s.tanks.r)} kg`],
     ['Fluxo total · autonomia', s => `${nf(s.fuelFlow)} kg/h · ${s.fuelFlow > 0 ? autonomia(s.fuelQty / s.fuelFlow) : '—'}`],
+    ['Vento · temperatura externa', s => `${s.windSpd < 1 ? 'calmo' : `${pad3(s.windDir)}°/${nf(s.windSpd)} kt`} · deriva ${nf(Math.abs(s.drift), 1)}° ${s.drift > 0 ? 'D' : s.drift < 0 ? 'E' : ''} · ${nf(s.sat)} °C (ISA ${s.tempo.isaDev >= 0 ? '+' : ''}${s.tempo.isaDev})`],
+    ['Posição do FMS: fonte · erro real · ANP', s => { const F = s.sens.fusao; return `${F.fonte} · ${nf(F.erro, 2)} NM · ${nf(F.anp, 2)} NM${F.unable ? ' (UNABLE RNP)' : ''}`; }],
     ['Posição · terreno', s => `${s.lat.toFixed(4)}, ${s.lon.toFixed(4)} · ${nf(s.env.terrain)} ft`],
     ['Trajetória verdadeira · variação', s => `${pad3(s.trk)}° · ${nf(Math.abs(s.varMag), 1)}° ${s.varMag < 0 ? 'W' : 'E'}`],
     ['NAV 1 · NAV 2 (estação, distância)', s => `${rec(s.nav1)} · ${rec(s.nav2)}`],

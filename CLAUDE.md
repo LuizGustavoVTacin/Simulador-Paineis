@@ -34,6 +34,8 @@ altitude, velocidade, atitude, motor etc. devem refletir de forma coerente nos i
 - `js/navdb.js` – base de navegação da região (aeroportos, pistas, ILS, VOR, DME, NDB, marcadores), relevo e variação magnética (`Painel.navdb`). Fontes no cabeçalho; não usar para navegação real.
 - `js/nav.js` – receptores VOR/ILS/DME/ADF/marcadores pela geometria; preenche `state.nav1/nav2/adf1/adf2/hsi/rmi/markers` (`Painel.nav`).
 - `js/fms.js` – lógica do FMS: plano, MOD/EXEC, direto-para, sequenciamento, DTK/desvio (`Painel.fms`, em `state.fms`).
+- `js/tempo.js` – tempo "verdade" do instrutor: vento em camadas, ISA, células de chuva, litoral e relevo em cache (`Painel.tempo`, em `state.tempo`).
+- `js/sensores.js` – GPS, IRS, AHRS, DME/DME, VOR/DME, TACAN, fusão/ANP×RNP, falhas e valores indicados (`Painel.sensores`; `state.sens`, `state.ind`, `state.posFms`, `state.falhas`).
 - `js/ap.js` – diretor de voo e piloto automático: modos laterais/verticais, armados/capturados (`Painel.ap`, em `state.ap`; barras em `state.fd`).
 - `js/cenarios.js` – cenários em posições reais (substitui `Painel.sim.PRESETS`).
 - `js/gauges.js` – instrumentos; cada um expõe `update(state, dt)` e lê apenas `state`.
@@ -42,6 +44,8 @@ altitude, velocidade, atitude, motor etc. devem refletir de forma coerente nos i
 - `js/radios.js` – rádios do pedestal e escuta do painel de áudio (`Painel.radios`).
 - `js/cdu.js` – tela e teclas do CDU (`Painel.cdu`).
 - `js/mapa.js` – mapa SVG do instrutor (`Painel.mapa`).
+- `js/radar.js` – radar meteorológico sobre o tempo da simulação (`Painel.radar`).
+- `js/aba-sensores.js` – aba Radar e sensores: unidades, figuras e fusão ao vivo (`Painel.abaSensores`).
 - `js/controls.js` – botões de ajuste (`data-knob`), teclado, barra de comandos e instrutor (`Painel.ui`).
 - `js/main.js` – abas, medidas da tela e laço de animação (física em passos fixos de 1/60 s; `Painel.loop`).
 - `testes.html` + `testes/` – testes sem dependências (também `node testes/rodar-node.js`). Rodar após mudar o modelo.
@@ -55,4 +59,5 @@ altitude, velocidade, atitude, motor etc. devem refletir de forma coerente nos i
   combustível em kg, temperaturas em °C.
 - Ângulos SVG: 0° = 12 horas, sentido horário positivo (`Painel.svg.polar`).
 - `state.heading` é magnético; trajetória verdadeira = rumo + `state.varMag` (oeste negativo).
+- Instrumentos principais leem `state.ind` (indicado, com falhas); reserva e bússola leem a verdade.
 - Desvios: `dev` positivo = curso à direita (agulha para a direita); `gsDev` positivo = rampa acima; `xtk` do FMS positivo = aeronave à direita da perna.

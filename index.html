@@ -16,7 +16,7 @@
 <body>
 <header>
   <h1>Simulador de Painel Analógico</h1>
-  <span class="badge" id="status-badge">EM CONSTRUÇÃO · fase 3 de 7</span>
+  <span class="badge" id="status-badge">EM CONSTRUÇÃO · fase 4 de 7</span>
   <nav>
     <button class="active" data-tab="principal">Painel principal</button>
     <button data-tab="motores">Motores e sistemas</button>
@@ -68,11 +68,11 @@
         </div>
       </div>
       <div class="center-grid">
-        <figure class="inst big" id="asi" data-tip="<b>Velocímetro com Mach</b> — Ponteiro: velocidade indicada (kt). Janela: número Mach. Ponteiro listrado vermelho/branco: velocidade máxima (Vmo/Mmo), que recua com a altitude. Triângulos laranja na borda: marcadores de velocidades de referência (ex.: Vref)."><figcaption>Velocímetro / Mach</figcaption></figure>
-        <figure class="inst big" id="adi" data-tip="<b>ADI</b> — Horizonte artificial com diretor de voo. Barras magenta: comando do FD (coloque o símbolo laranja nelas). Escala inferior: desvio do localizador; escala direita: desvio da rampa de planeio (diamante verde). Bola: derrapagem. Luz DH acende ao atingir a altura de decisão."><figcaption>ADI (atitude + diretor de voo)</figcaption></figure>
+        <figure class="inst big" id="asi" data-tip="<b>Velocímetro com Mach</b> — Ponteiro: velocidade indicada (kt). Janela: número Mach. Ponteiro listrado vermelho/branco: velocidade máxima (Vmo/Mmo), que recua com a altitude. Triângulos laranja na borda: marcadores de velocidades de referência (ex.: Vref). Usa o pitot e a estática principais: com eles obstruídos, compare com o velocímetro de reserva."><figcaption>Velocímetro / Mach</figcaption></figure>
+        <figure class="inst big" id="adi" data-tip="<b>ADI</b> — Horizonte artificial com diretor de voo. Barras magenta: comando do FD (coloque o símbolo laranja nelas). Escala inferior: desvio do localizador; escala direita: desvio da rampa de planeio (diamante verde). Bola: derrapagem. Luz DH acende ao atingir a altura de decisão. Bandeira vermelha ATT: o AHRS falhou e a atitude mostrada não vale — voe pelo horizonte de reserva."><figcaption>ADI (atitude + diretor de voo)</figcaption></figure>
         <figure class="inst big" id="alt" data-tip="<b>Altímetro servo</b> — Contador de tambor mostra a altitude (milhares grandes, centenas menores); o ponteiro dá uma volta a cada 1.000 ft. Janela inferior: ajuste do altímetro (QNH), ajustada pelo botão no canto inferior esquerdo (clique à direita/esquerda dele ou use a roda do mouse)."><figcaption>Altímetro (servo)</figcaption></figure>
         <figure class="inst big" id="rmi" data-tip="<b>RMI</b> — Sem estação válida os ponteiros ficam estacionados nas 3 horas. Rosa dos ventos segue o rumo (como o HSI). Ponteiro 1 (verde, fino) e ponteiro 2 (amarelo, duplo) apontam para as estações sintonizadas; cada um pode ser comutado entre VOR e ADF. A ponta indica a marcação magnética PARA a estação; a cauda indica a radial em que você está."><figcaption>RMI (indicador radiomagnético)</figcaption></figure>
-        <figure class="inst big" id="hsi" data-tip="<b>HSI</b> — Sem um rádio sintonizado com sinal válido aparece a bandeira vermelha NAV e o desvio não deve ser usado (rádios: fase 2). Rosa giratória mostra o rumo. Seta amarela: curso selecionado; barra central: desvio lateral do curso (cada ponto = 2° no VOR, ~0,5° no LOC). Triângulo branco: TO/FROM. Bug laranja: rumo selecionado. Escala direita: rampa de planeio. Janelas: distância DME, curso, fonte (NAV1/NAV2/FMS) e velocidade no solo."><figcaption>HSI (situação horizontal)</figcaption></figure>
+        <figure class="inst big" id="hsi" data-tip="<b>HSI</b> — Sem um rádio sintonizado com sinal válido aparece a bandeira vermelha NAV e o desvio não deve ser usado (rádios: fase 2). Rosa giratória mostra o rumo. Seta amarela: curso selecionado; barra central: desvio lateral do curso (cada ponto = 2° no VOR, ~0,5° no LOC). Triângulo branco: TO/FROM. Bug laranja: rumo selecionado. Escala direita: rampa de planeio. Janelas: distância DME, curso, fonte (NAV1/NAV2/FMS) e velocidade no solo (com vento, diferente da TAS). A rosa vem do AHRS: bandeira HDG = rumo inválido (use a bússola)."><figcaption>HSI (situação horizontal)</figcaption></figure>
         <figure class="inst big" id="ivsi" data-tip="<b>IVSI</b> — Variômetro instantâneo: razão de subida/descida em milhares de ft/min. Escala não linear (mais precisão perto de zero). 'Instantâneo' porque usa acelerômetros e não tem o atraso do variômetro comum."><figcaption>IVSI (velocidade vertical)</figcaption></figure>
       </div>
       <div class="side side-right">
@@ -238,10 +238,79 @@
 </section>
 
 <section class="tab" id="tab-sensores">
-  <div class="panel em-construcao">
-    <h2>Radar e sensores</h2>
-    <p>Radar meteorológico, GPS, IRS, AHRS, TACAN, VOR/DME, DME/DME e fusão, com erros e falhas.</p>
-    <span class="fase">chega na fase 4</span>
+  <div class="panel sens-layout">
+    <!-- Radar meteorológico: enxerga o tempo definido pelo instrutor, na posição real -->
+    <div class="wx" data-tip="<b>Radar meteorológico</b> — Mostra a chuva à frente (setor de 120°), na posição real da aeronave e com o tempo escolhido pelo instrutor. Cores: verde fraca, amarelo moderada, vermelho forte, magenta muito forte. TILT inclina a antena: para baixo demais, aparece eco de solo (terra forte, mar fraco); para cima demais, o feixe passa por cima das células ou pega só o gelo do topo, que reflete pouco. Atrás de uma célula forte, a chuva aparece mais fraca do que é (atenuação). Clique no radar para escolher o azimute da vista lateral.">
+      <div class="wx-screen"><canvas id="wx-img"></canvas><canvas id="wx-ovl"></canvas></div>
+      <div class="wx-prof"><canvas id="wx-prof"></canvas></div>
+      <div class="wx-ctl">
+        <div class="wx-grp"><span class="lab">MODO</span><div class="btns" id="wx-mode">
+          <span class="btn" data-v="STBY">STBY</span><span class="btn on" data-v="WX">WX</span><span class="btn" data-v="TURB">TURB</span><span class="btn" data-v="MAP">MAP</span><span class="btn" data-v="TEST">TEST</span></div></div>
+        <div class="wx-grp"><span class="lab">ALCANCE (NM)</span><div class="btns"><span class="btn" id="wx-rng-dn">▼</span><span class="seg" id="wx-rng">40</span><span class="btn" id="wx-rng-up">▲</span></div></div>
+        <div class="wx-grp wx-slide"><span class="lab">TILT <b id="wx-tilt-v">+2,0° ↑</b></span><input type="range" id="wx-tilt" min="-15" max="15" step="0.5" value="2"></div>
+        <div class="wx-grp wx-slide"><span class="lab">GANHO <b id="wx-gain-v">CAL</b></span><input type="range" id="wx-gain" min="-10" max="10" step="1" value="0"></div>
+      </div>
+    </div>
+
+    <!-- Sensores de navegação -->
+    <div class="sens">
+      <div class="sens-grid">
+        <div class="unit" data-tip="<b>GPS</b> — Posição por satélites. O céu mostra os satélites (centro = zênite, borda = horizonte; verde = em uso). HDOP: qualidade da geometria (menor é melhor). RAIM: o receptor confere a integridade com satélites de sobra (5 ou mais); sem RAIM, a posição pode estar certa, mas não pode ser garantida. SBAS (correção por satélite geoestacionário) não tem serviço sobre esta região. Falhas: card Falhas do instrutor.">
+          <div class="uname"><span>GPS</span><span id="gps-st">GNSS · L1</span></div>
+          <div class="ubody"><svg class="sky" id="gps-sky" viewBox="0 0 100 100"></svg>
+            <div class="uf"><div><small>POSIÇÃO</small><b id="gps-pos">—</b></div>
+              <div class="row2"><div><small>SATS EM USO / VISTOS</small><b id="gps-sats">—</b></div><div><small>HDOP</small><b id="gps-hdop">—</b></div></div>
+              <div class="row2"><span class="alamp" id="gps-raim">RAIM</span><span class="alamp">SBAS</span></div></div></div>
+        </div>
+        <div class="unit" data-tip="<b>Inercial (IRS)</b> — Calcula posição, velocidade, rumo verdadeiro e vento só com giroscópios e acelerômetros, sem sinais externos. Precisa de 10 min PARADO no solo para alinhar (clique em ALIGN ou NAV); mexeu, recomeça; no ar não alinha. O erro de posição cresce com o tempo em NAV (≈ 1 NM/h, com a oscilação de Schuler de 84 min). ATT: só atitude. DIF. GPS: distância entre a posição do IRS e a do GPS — a única forma de ver a deriva em voo.">
+          <div class="uname"><span>INERCIAL</span><span>IRS 1</span></div>
+          <div class="ubody"><div class="msu" id="irs-knob"><span data-irs="OFF">OFF</span><span data-irs="ALIGN">ALIGN</span><span data-irs="NAV">NAV</span><span data-irs="ATT">ATT</span></div>
+            <div class="uf"><div><small>POSIÇÃO</small><b id="irs-pos">—</b></div>
+              <div class="row2"><div><small>RUMO VERD.</small><b id="irs-hdg">—</b></div><div><small>EM NAV</small><b id="irs-t">—</b></div></div>
+              <div class="row2"><div><small>DIF. GPS</small><b id="irs-dif">—</b></div><div><small>VENTO</small><b id="irs-vento">—</b></div></div>
+              <div class="row2"><span class="alamp" id="irs-align">ALIGN</span><span class="alamp" id="irs-nav">NAV RDY</span><span class="alamp" id="irs-fault">FAULT</span></div></div></div>
+        </div>
+        <div class="unit" data-tip="<b>AHRS</b> — Atitude e rumo a partir de sensores de estado sólido; o rumo é corrigido (escravizado) por um magnetômetro. Alimenta o ADI, o HSI, o RMI e o piloto automático. LIVRE: sem correção, o giroscópio deriva; use SLEW para acertar pela bússola. Sem magnetômetro (MAG FAIL), o rumo deriva mesmo em ESCRAV. Sem AHRS: bandeiras ATT e HDG; voe pelos instrumentos de reserva.">
+          <div class="uname"><span>AHRS</span><span>ATITUDE / RUMO</span></div>
+          <div class="ubody"><div class="msu" id="ahrs-modo"><span data-ahrs="ESCRAV">ESCRAV.</span><span data-ahrs="LIVRE">LIVRE</span></div>
+            <div class="uf"><div class="row2"><div><small>RUMO MAG.</small><b id="ahrs-hdg">—</b></div><div><small>ARFAGEM</small><b id="ahrs-pit">—</b></div></div>
+              <div class="row2"><div><small>INCLINAÇÃO</small><b id="ahrs-rol">—</b></div><div><small>GIRO</small><b id="ahrs-giro">—</b></div></div>
+              <div class="row2"><span class="alamp" id="ahrs-mag">MAG OK</span><span class="alamp" id="ahrs-fail">AHRS FAIL</span></div>
+              <div class="row2"><span class="btn" data-slew="-1">◄ SLEW</span><span class="btn" data-slew="1">SLEW ►</span></div></div></div>
+        </div>
+        <div class="unit" data-tip="<b>TACAN</b> — Sistema militar (UHF) que dá marcação e distância. Cada frequência VHF de VOR/ILS tem um canal DME/TACAN pareado: aqui aparece o canal do NAV 2. As estações civis desta base são VOR/DME (sem azimute TACAN), então só a distância existe. O FMS civil não usa TACAN na fusão.">
+          <div class="uname"><span>TACAN</span><span>UHF · CANAL PAREADO</span></div>
+          <div class="ubody"><svg class="sky" id="tacan-fig" viewBox="0 0 100 100"></svg>
+            <div class="uf"><div class="row2"><div><small>CANAL</small><b id="tac-ch">—</b></div><div><small>ESTAÇÃO</small><b id="tac-id">—</b></div></div>
+              <div class="row2"><div><small>MARCAÇÃO</small><b>— (sem TACAN)</b></div><div><small>DIST.</small><b id="tac-d">—</b></div></div>
+              <div class="msu"><span>REC</span><span class="sel">T/R</span><span>A/A</span></div></div></div>
+        </div>
+        <div class="unit" data-tip="<b>VOR/DME</b> — Posição a partir de uma única estação: radial (direção) + distância. Usa o NAV 2 (ou o NAV 1). Simples, mas o erro do VOR (≈ 1°) vira mais NM quanto mais longe: a 60 NM, 1° ≈ 1 NM. O leque na figura mostra essa incerteza.">
+          <div class="uname"><span>VOR/DME</span><span id="vd-nav">RHO-THETA</span></div>
+          <div class="ubody"><svg class="sky" id="vordme-fig" viewBox="0 0 100 100"></svg>
+            <div class="uf"><div class="row2"><div><small>ESTAÇÃO</small><b id="vd-id">—</b></div></div>
+              <div class="row2"><div><small>RADIAL</small><b id="vd-rad">—</b></div><div><small>DME</small><b id="vd-dme">—</b></div></div>
+              <div class="row2"><div><small>ERRO EST.</small><b id="vd-anp">—</b></div></div></div></div>
+        </div>
+        <div class="unit" data-tip="<b>DME/DME</b> — O FMS sintoniza sozinho vários DME e acha a posição pela interseção das distâncias. Precisa de duas estações com ângulo entre 30° e 150° (perto de 90° é o ideal); estações alinhadas dão um cruzamento &quot;achatado&quot; e impreciso. Em baixa altitude, a linha de visada limita as estações.">
+          <div class="uname"><span>DME/DME</span><span>RHO-RHO · VARREDURA</span></div>
+          <div class="ubody"><svg class="sky" id="dmedme-fig" viewBox="0 0 100 100"></svg>
+            <div class="uf"><div class="row2" id="dd-est"><div><small>—</small><b>—</b></div></div>
+              <div class="row2"><div><small>ÂNGULO</small><b id="dd-ang">—</b></div><div><small>ERRO EST.</small><b id="dd-anp">—</b></div></div></div></div>
+        </div>
+      </div>
+      <div class="unit fusion" data-tip="<b>Fusão de sensores do FMS</b> — O FMS combina os sensores numa única posição: usa a melhor fonte disponível (normalmente o GPS) e o IRS para suavizar e para &quot;segurar&quot; a posição quando as outras somem. ANP (precisão real estimada) é comparada com o RNP exigido na fase: rota 2 NM, terminal 1 NM, aproximação 0,3 NM. ANP maior que RNP = UNABLE RNP. Só com IRS, a ANP cresce com o tempo; sem nada, o FMS navega por estima. O FMS — e o LNAV — voam esta posição estimada.">
+        <div class="uname"><span>FUSÃO DE SENSORES DO FMS</span><span>POSIÇÃO ESTIMADA · ANP × RNP</span></div>
+        <div class="fus-row">
+          <span class="fchip" data-f="GPS">GPS <i></i></span><span class="fchip" data-f="IRS">IRS <i></i></span>
+          <span class="fchip" data-f="DME/DME">DME/DME <i></i></span><span class="fchip" data-f="VOR/DME">VOR/DME <i></i></span>
+          <span class="fchip" data-f="TACAN">TACAN <i>não usado (militar)</i></span><span class="fchip" data-f="AHRS">AHRS <i></i></span>
+          <div class="anp"><small id="fus-txt">—</small><div class="anp-bar"><i id="fus-bar"></i></div></div>
+          <div><small>FONTE</small><b id="fus-fonte">—</b></div>
+          <span class="alamp" id="fus-unable">UNABLE RNP</span>
+        </div>
+      </div>
+    </div>
   </div>
 </section>
 
@@ -277,6 +346,19 @@
           <label>Terreno sob a aeronave<input id="env-terrain" readonly title="Relevo simplificado, interpolado entre pontos conhecidos"></label>
         </div>
         <p id="env-dica"></p></div>
+      <div class="card" data-tip="<b>Tempo</b> — A &quot;verdade&quot; lá fora. O vento muda a trajetória e a velocidade no solo (veja a deriva no mapa e o GS no HSI): o piloto automático corrige sozinho nos modos de navegação, mas em HDG você precisa corrigir. O vento de superfície vale até 2.000 ft acima do terreno; o de altitude, a partir do FL200; entre os dois, ele muda aos poucos. Desvio ISA: ar mais quente = mais velocidade verdadeira para a mesma indicada. As células de chuva aparecem no radar e no mapa; dentro das fortes há turbulência.">
+        <h3>Tempo</h3>
+        <div class="grid2">
+          <label>Situação<select id="t-preset"></select></label>
+          <label>Desvio da ISA (°C)<input type="number" id="t-isa" min="-30" max="30" step="1"></label>
+          <label>Vento na superfície (° / kt)<span class="par"><input type="number" id="t-sd" min="0" max="360" step="10"><input type="number" id="t-sv" min="0" max="80" step="1"></span></label>
+          <label>Vento em altitude (° / kt)<span class="par"><input type="number" id="t-ad" min="0" max="360" step="10"><input type="number" id="t-av" min="0" max="150" step="5"></span></label>
+        </div>
+        <p id="t-info"></p></div>
+      <div class="card" data-tip="<b>Falhas</b> — Provoque panes e observe como os instrumentos, os sensores e o piloto automático reagem. Navegação: veja a fusão na aba Radar e sensores (fonte, ANP) e, no mapa, a diferença entre a posição verdadeira e a do FMS. Pitot/estática: compare com os instrumentos de reserva. AHRS: bandeiras ATT/HDG; voe pela reserva.">
+        <h3>Falhas</h3>
+        <div class="falhas" id="falhas"></div>
+        <div class="btn-row"><button id="f-limpar">Remover todas</button></div></div>
       <div class="card estado-card" data-tip="<b>Estado da aeronave</b> — Valores verdadeiros do modelo de voo, para comparar com o que os instrumentos indicam.">
         <h3>Estado da aeronave</h3>
         <table class="estado" id="estado"></table></div>
@@ -302,6 +384,8 @@
 <script src="js/nav.js"></script>
 <script src="js/fms.js"></script>
 <script src="js/cenarios.js"></script>
+<script src="js/tempo.js"></script>
+<script src="js/sensores.js"></script>
 <script src="js/ap.js"></script>
 <script src="js/gauges.js"></script>
 <script src="js/paineis.js"></script>
@@ -309,6 +393,8 @@
 <script src="js/radios.js"></script>
 <script src="js/cdu.js"></script>
 <script src="js/mapa.js"></script>
+<script src="js/radar.js"></script>
+<script src="js/aba-sensores.js"></script>
 <script src="js/controls.js"></script>
 <script src="js/main.js"></script>
 </body>

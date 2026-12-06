@@ -116,10 +116,12 @@
   }
 
   function update(s) {
-    s.nav1 = receptorNav(s, s.radios.nav1.a, s.sel.crs1);
-    s.nav2 = receptorNav(s, s.radios.nav2.a, s.sel.crs2);
-    s.adf1 = receptorAdf(s, s.radios.adf1.a);
-    s.adf2 = receptorAdf(s, s.radios.adf2.a);
+    // Receptor em pane (falha do instrutor): sem sinal, como se a estação estivesse fora do ar.
+    const f = s.falhas || {}, pane = freq => ({ freq, valid: false, dmeValid: false, id: null, falha: true });
+    s.nav1 = f.nav1 ? pane(s.radios.nav1.a) : receptorNav(s, s.radios.nav1.a, s.sel.crs1);
+    s.nav2 = f.nav2 ? pane(s.radios.nav2.a) : receptorNav(s, s.radios.nav2.a, s.sel.crs2);
+    s.adf1 = f.adf ? pane(s.radios.adf1.a) : receptorAdf(s, s.radios.adf1.a);
+    s.adf2 = f.adf ? pane(s.radios.adf2.a) : receptorAdf(s, s.radios.adf2.a);
     s.markers = marcadores(s);
     s.hsi = hsi(s);
     s.rmi = rmi(s);
