@@ -28,8 +28,8 @@ conteúdo e é promovido aos poucos para o app, sem reescrever do zero.
 | 3 | Piloto automático | HDG, NAV/LNAV, LOC, ALT, VS, IAS, GS; diretor de voo; modos armados/capturados | 2 | ✅ concluída |
 | 4 | Sensores, falhas e tempo | Erros de GPS/IRS/AHRS/DME-DME, fusão/ANP, card de falhas, tempo "verdade", radar na posição real | 2 | ✅ concluída |
 | 5 | Glass vivo | PFD, ND (mapa, radar, TCAS), EICAS com alertas reais, sinóticos | 3 e 4 | ✅ concluída |
-| 6 | Tutorial e educativo | Verificações lendo o estado; 7 atividades "em breve"; fichas com valores ao vivo | 2 a 5 | ⏳ próxima |
-| 7 | Revisão e polimento | Revisão técnica das fichas, desempenho, acessibilidade, cenários salvos, auditoria das regras do CLAUDE.md | todas | |
+| 6 | Tutorial e educativo | Verificações lendo o estado; 7 atividades "em breve"; fichas com valores ao vivo | 2 a 5 | ✅ concluída |
+| 7 | Revisão e polimento | Revisão técnica das fichas, desempenho, acessibilidade, cenários salvos, auditoria das regras do CLAUDE.md | todas | ⏳ próxima |
 
 ## Fase 1: núcleo vivo (concluída)
 
@@ -96,8 +96,8 @@ Interfaces já previstas para as próximas fases (campos opcionais lidos pelos i
 9. Testes: 20 de navegação (39 no total).
 
 Pendências registradas para fases futuras:
-- HF, transponder, SATCOM e DATALINK continuam estáticos.
-- O tutorial do protótipo usa o VOR fictício "VRD" e deve ser refeito com a base real (fase 6).
+- HF, transponder, SATCOM e DATALINK continuam estáticos. (Transponder: feito na fase 6.)
+- O tutorial do protótipo usa o VOR fictício "VRD" e deve ser refeito com a base real (fase 6). (Feito na fase 6.)
 
 
 ## Fase 3: piloto automático (concluída)
@@ -178,3 +178,21 @@ Pendências registradas:
   subir/descer (sem "manter razão" ou reversão).
 - Sinóticos elétrico e hidráulico seguem os motores; não há falhas próprias desses sistemas nem APU.
 - A cabine glass só tem o ND do lado do comandante (sem segundo PFD/ND).
+
+## Fase 6: tutorial e educativo (concluída)
+
+1. Modo educativo avançado (`conteudo-educativo.js` + `educativo.js`): as 57 fichas do protótipo, revisadas para a
+   base real (sem o VOR fictício), ligadas a 44 elementos do app (instrumentos, rádios, CDU, telas glass, unidades
+   de sensores, radar, cards do instrutor). Fichas ligadas a algo simulado têm o quadro "Agora no simulador", com
+   valores ao vivo (40 fichas).
+2. Tutorial (`atividades.js` + `tutorial.js`): 9 atividades, cada passo verificado lendo o estado:
+   VHF, plano de voo (SBGR → PAI → SBRJ), QNH, transponder, ILS com Morse, alinhamento do IRS, tilt do radar,
+   aproximação acoplada (HDG/ALT → APP → LOC → GS) e leitura do PFD.
+3. Transponder interativo (código octal, STBY/ALT/TA/TA-RA, IDENT, RPLY); o TCAS depende dele.
+4. Aba Motores: piso menor dos mostradores para caber sem rolagem com o modo educativo ligado.
+5. Testes: 15 novos (99 no total), incluindo o percurso completo de 8 das 9 atividades.
+
+Pendências registradas:
+- A atividade do PFD depende da página (troca de cabine): os testes só conferem a preparação dela.
+- Atividades concluídas ficam no armazenamento local do navegador; abrindo por `file://` alguns navegadores não
+  guardam (o tutorial funciona, só não lembra o ✓).

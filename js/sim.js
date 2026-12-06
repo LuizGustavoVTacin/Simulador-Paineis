@@ -49,7 +49,7 @@
       com1: { a: 121.5, s: 118.7 }, com2: { a: 127.8, s: 132.45 },
       nav1: { a: 110.7, s: 116.0 }, nav2: { a: 116.0, s: 116.9 },
       adf1: { a: 240, s: 250 }, adf2: { a: 260, s: 330 },
-      xpdr: { code: '2000', mode: 'ALT' },
+      xpdr: { code: '2000', mode: 'ALT', ident: 0 },
     },
     // Ambiente: QNH real (pressão ao nível do mar) e elevação do terreno sob a aeronave.
     env: { qnh: 1013, terrain: 0 },
@@ -160,6 +160,7 @@
 
   function systems(dt) {
     extintores(dt);
+    if (state.radios.xpdr.ident > 0) state.radios.xpdr.ident = Math.max(0, state.radios.xpdr.ident - dt);
     state.flaps = approachLinear(state.flaps, controls.flapsCmd, K.FLAPS_RATE * dt);
     state.gearPos = approachLinear(state.gearPos, controls.gearDown ? 1 : 0, dt / K.GEAR_TIME);
   }
@@ -348,6 +349,8 @@
     state.heading = p.heading;
     state.pitch = state.roll = 0;
     state.tanks = { l: 1800, c: 800, r: 1800 };
+    // Transponder: STBY parado no solo; em voo, TA/RA (TCAS completo).
+    Object.assign(state.radios.xpdr, { mode: p.solo ? 'STBY' : 'TA/RA', ident: 0 });
     state.motorCtl = [0, 1].map(() => ({ corte: false, punho: false, garrafa: true, tDescarga: 0 }));
     Object.assign(state.sel, { hdg: p.heading, crs1: p.heading, crs2: p.heading, qnh: state.env.qnh, qnhStby: state.env.qnh }, p.sel);
     if (p.radios) for (const k in p.radios) Object.assign(state.radios[k], p.radios[k]);

@@ -16,8 +16,10 @@
 <body>
 <header>
   <h1>Simulador de Painel Analógico</h1>
-  <span class="badge" id="status-badge">EM CONSTRUÇÃO · fase 5 de 7</span>
+  <span class="badge" id="status-badge">EM CONSTRUÇÃO · fase 6 de 7</span>
   <button id="glass-toggle" class="hdr-btn" aria-pressed="false" title="Alterna entre a cabine analógica e a cabine glass (telas). As duas mostram a mesma simulação.">Cabine: analógica</button>
+  <button id="tut-toggle" class="hdr-btn" aria-pressed="false" title="Atividades guiadas: cada passo só avança quando você faz a ação no painel">Tutorial</button>
+  <button id="edu-toggle" class="edu-btn" aria-pressed="false" title="Mostra uma barra lateral com explicações detalhadas (e valores ao vivo) do que estiver sob o mouse">Modo educativo avançado</button>
   <nav>
     <button class="active" data-tab="principal">Painel principal</button>
     <button data-tab="motores">Motores e sistemas</button>
@@ -228,9 +230,9 @@
       <div class="radio" data-tip="<b>HF</b> — <i>(ainda não simulado.)</i> Comunicação de longa distância (2–30 MHz), usada sobre oceano e regiões remotas onde o VHF não alcança. Modos USB/LSB/AM; RF SENS ajusta a sensibilidade. A luz SELCAL acende quando o controle 'chama' a aeronave pelo código dela.">
         <div class="rname"><span>HF 1</span><span>2.000–29.999 MHz</span></div>
         <div class="rbody"><div class="rwin"><small>FREQ</small><b>08.855</b></div><span class="toggle"><b>USB</b> · LSB · AM</span><span class="sp"></span><span class="vk"><span class="knob sm"></span>RF SENS</span><span class="alamp" style="min-width:auto">SELCAL</span><span class="knob dual"></span></div></div>
-      <div class="radio" data-tip="<b>Transponder</b> — <i>(ainda não simulado.)</i> Responde ao radar do controle com o código de 4 dígitos (0–7 cada) e, em ALT, com a altitude-pressão. IDENT destaca a aeronave na tela do controlador quando solicitado.">
+      <div class="radio" id="xpdr" data-tip="<b>Transponder</b> — Responde ao radar secundário do controle com o código de 4 dígitos (cada um de 0 a 7, octal) e, a partir de ALT, com a altitude-pressão. <i>Clique num dígito para aumentá-lo (Shift ou roda do mouse para baixo diminui).</i> Modos: STBY (ligado, sem responder: no solo parado), ALT (responde com código e altitude), TA (liga também o TCAS, só com avisos de tráfego) e TA/RA (TCAS completo, com ordens de subir/descer). IDENT destaca a aeronave na tela do controlador por cerca de 18 s. A luz RPLY pisca a cada resposta. Códigos especiais: 7500, 7600 (falha de rádio) e 7700 (emergência).">
         <div class="rname"><span>TRANSPONDER</span><span>CÓDIGO / MODO</span></div>
-        <div class="rbody"><div class="rwin"><small>CÓDIGO</small><b>2000</b></div><span class="toggle">STBY · ON · <b>ALT</b></span><span class="btn">IDENT</span><span class="sp"></span><span class="alamp g" style="min-width:auto">RPLY</span></div></div>
+        <div class="rbody"><div class="rwin"><small>CÓDIGO</small><b class="xp-cod"><i data-xd="0">2</i><i data-xd="1">0</i><i data-xd="2">0</i><i data-xd="3">0</i></b></div><span class="toggle xp-modo" title="Clique para mudar o modo"></span><span class="btn xp-ident">IDENT</span><span class="sp"></span><span class="alamp xp-rply" style="min-width:auto">RPLY</span></div></div>
       <div class="radio" data-tip="<b>SATCOM</b> — <i>(ainda não simulado.)</i> Comunicação por satélite (voz e dados) onde o VHF não alcança. A rede pode ser geoestacionária (GEO) ou de órbita baixa (LEO). Ative o modo educativo avançado para detalhes.">
         <div class="rname"><span>SATCOM</span><span>VOZ / DADOS · BANDA L</span></div>
         <div class="rbody"><div class="rwin"><small>REDE</small><b>LEO</b></div><span class="toggle">GEO · <b>LEO</b> · AUTO</span><span class="sp"></span><span class="alamp g" style="min-width:auto">LOG ON</span><span class="btn">CALL</span></div></div>
@@ -407,6 +409,20 @@
   <div id="tip">Passe o mouse sobre qualquer instrumento ou controle para ver a explicação.</div>
 </footer>
 
+<div id="tut" hidden>
+  <div class="tut-head" id="tut-head"><b id="tut-title">Tutorial</b><span id="tut-step"></span><button id="tut-close" title="Fechar">✕</button></div>
+  <div id="tut-body"></div>
+  <div class="tut-foot" id="tut-foot"></div>
+</div>
+<aside id="edu" aria-live="polite">
+  <div class="edu-top">
+    <select id="edu-index" aria-label="Escolher conceito"></select>
+    <span id="edu-pin" class="edu-pin" hidden>FIXADO · Esc solta</span>
+  </div>
+  <div id="edu-body"></div>
+  <p class="edu-foot">Conteúdo didático e simplificado, com valores típicos. Não usar para operação real.</p>
+</aside>
+
 <script src="js/svg.js"></script>
 <script src="js/sim.js"></script>
 <script src="js/navdb.js"></script>
@@ -427,6 +443,10 @@
 <script src="js/radar.js"></script>
 <script src="js/aba-sensores.js"></script>
 <script src="js/glass.js"></script>
+<script src="js/conteudo-educativo.js"></script>
+<script src="js/educativo.js"></script>
+<script src="js/atividades.js"></script>
+<script src="js/tutorial.js"></script>
 <script src="js/controls.js"></script>
 <script src="js/main.js"></script>
 </body>

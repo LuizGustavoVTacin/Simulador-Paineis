@@ -294,7 +294,7 @@
     // Linha de trajetória (para onde o avião está indo de fato, com o vento) e tráfego.
     const [tx, ty] = pol(C[0], C[1], R, s.trk - HT);
     mk(map, 'line', { x1: C[0], y1: C[1], x2: tx, y2: ty, stroke: '#fff', 'stroke-width': 1, 'stroke-dasharray': '3 6' });
-    if (st.tfc && s.tcas) tcasNd(map, s, at);
+    if (st.tfc && s.tcas && s.tcas.ligado !== false) tcasNd(map, s, at);
     // Arco de rumo.
     const rose = mk(svg, 'g', { transform: `rotate(${-H} ${C[0]} ${C[1]})` });
     mk(svg, 'circle', { cx: C[0], cy: C[1], r: R, class: 'gs-w', 'stroke-width': 1.5 });
@@ -327,7 +327,8 @@
     // Rodapé: camadas ligadas e alcance.
     const r = Painel.radar.st;
     if (st.wx) T(svg, 10, 470, `WX ${r.tilt > 0 ? '+' : ''}${nf(r.tilt, 1)}°`, 'g-g', 13, 'start');
-    if (st.tfc) T(svg, 10, 488, s.tcas && s.tcas.ra ? 'RA' : s.tcas && s.tcas.ta ? 'TA' : 'TFC', s.tcas && s.tcas.ra ? 'g-r' : s.tcas && s.tcas.ta ? 'g-a' : 'g-c', 13, 'start', B);
+    if (st.tfc && s.tcas && s.tcas.ligado === false) T(svg, 10, 488, 'TCAS OFF', 'g-a', 13, 'start', B);
+    else if (st.tfc) T(svg, 10, 488, s.tcas && s.tcas.ra ? 'RA' : s.tcas && s.tcas.ta ? 'TA' : 'TFC', s.tcas && s.tcas.ra ? 'g-r' : s.tcas && s.tcas.ta ? 'g-a' : 'g-c', 13, 'start', B);
     T(svg, 390, 470, F ? F.fonte : '', 'g-g', 11, 'end');
     T(svg, 390, 488, `${rng} NM`, 'g-w', 13, 'end');
   }

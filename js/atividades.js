@@ -1,0 +1,163 @@
+// Atividades do tutorial. Cada passo tem um alvo (o que destacar na tela), um texto e, quando o aluno precisa agir,
+// uma verificação que LÊ O ESTADO da simulação (não a tela): o passo só avança quando a ação aconteceu de fato.
+// O motor (janela, destaque, avanço) fica em tutorial.js; aqui só os dados, para poderem ser testados sem página.
+//   setup(ctx, s): prepara a situação (ctx.cenario(nome) aplica um cenário completo).
+//   alvo: seletor CSS (ou função que devolve um elemento); check(s): true quando o passo foi cumprido.
+(function () {
+  const sim = Painel.sim, db = Painel.navdb, { mod, angDiff } = Painel.util;
+  const perto = (a, b, tol = 0.001) => Math.abs(a - b) <= tol;
+  const cdu = () => Painel.cdu || {};
+  const planoAtual = s => s.fms.mod || s.fms.plano;
+  const glass = () => typeof document !== 'undefined' && document.body.classList.contains('glass');
+  const iuc = () => db.ils.find(x => x.id === 'IUC');
+  const cursoIuc = s => mod(iuc().cursoV - s.varMag, 360);
+
+  const LISTA = [
+    {
+      id: 'vhf', t: 'Sintonizando a primeira frequência VHF', dur: '≈ 3 min', tab: 'pedestal',
+      setup(ctx, s) { Object.assign(s.radios.com1, { a: 121.5, s: 118.7 }); },
+      steps: [
+        { alvo: '[data-radio="com1"]', texto: 'Este é o rádio <b>VHF COM 1</b>, usado para falar com o controle de tráfego aéreo. Nesta atividade você vai sintonizar <b>119,750 MHz</b>.' },
+        { alvo: '[data-radio="com1"] .rwin', texto: 'A janela <b style="color:#ffb12b">ATIVA</b> é a frequência em uso agora. A outra (<b>STBY</b>) é a de espera: você prepara a próxima frequência nela <b>sem perder</b> a comunicação atual.' },
+        { alvo: '[data-radio="com1"] .knob.dual', texto: 'Use o <b>botão duplo</b>. O <b>anel externo</b> muda os MHz (antes da vírgula): clique na metade <b>direita</b> do anel para aumentar, na <b>esquerda</b> para diminuir — ou use a roda do mouse. Deixe o STBY em <kbd>119,xxx</kbd>.',
+          check: s => Math.floor(s.radios.com1.s + 1e-6) === 119 },
+        { alvo: '[data-radio="com1"] .knob.dual', texto: 'Agora o <b>centro</b> do botão muda os kHz, em passos de 25 kHz. Clique no centro (direita ou esquerda) até o STBY mostrar <kbd>119.750</kbd>.',
+          check: s => perto(s.radios.com1.s, 119.75) },
+        { alvo: '[data-radio="com1"] .xfer', texto: 'Aperte a tecla <kbd>⇄</kbd>: 119,750 vira a frequência <b>ATIVA</b> e a anterior fica guardada em STBY — útil se precisar voltar.',
+          check: s => perto(s.radios.com1.a, 119.75) },
+        { alvo: '[data-radio="com1"]', texto: '<b>Pronto! Você sintonizou sua primeira frequência.</b><br>Resumo: prepare em STBY, confira e só então troque. Assim você nunca fica “sem rádio” enquanto gira o botão.<br><br>No <b>Modo educativo avançado</b>, a ficha do rádio explica a faixa de 118–137 MHz, a modulação AM e o alcance por linha de visada.' },
+      ],
+    },
+    {
+      id: 'fpl', t: 'Criando o primeiro plano de voo', dur: '≈ 6 min', tab: 'pedestal',
+      setup(ctx, s) { ctx.cenario('solo'); s.fms = Painel.fms.novo(); Object.assign(cdu(), { pagina: 'PROG', rascunho: '', msg: '', sub: 0 }); },
+      steps: [
+        { alvo: '.cdu', texto: 'Este é o <b>CDU</b>, o teclado e a tela do computador de gerenciamento de voo (FMS). Você vai criar a rota <b>SBGR → PAI → SBRJ</b> (Guarulhos → VOR Piraí → Santos Dumont).<br>Partes: a tela; as <b>teclas laterais</b> (LSK) ao lado de cada linha; as teclas de página (RTE, LEGS…); o teclado; e a tecla <b>EXEC</b>.' },
+        { alvo: '.cdu .keys', texto: 'Pressione <kbd>RTE</kbd> para abrir a página de rota.', check: () => cdu().pagina === 'RTE' },
+        { alvo: '.cdu .alpha', texto: 'Digite o código do aeroporto de origem: <kbd>S</kbd> <kbd>B</kbd> <kbd>G</kbd> <kbd>R</kbd> (também dá para clicar no CDU e usar o teclado do computador). As letras aparecem na última linha da tela — o <b>bloco de rascunho</b>. Errou? <kbd>CLR</kbd> apaga.',
+          check: s => cdu().rascunho === 'SBGR' || planoAtual(s).orig === 'SBGR' },
+        { alvo: '.cdu .lsk:first-of-type', texto: 'Agora pressione a <b>1ª tecla lateral da esquerda</b>, ao lado de ORIGEM. O que está no rascunho “desce” para aquela linha.', check: s => planoAtual(s).orig === 'SBGR' },
+        { alvo: '.cdu', texto: 'Faça o mesmo para o destino: digite <kbd>SBRJ</kbd> e pressione a <b>1ª tecla lateral da direita</b> (DESTINO).', check: s => planoAtual(s).dest === 'SBRJ' },
+        { alvo: '.cdu', texto: 'Adicione um ponto no caminho: digite <kbd>PAI</kbd> (o VOR de Piraí, no Vale do Paraíba) e pressione a <b>2ª tecla lateral da direita</b> (PARA). O trecho até ele será direto (DCT).',
+          check: s => planoAtual(s).wps.includes('PAI') },
+        { alvo: '.cdu .keys', texto: 'Repare: o título mostra <b>MOD</b> e a tecla EXEC acendeu. Nada foi ativado ainda — o FMS espera sua confirmação, para evitar mudanças acidentais. Pressione <kbd>EXEC</kbd>.',
+          check: s => s.fms.ativo && !s.fms.mod && s.fms.plano.wps.includes('PAI') },
+        { alvo: '.cdu .keys', texto: 'Rota ativa! Pressione <kbd>LEGS</kbd> para ver a sequência de pontos que o avião vai seguir. O ponto em magenta é o próximo.', check: () => cdu().pagina === 'LEGS' },
+        { alvo: '.cdu', texto: '<b>Parabéns, você criou seu primeiro plano de voo!</b><br>Resumo: <b>página</b> → <b>digitar no rascunho</b> → <b>tecla lateral</b> para inserir → <b>EXEC</b> para ativar.<br><br>A rota aparece em magenta no mapa do instrutor e no ND da cabine glass; com o botão <b>LNAV</b>, o piloto automático a segue.' },
+      ],
+    },
+    {
+      id: 'qnh', t: 'Ajustando o altímetro (QNH)', dur: '≈ 3 min', tab: 'principal', cabine: 'analogica',
+      setup(ctx, s) { ctx.cenario('aproximacao'); s.env.qnh = 1022; Object.assign(s.sel, { qnh: 1013, qnhStby: 1013 }); sim.derived(); },
+      steps: [
+        { alvo: '#alt', texto: 'O altímetro mede a <b>pressão</b> do ar e a converte em altitude. Para isso precisa saber a pressão ao nível do mar no local — o <b>QNH</b>, informado pela torre ou pelo ATIS. A janela embaixo mostra o ajuste atual: <b>1013 hPa</b> (atmosfera padrão).' },
+        { alvo: '#alt', texto: 'Hoje o QNH em Guarulhos é <b>1022 hPa</b>. Com o altímetro em 1013, ele indica cerca de <b>9 × 27 ≈ 240 ft a menos</b> que a altitude real (cada hPa vale ~27 ft). O caso perigoso é o inverso: QNH real <b>menor</b> que o ajustado deixa o avião <b>mais baixo</b> do que o altímetro indica.<br>Use o botão do altímetro (clique à direita para aumentar; Shift = 10 hPa) até <kbd>1022</kbd>.',
+          check: s => Math.round(s.sel.qnh) === s.env.qnh },
+        { alvo: '#sb-alt', texto: 'Agora o <b>altímetro de reserva</b>: ele tem ajuste próprio. Coloque também <kbd>1022</kbd> — os dois devem concordar; uma diferença grande entre eles é sinal de problema.',
+          check: s => Math.round(s.sel.qnhStby) === s.env.qnh },
+        { alvo: '#alt', texto: '<b>Altímetros ajustados!</b> Compare: as duas indicações agora mostram a altitude verdadeira (veja no quadro de estado do instrutor). Acima da altitude de transição (no Brasil, em geral entre 5.000 e 7.000 ft nas TMA), usa-se 1013 para todos voarem com a mesma referência (níveis de voo, FL).' },
+      ],
+    },
+    {
+      id: 'xpdr', t: 'Ligando o transponder e inserindo o código', dur: '≈ 3 min', tab: 'pedestal',
+      setup(ctx, s) { ctx.cenario('solo'); Object.assign(s.radios.xpdr, { code: '2000', mode: 'STBY', ident: 0 }); },
+      steps: [
+        { alvo: '#xpdr', texto: 'O <b>transponder</b> responde ao radar secundário do controle com um código de 4 dígitos e com a altitude. Antes da decolagem, o controle passa um código: vamos usar <b>4521</b>.' },
+        { alvo: '#xpdr .xp-cod', texto: 'Cada dígito vai de <b>0 a 7</b> (sistema octal: 4.096 códigos). Clique num dígito para aumentá-lo (Shift ou roda do mouse para baixo diminui) até formar <kbd>4521</kbd>.',
+          check: s => s.radios.xpdr.code === '4521' },
+        { alvo: '#xpdr .xp-modo', texto: 'Ao entrar na pista, o modo passa de <b>STBY</b> para <b>TA/RA</b>: o transponder responde com código e altitude e liga o <b>TCAS</b> completo (avisos e ordens de subir/descer). Clique no seletor de modo até <kbd>TA/RA</kbd>.',
+          check: s => s.radios.xpdr.mode === 'TA/RA' },
+        { alvo: '#xpdr .xp-ident', texto: 'O controlador pede: “acione o IDENT”. Aperte <kbd>IDENT</kbd>: sua aeronave pisca na tela do radar dele por cerca de 18 s e a luz RPLY fica acesa.',
+          check: s => s.radios.xpdr.ident > 0 },
+        { alvo: '#xpdr', texto: '<b>Transponder pronto!</b> Lembre os códigos especiais: <b>7500</b> (interferência ilícita), <b>7600</b> (falha de comunicação) e <b>7700</b> (emergência). Com o transponder em STBY ou ALT, o TCAS fica desligado (o ND da cabine glass mostra TCAS OFF).' },
+      ],
+    },
+    {
+      id: 'ils', t: 'Sintonizando e identificando um ILS (código Morse)', dur: '≈ 4 min', tab: 'pedestal',
+      setup(ctx, s) {
+        ctx.cenario('aproximacao'); Object.assign(s.radios.nav1, { a: 116.0, s: 113.3 }); s.sel.crs1 = 0;
+        if (Painel.audio) Painel.audio.ouvir.delete('nav1');
+        Painel.nav.update(s);
+      },
+      steps: [
+        { alvo: '[data-radio="nav1"]', texto: 'Você está a 12 NM da pista 10L de Guarulhos. A carta de aproximação informa o ILS <b>IUC, 110,70 MHz</b>. O NAV 1 está no VOR BCO (116,00). Prepare <kbd>110.70</kbd> no STBY do NAV 1 (anel = MHz, centro = 50 kHz).',
+          check: s => perto(s.radios.nav1.s, 110.7) },
+        { alvo: '[data-radio="nav1"] .xfer', texto: 'Aperte <kbd>⇄</kbd> para torná-la ativa. Repare no HSI (aba Painel principal): aparecem a barra do localizador e a rampa.',
+          check: s => perto(s.radios.nav1.a, 110.7) },
+        { alvo: '.acp', texto: 'Antes de usar um auxílio, <b>identifique-o</b>: ligue a escuta <b>NAV 1</b> no painel de áudio (clique no botão). O código Morse deve ser <b>I-U-C</b>: <code>.. ..- -.-.</code> (o “I” inicial indica um ILS).',
+          check: () => !!(Painel.audio && Painel.audio.ouvir.has('nav1')) },
+        { alvo: '.fgp-sec:first-child', texto: 'Por fim, ajuste o <b>CRS 1</b> (painel principal) no curso do localizador, que é o rumo magnético da pista: cerca de <kbd>095</kbd>. No ILS o curso não muda o desvio, mas orienta a seta do HSI e o piloto automático.',
+          check: s => Math.abs(angDiff(s.sel.crs1, cursoIuc(s))) <= 3, tab: 'principal' },
+        { alvo: '#hsi', texto: '<b>ILS sintonizado, identificado e com o curso certo.</b> Ouviu outra coisa (ou nada)? Não use o auxílio. A ficha do ILS no modo educativo mostra os desvios ao vivo.', tab: 'principal' },
+      ],
+    },
+    {
+      id: 'irs', t: 'Alinhando o sistema inercial', dur: '≈ 4 min (com o tempo ×4)', tab: 'sensores',
+      setup(ctx, s) { ctx.cenario('solo'); Painel.sensores.irsKnob(s, 'OFF'); Painel.sensores.update(s, 0); },
+      steps: [
+        { alvo: '.unit:nth-child(2)', texto: 'O <b>IRS</b> (inercial) mede acelerações e rotações. Para saber onde fica o norte e a vertical, ele precisa <b>alinhar</b>: ficar parado enquanto sente a rotação da Terra (15°/h) e a gravidade. Ele está desligado.' },
+        { alvo: '#irs-knob', texto: 'Gire o seletor para <kbd>NAV</kbd> (passa por ALIGN). O alinhamento começa: <b>10 minutos</b> parado. Mexer o avião recomeça a contagem!',
+          check: s => s.sens.irs.knob === 'NAV' && s.sens.irs.estado === 'ALIGN' },
+        { alvo: '#sessao', texto: 'Para não esperar 10 minutos, acelere o tempo no card <b>Sessão</b> do instrutor (×4). Aguarde o estado mudar para <b>NAV</b> (acompanhe a porcentagem nesta aba).',
+          check: s => s.sens.irs.estado === 'NAV' },
+        { alvo: '.unit:nth-child(2)', texto: '<b>IRS alinhado!</b> A partir de agora a posição dele começa a <b>derivar</b> devagar (cerca de 1 NM por hora): por isso o FMS a corrige com o GPS ou o DME/DME. Volte o tempo para ×1. Na ficha “Fusão de sensores”, veja a diferença GPS × IRS crescer.' },
+      ],
+    },
+    {
+      id: 'wx', t: 'Usando o tilt do radar meteorológico', dur: '≈ 4 min', tab: 'sensores',
+      setup(ctx, s) { ctx.cenario('cruzeiro'); Painel.tempo.aplicar('frente'); sim.derived(); Object.assign(Painel.radar.st, { mode: 'WX', range: 80, tilt: 8, gain: 0 }); },
+      steps: [
+        { alvo: '.wx', texto: 'Cruzeiro a 25.000 ft rumo ao Rio, com uma <b>frente fria</b> no caminho. O radar mostra… quase nada: o feixe está apontado <b>alto demais</b> (tilt +8°) e passa por cima das nuvens. A vista lateral, embaixo, mostra o feixe.' },
+        { alvo: '#wx-tilt', texto: 'Baixe o <b>tilt</b> até cerca de <kbd>0°</kbd> (barra deslizante TILT). As células aparecem quando o feixe atravessa a parte com chuva (abaixo da isoterma de 0 °C, onde a água líquida reflete bem).',
+          check: () => Painel.radar.st.tilt <= 0.5 },
+        { alvo: '#wx-tilt', texto: 'Agora baixe até <kbd>−5°</kbd> ou menos: o feixe toca o chão e aparecem <b>ecos de solo</b> (terra forte, mar fraco), que podem esconder a chuva. Isso serve para conferir o tilt.',
+          check: () => Painel.radar.st.tilt <= -5 },
+        { alvo: '#wx-tilt', texto: 'Encontre o meio-termo: suba o tilt para algo entre <kbd>−2°</kbd> e <kbd>0°</kbd>, onde o solo some na borda do alcance e as células continuam fortes. Regra prática: o eco de solo deve começar perto do limite da tela.',
+          check: () => Painel.radar.st.tilt >= -2.5 && Painel.radar.st.tilt <= 0.5 },
+        { alvo: '.wx', texto: '<b>Radar ajustado!</b> Desvie das células vermelhas e magenta com folga (cerca de 20 NM em altitude) e lembre: atrás de uma célula forte o radar pode não ver outra (atenuação). Na cabine glass, a mesma imagem aparece no ND.' },
+      ],
+    },
+    {
+      id: 'app', t: 'Armando uma aproximação no piloto automático', dur: '≈ 5 min', tab: 'principal',
+      setup(ctx, s) {
+        ctx.cenario('aproximacao');
+        // Afastado 2 NM ao sul do eixo, rumo de interceptação 30° à direita do curso.
+        const il = iuc(), [la, lo] = db.destino(s.lat, s.lon, il.cursoV + 90, 2);
+        Object.assign(s, { lat: la, lon: lo, heading: mod(cursoIuc(s) - 30, 360) });
+        s.env.terrain = db.terreno(la, lo);
+        Object.assign(s.sel, { hdg: Math.round(s.heading), alt: 5000 });
+        sim.trim(); Painel.nav.update(s);
+      },
+      steps: [
+        { alvo: '#hsi', texto: 'Você está ao <b>sul do eixo</b> do ILS 10L de Guarulhos, a 5.000 ft, voando um rumo de interceptação. O ILS já está sintonizado (o HSI mostra o localizador à esquerda). Não há autoacelerador: a potência continua com você.' },
+        { alvo: '.fgp-sec:nth-child(9)', texto: 'Ligue o <b>AP</b> (tecla A também funciona). Ele engata em ROL/PIT, mantendo a atitude.', check: s => s.ap.ap },
+        { alvo: '.fgp-sec:nth-child(4)', texto: 'Aperte <b>HDG</b> para seguir o rumo selecionado (bug), e depois <b>ALT</b> (seção ALT) para manter 5.000 ft.',
+          check: s => s.ap.lat === 'HDG' && s.ap.vert === 'ALT' },
+        { alvo: '.fgp-sec:nth-child(4)', texto: 'Agora <b>APP</b>: arma o localizador (LOC) e a rampa (GS). No anunciador, LOC e GS aparecem em <b>branco</b> (armados) enquanto HDG e ALT seguem verdes.',
+          check: s => (s.ap.latArm === 'LOC' || s.ap.lat === 'LOC') && (s.ap.gsArm || s.ap.vert === 'GS') },
+        { alvo: '.annun', texto: 'Aguarde: quando a barra do localizador se mover para o centro, o AP <b>captura o LOC</b> e curva sozinho para o eixo (LOC fica verde).',
+          check: s => s.ap.lat === 'LOC' },
+        { alvo: '.annun', texto: 'Mantendo 5.000 ft, você está abaixo da rampa. Quando ela descer até o centro, o AP <b>captura a GS</b> e começa a descer cerca de 800 ft/min. Reduza a potência um pouco para manter a velocidade (~150 kt).',
+          check: s => s.ap.vert === 'GS' },
+        { alvo: '.annun', texto: '<b>Aproximação acoplada!</b> O AP segue o localizador e a rampa. Na altura de decisão (DH 200 ft), desligue o AP (tecla A ou o botão) e pouse manualmente, ou arremeta se não vir a pista.' },
+      ],
+    },
+    {
+      id: 'pfd', t: 'Lendo o PFD da cabine glass', dur: '≈ 4 min', tab: 'principal',
+      setup(ctx, s) { ctx.cenario('aproximacao'); if (Painel.glass) Object.assign(Painel.glass.st, { ndPage: 'map', ndRange: 40 }); },
+      steps: [
+        { alvo: '#glass-toggle', texto: 'Os mesmos dados da cabine analógica podem ser mostrados em telas. Clique em <b>Cabine: analógica</b> no cabeçalho para trocar para a <b>glass</b>.', check: glass },
+        { alvo: '#g-pfd', texto: 'Este é o <b>PFD</b>: ADI no centro, <b>fita de velocidade</b> à esquerda, <b>fita de altitude</b> à direita, variômetro na borda e o HSI embaixo. No alto, o <b>FMA</b> mostra os modos do piloto automático. Na fita de velocidade, mude a velocidade selecionada (janela IAS do painel) para <kbd>140</kbd> e veja o marcador ciano se mover.',
+          check: s => s.sel.ias === 140 },
+        { alvo: '#g-pfd', texto: 'Repare na <b>seta verde</b> da fita de velocidade: é a <b>tendência</b>, onde a velocidade estará em 10 s. Mexa na potência (teclas Page Up/Down ou a barra POT) e acompanhe. As faixas vermelha e âmbar embaixo mostram o estol, que sobe com a inclinação.' },
+        { alvo: '#nd-bezel', texto: 'O <b>ND</b>, ao lado, é o mapa. Diminua o alcance para <kbd>10 NM</kbd> (RNG −) e veja a pista e o eixo do ILS.',
+          check: () => Painel.glass && Painel.glass.st.ndRange === 10 },
+        { alvo: '#nd-bezel', texto: 'Aperte <kbd>SENSORES</kbd>: a página mostra a fonte de posição do FMS, a precisão (ANP) contra a exigida (RNP) e o céu do GPS.',
+          check: () => Painel.glass && Painel.glass.st.ndPage === 'sens' },
+        { alvo: '#g-eicas', texto: '<b>Fim do passeio.</b> À direita, o <b>EICAS</b>: motores e a lista de mensagens (vermelho = alerta, âmbar = atenção, branco = aviso). Provoque uma falha no instrutor (por exemplo, motor 1 apagado) e veja as mensagens. Volte o ND para MAPA quando quiser.' },
+      ],
+    },
+  ];
+
+  Painel.atividades = { LISTA };
+})();
