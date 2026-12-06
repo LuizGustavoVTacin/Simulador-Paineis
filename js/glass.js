@@ -34,7 +34,8 @@
     const g = mk(svg, 'g');
     mk(g, 'rect', { x: 2, y: 2, width: 396, height: 30, fill: '#000', stroke: '#444' });
     [100, 200, 300].forEach(x => mk(g, 'line', { x1: x, y1: 4, x2: x, y2: 30, class: 'gs-d' }));
-    T(g, 50, 12, 'POT MANUAL', 'g-w', 10); // sem autoacelerador: a potência é sempre do piloto
+    if (a.at && a.atModo) { T(g, 50, 12, a.atModo, 'g-g', 12, 'middle', B); T(g, 50, 25, 'A/T', 'g-w', 10); }
+    else T(g, 50, 12, 'POT MANUAL', 'g-w', 10); // autoacelerador desligado: a potência é do piloto
     if (a.ap || a.fd) {
       T(g, 150, 12, NOME_LAT[a.lat] || '', 'g-g', 13, 'middle', B);
       T(g, 150, 25, a.latArm ? NOME_LAT[a.latArm] || a.latArm : '', 'g-w', 10);
@@ -381,7 +382,7 @@
       ['AHRS', s.falhas.ahrs ? 'FALHA' : Ah.modo === 'ESCRAV' ? 'ESCRAV.' : 'LIVRE', s.falhas.ahrs ? 'g-r' : Ah.modo === 'ESCRAV' ? 'g-g' : 'g-a',
         `MAG ${s.falhas.mag ? 'FALHA' : 'OK'} · ERRO RUMO ${nf(Ah.erro, 1)}°`],
       ['DME/DME', Dd.valid ? (emUso('DME') ? 'EM USO' : 'DISPON.') : 'INDISP.', Dd.valid ? (emUso('DME') ? 'g-g' : 'g-w') : 'g-d',
-        Dd.valid && Dd.par ? `${Dd.par.join(' ')} · ÂNG ${Math.round(Dd.ang)}°` : 'SEM PAR DE ESTAÇÕES'],
+        Dd.valid && Dd.par ? `${Dd.par.join(' ')} · ÂNG ${Math.round(Dd.ang)}° · ${Dd.est.length} EST.` : Dd.est.length === 1 ? `SÓ 1 ESTAÇÃO: ${Dd.est[0].id} ${nf(Dd.est[0].dist, 0)} NM` : Dd.est.length ? `${Dd.est.length} EST. ALINHADAS` : 'NENHUMA ESTAÇÃO AO ALCANCE'],
       ['VOR/DME', Vd.valid ? 'DISPON.' : 'INDISP.', Vd.valid ? 'g-w' : 'g-d', Vd.valid ? `${Vd.id} R${pad3(Vd.radial)} / ${nf(Vd.dme, 1)} NM` : '—'],
       ['TACAN', 'N/D', 'g-d', `CANAL ${Painel.sensores.canalTacan(s.radios.nav2.a)} · MILITAR`],
       ['SBAS', 'INDISP.', 'g-a', 'SEM SERVIÇO NA REGIÃO'],

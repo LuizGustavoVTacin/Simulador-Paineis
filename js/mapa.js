@@ -18,24 +18,54 @@
   const oposta = nome => { const n = +nome.slice(0, 2), l = nome.slice(2); return String((n + 17) % 36 + 1).padStart(2, '0') + ({ L: 'R', R: 'L', C: 'C' }[l] || ''); };
   const t = (p, x, y, s, cls) => { const e = el('text', { x, y, class: cls }, p); e.textContent = s; return e; };
 
+  // Fundo de relevo e mar (grade ETOPO1 da base do Brasil), pintado uma vez numa imagem. A projeção do mapa é
+  // equirretangular, então a imagem da grade (lat/lon regulares) encaixa esticada entre os cantos.
+  let fundoRelevo = null;
+  function imagemRelevo() {
+    const B = Painel.navdbBrasil; if (!B || fundoRelevo !== null) return fundoRelevo;
+    const G = B.relevo, bin = atob(G.b64), cv = document.createElement('canvas');
+    cv.width = G.nlo; cv.height = G.nla;
+    const g = cv.getContext('2d'), im = g.createImageData(G.nlo, G.nla);
+    for (let i = 0; i < G.nla; i++) for (let j = 0; j < G.nlo; j++) {
+      const v = bin.charCodeAt(i * G.nlo + j), p = ((G.nla - 1 - i) * G.nlo + j) * 4; // linha 0 da imagem = norte
+      const h = v ? (v - 1) * 25 : -1, f = Math.min(1, Math.max(0, h) / 2500);
+      const cor = v ? [38 + 70 * f, 46 + 40 * f, 34 + 14 * f] : [14, 26, 42];
+      im.data[p] = cor[0]; im.data[p + 1] = cor[1]; im.data[p + 2] = cor[2]; im.data[p + 3] = 255;
+    }
+    g.putImageData(im, 0, 0);
+    fundoRelevo = { url: cv.toDataURL(), la0: G.la0 - G.passo / 2, lo0: G.lo0 - G.passo / 2, la1: G.la0 + (G.nla - 0.5) * G.passo, lo1: G.lo0 + (G.nlo - 0.5) * G.passo };
+    return fundoRelevo;
+  }
+
   function desenharFundo() {
     while (fundo.firstChild) fundo.removeChild(fundo.firstChild);
     const r = svg.getBoundingClientRect(); W = Math.max(100, r.width); H = Math.max(100, r.height);
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-    // Grade de 30' de latitude/longitude.
+    const rel = imagemRelevo();
+    if (rel) {
+      const [x0, y0] = xy(rel.la1, rel.lo0), [x1, y1] = xy(rel.la0, rel.lo1);
+      el('image', { href: rel.url, x: x0, y: y0, width: x1 - x0, height: y1 - y0, preserveAspectRatio: 'none', opacity: 0.55, style: 'image-rendering:pixelated' }, fundo);
+    }
+    // Grade de latitude/longitude (30', 2° ou 5°, conforme a escala).
     const g = el('g', { class: 'm-grade' }, fundo);
     const [la0, lo0] = latlon(0, H), [la1, lo1] = latlon(W, 0);
-    for (let la = Math.ceil(la0 * 2) / 2; la <= la1; la += 0.5) { const y = xy(la, 0)[1]; el('line', { x1: 0, y1: y, x2: W, y2: y }, g); t(g, 4, y - 3, `${Math.abs(la).toFixed(1)}°S`, 'm-grade-t'); }
-    for (let lo = Math.ceil(lo0 * 2) / 2; lo <= lo1; lo += 0.5) { const x = xy(0, lo)[0]; el('line', { x1: x, y1: 0, x2: x, y2: H }, g); t(g, x + 3, H - 4, `${Math.abs(lo).toFixed(1)}°W`, 'm-grade-t'); }
-    const detalhe = V.k >= 3;
+    const passo = V.k >= 3 ? 0.5 : V.k >= 0.8 ? 2 : 5, cas = passo < 1 ? 1 : 0;
+    for (let la = Math.ceil(la0 / passo) * passo; la <= la1; la += passo) { const y = xy(la, 0)[1]; el('line', { x1: 0, y1: y, x2: W, y2: y }, g); t(g, 4, y - 3, `${Math.abs(la).toFixed(cas)}°${la < 0 ? 'S' : 'N'}`, 'm-grade-t'); }
+    for (let lo = Math.ceil(lo0 / passo) * passo; lo <= lo1; lo += passo) { const x = xy(0, lo)[0]; el('line', { x1: x, y1: 0, x2: x, y2: H }, g); t(g, x + 3, H - 4, `${Math.abs(lo).toFixed(cas)}°W`, 'm-grade-t'); }
+    const detalhe = V.k >= 3, rotulos = V.k >= 0.9;
+    // Só o que cabe na tela (com margem): a base tem o país inteiro.
+    const naTela = (lat, lon) => { const [x, y] = xy(lat, lon); return x > -60 && x < W + 60 && y > -60 && y < H + 60; };
     // Eixos dos ILS (10 NM a partir da cabeceira).
-    db.ils.forEach(x => {
+    if (V.k >= 1) db.ils.forEach(x => {
+      if (!naTela(x.thr.lat, x.thr.lon)) return;
       const [a, b] = xy(x.thr.lat, x.thr.lon), [c, d] = xy(...db.destino(x.thr.lat, x.thr.lon, x.cursoV + 180, 10));
       el('line', { x1: a, y1: b, x2: c, y2: d, class: 'm-ils' }, fundo);
       if (detalhe) t(fundo, c + 3, d, `${x.id} ${x.freq.toFixed(2)}`, 'm-ils-t');
     });
     // Aeroportos e pistas.
     db.aeroportos.forEach(a => {
+      if (!naTela(a.lat, a.lon)) return;
+      if (!rotulos) { const [x, y] = xy(a.lat, a.lon); el('circle', { cx: x, cy: y, r: 2.5, class: 'm-apt' }, fundo); return; }
       const feitas = new Set();
       for (const nome in a.pistas) {
         const op = oposta(nome); if (feitas.has(op) || !a.pistas[op]) continue; feitas.add(nome);
@@ -48,19 +78,22 @@
     });
     // VOR/DME (hexágono) e DME isolado (quadrado).
     [...db.vor, ...db.dmeSo].forEach(v => {
+      if (!naTela(v.lat, v.lon)) return;
       const [x, y] = xy(v.lat, v.lon);
+      if (!rotulos) { el('rect', { x: x - 2, y: y - 2, width: 4, height: 4, class: 'm-vor' }, fundo); return; }
       if (v.tipo === 'VOR') el('path', { d: `M${x - 7} ${y} L${x - 3.5} ${y - 6} L${x + 3.5} ${y - 6} L${x + 7} ${y} L${x + 3.5} ${y + 6} L${x - 3.5} ${y + 6} Z`, class: 'm-vor' }, fundo);
       else el('rect', { x: x - 4, y: y - 4, width: 8, height: 8, class: 'm-vor' }, fundo);
       t(fundo, x + 9, y + 12, detalhe ? `${v.id} ${v.freq.toFixed(2)}` : v.id, 'm-vor-t');
     });
     // NDB (só com mais zoom, para não poluir).
     if (detalhe) db.ndb.forEach(n => {
+      if (!naTela(n.lat, n.lon)) return;
       const [x, y] = xy(n.lat, n.lon);
       el('circle', { cx: x, cy: y, r: 3, class: 'm-ndb' }, fundo);
       if (V.k >= 6) t(fundo, x + 5, y - 4, `${n.id} ${n.khz}`, 'm-ndb-t');
     });
     // Escala.
-    const nm = [5, 10, 20, 50, 100].find(n => n * V.k > 80) || 100;
+    const nm = [5, 10, 20, 50, 100, 200, 500].find(n => n * V.k > 80) || 500;
     el('line', { x1: W - 20 - nm * V.k, y1: H - 18, x2: W - 20, y2: H - 18, class: 'm-escala' }, fundo);
     t(fundo, W - 20 - nm * V.k / 2, H - 24, `${nm} NM`, 'm-escala-t');
   }
@@ -125,7 +158,7 @@
   svg.addEventListener('wheel', ev => {
     ev.preventDefault();
     const r = svg.getBoundingClientRect(), [la, lo] = latlon(ev.clientX - r.left, ev.clientY - r.top);
-    const k2 = Math.min(40, Math.max(0.5, V.k * (ev.deltaY < 0 ? 1.25 : 0.8)));
+    const k2 = Math.min(40, Math.max(0.15, V.k * (ev.deltaY < 0 ? 1.25 : 0.8)));
     // Zoom em torno do ponto sob o mouse.
     V.lat = la - (la - V.lat) * V.k / k2; V.lon = lo - (lo - V.lon) * V.k / k2; V.k = k2;
     desenharFundo(); update();
@@ -155,7 +188,7 @@
   bSeguir && bSeguir.addEventListener('click', () => setSeguir(!V.seguir));
   bRepos && bRepos.addEventListener('click', () => setReposicionar(!V.reposicionar));
   document.getElementById('m-zoom-mais')?.addEventListener('click', () => { V.k = Math.min(40, V.k * 1.5); desenharFundo(); update(); });
-  document.getElementById('m-zoom-menos')?.addEventListener('click', () => { V.k = Math.max(0.5, V.k / 1.5); desenharFundo(); update(); });
+  document.getElementById('m-zoom-menos')?.addEventListener('click', () => { V.k = Math.max(0.15, V.k / 1.5); desenharFundo(); update(); });
   new ResizeObserver(() => { desenharFundo(); update(); }).observe(svg);
   setSeguir(true);
 

@@ -92,10 +92,10 @@ mesmo estado: dá para mudar o curso, o rumo ou o radar numa e ver o resultado n
 - Dois motores turbofan: N1, N2, EGT, fluxo, óleo, vibração, partida/corte
 
 **Navegação**
-- Base real dos terminais São Paulo e Rio: aeroportos, pistas, ILS, VOR/DME, NDB, marcadores
+- Base real do Brasil inteiro: cerca de 320 aeroportos com pistas, 80 VOR e 240 NDB (OurAirports); terminais de São Paulo e Rio com ILS e marcadores conferidos no AISWEB
 - Receptores VOR, ILS (localizador + rampa), DME, ADF e marcadores calculados pela geometria
 - Identificação em **código Morse** com áudio real (Web Audio)
-- Declinação magnética e relevo da região
+- Declinação magnética pelo modelo magnético mundial (WMM2025) e relevo ETOPO1 (NOAA) de todo o país
 
 **FMS e piloto automático**
 - Plano de voo no CDU, MOD/EXEC, direto-para, sequenciamento automático de pontos
