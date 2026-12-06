@@ -22,10 +22,19 @@
     MMO: 0.82,
   };
 
+  const motor = () => ({ n1: 0, n2: 0, egt: 30, ff: 0, oilP: 0, oilT: 30, oilQ: 17, vib: 0, running: false });
   const state = {
     ias: 0, altitude: 0, vs: 0, pitch: 0, roll: 0, heading: 0, turnRate: 0, slip: 0, gLoad: 1,
-    n1: 0, egt: 0, fuelFlow: 0, oilPress: 0, oilTemp: 0, fuelQty: 4000,
-    flaps: 0, gearPos: 0, qnh: 1013, aoa: 0, stall: false,
+    // Derivados (calculados a cada passo): velocidade verdadeira, Mach, velocidade no solo,
+    // altura sobre o terreno e altitudes indicadas pelos altímetros principal e de reserva.
+    tas: 0, mach: 0, gs: 0, ra: 0, altInd: 0, altIndStby: 0,
+    eng: [motor(), motor()],
+    tanks: { l: 1800, c: 800, r: 1800 }, fuelQty: 4400, fuelFlow: 0,
+    flaps: 0, gearPos: 0, aoa: 0, stall: false,
+    // Valores selecionados pelo piloto (janelas do painel do piloto automático, bugs e ajustes).
+    sel: { hdg: 0, crs1: 0, crs2: 0, ias: 160, alt: 3000, vs: 0, qnh: 1013, qnhStby: 1013, dh: 200, vref: 140 },
+    // Ambiente: QNH real (pressão ao nível do mar) e elevação do terreno sob a aeronave.
+    env: { qnh: 1013, terrain: 0 },
     warn: { stall: false, overspeed: false, lowFuel: false, gear: false },
   };
 
@@ -63,14 +72,23 @@
   const thrustAt = (n1, alt) => K.THRUST_MAX * Math.pow(thrustRatio(n1), 1.5) * lapse(alt);
   const fuelFlowAt = (n1, alt) => 180 + 2000 * Math.pow(thrustRatio(n1), 1.3) * lapse(alt);
 
-  function engineTargets(n1, fuelOk) {
+  // Valores de equilíbrio do motor para um N1. "i" diferencia levemente os dois motores, como na vida real.
+  function engineTargets(n1, fuelOk, i = 0) {
     const running = fuelOk && n1 > 5;
     return {
-      egt: running ? 380 + 4.6 * n1 : 30,
-      oilPress: n1 > 5 ? 18 + 0.62 * n1 : n1 * 3.6,
-      oilTemp: n1 > 5 ? 45 + 0.7 * n1 : 30,
+      n2: n1 > 1 ? 55 + 0.45 * n1 + i * 0.4 : n1 * 10,
+      egt: running ? 380 + 4.6 * n1 + i * 6 : 30,
+      oilP: n1 > 5 ? 18 + 0.62 * n1 + i * 2 : n1 * 3.6,
+      oilT: n1 > 5 ? 45 + 0.7 * n1 + i * 2 : 30,
+      vib: n1 > 5 ? 0.2 + 0.006 * n1 - i * 0.1 : 0,
     };
   }
+  const avgN1 = () => (state.eng[0].n1 + state.eng[1].n1) / 2;
+  const tankTotal = t => t.l + t.c + t.r;
+
+  // Alimentação: o tanque central abastece os dois motores primeiro; depois, cada motor usa a asa do seu lado.
+  // (Alimentação cruzada e falhas de bomba chegam nas próximas fases.)
+  const feedTank = i => state.tanks.c > 0 ? 'c' : (i === 0 ? 'l' : 'r');
 
   const approach = (cur, target, dt, tau) => cur + (target - cur) * Math.min(1, dt / tau);
   const approachLinear = (cur, target, maxStep) => cur + clamp(target - cur, -maxStep, maxStep);
@@ -86,16 +104,25 @@
     systems(dt);
     const onGround = s.altitude <= 0.01;
 
-    // Motor
-    const fuelOk = s.fuelQty > 0;
-    const n1Cmd = fuelOk ? K.IDLE_N1 + (100 - K.IDLE_N1) * c.throttle : 0;
-    s.n1 = approach(s.n1, n1Cmd, dt, s.n1 < n1Cmd ? 2.5 : 1.8);
-    const et = engineTargets(s.n1, fuelOk);
-    s.egt = approach(s.egt, et.egt, dt, 3);
-    s.oilPress = approach(s.oilPress, et.oilPress, dt, 1.5);
-    s.oilTemp = approach(s.oilTemp, et.oilTemp, dt, 40);
-    s.fuelFlow = fuelOk ? fuelFlowAt(s.n1, s.altitude) : 0;
-    s.fuelQty = Math.max(0, s.fuelQty - s.fuelFlow / 3600 * dt);
+    // Motores
+    let thrust = 0;
+    s.eng.forEach((e, i) => {
+      const tk = feedTank(i), fuelOk = s.tanks[tk] > 0;
+      const n1Cmd = fuelOk ? K.IDLE_N1 + (100 - K.IDLE_N1) * c.throttle + i * 0.2 : 0;
+      e.n1 = approach(e.n1, n1Cmd, dt, e.n1 < n1Cmd ? 2.5 : 1.8);
+      const et = engineTargets(e.n1, fuelOk, i);
+      e.n2 = approach(e.n2, et.n2, dt, 2);
+      e.egt = approach(e.egt, et.egt, dt, 3);
+      e.oilP = approach(e.oilP, et.oilP, dt, 1.5);
+      e.oilT = approach(e.oilT, et.oilT, dt, 40);
+      e.vib = approach(e.vib, et.vib, dt, 2);
+      e.running = fuelOk && e.n2 > 50;
+      e.ff = fuelOk ? fuelFlowAt(e.n1, s.altitude) / 2 : 0;
+      s.tanks[tk] = Math.max(0, s.tanks[tk] - e.ff / 3600 * dt);
+      thrust += thrustAt(e.n1, s.altitude) / 2;
+    });
+    s.fuelFlow = s.eng[0].ff + s.eng[1].ff;
+    s.fuelQty = tankTotal(s.tanks);
 
     // Atitude
     const pitchRate = c.elevator * 6; // °/s
@@ -124,7 +151,7 @@
 
     let drag = dragAt(s.ias, onGround ? 0 : aoa, s.flaps, s.gearPos);
     if (onGround) drag += K.GROUND_FRICTION + (c.brakes ? K.BRAKE : 0);
-    const accel = thrustAt(s.n1, s.altitude) - drag - K.G_KTS * Math.sin(gamma * D2R);
+    const accel = thrust - drag - K.G_KTS * Math.sin(gamma * D2R);
     s.ias = Math.max(0, s.ias + accel * dt);
 
     // Vertical
@@ -147,6 +174,19 @@
       const n = aoa / aoaRequired(s.ias, 0, s.flaps) + pitchRate * D2R * vms / 9.81;
       s.gLoad = clamp(n, -2, 5);
     }
+    derived();
+  }
+
+  // Grandezas derivadas do estado (também usadas após trim/preset).
+  function derived() {
+    const s = state;
+    s.tas = s.ias * tasFactor(s.altitude);
+    s.mach = s.tas / speedOfSound(s.altitude);
+    s.gs = s.tas; // sem vento por enquanto (vento chega com o tempo, na fase 4)
+    s.ra = Math.max(0, s.altitude - s.env.terrain);
+    // Altímetro barométrico: cada hPa de diferença entre o ajuste e o QNH real ≈ 27 ft.
+    s.altInd = s.altitude + (s.sel.qnh - s.env.qnh) * 27;
+    s.altIndStby = s.altitude + (s.sel.qnhStby - s.env.qnh) * 27;
   }
 
   // Avisos (calculados em qualquer modo, a partir do estado).
@@ -157,7 +197,7 @@
     s.warn.overspeed = s.ias > vmoAt(s.altitude) + 1 ||
       (s.flaps > 1 && s.ias > 200) || (s.gearPos > 0.01 && s.ias > 270);
     s.warn.lowFuel = s.fuelQty < 500;
-    s.warn.gear = airborne && s.altitude < 1500 && s.gearPos < 1 && s.n1 < 40;
+    s.warn.gear = airborne && s.ra < 1500 && s.gearPos < 1 && avgN1() < 40;
   }
 
   // Ajusta atitude e potência para voo nivelado na velocidade/altitude atuais.
@@ -165,25 +205,40 @@
     const s = state, c = controls;
     s.roll = 0; s.flaps = c.flapsCmd; s.gearPos = c.gearDown ? 1 : 0;
     c.elevator = c.aileron = c.rudder = 0;
+    let n1;
     if (s.altitude <= 0) {
-      s.pitch = 0; c.throttle = 0; s.n1 = K.IDLE_N1;
+      s.pitch = 0; c.throttle = 0; n1 = K.IDLE_N1;
     } else {
       const aoa = Math.min(aoaRequired(s.ias, 0, s.flaps), K.AOA_MAX);
       s.pitch = aoa;
       const drag = dragAt(s.ias, aoa, s.flaps, s.gearPos);
       const r = clamp(Math.pow(drag / (K.THRUST_MAX * lapse(s.altitude)), 2 / 3), 0, 1);
       c.throttle = r;
-      s.n1 = K.IDLE_N1 + (100 - K.IDLE_N1) * r;
+      n1 = K.IDLE_N1 + (100 - K.IDLE_N1) * r;
     }
-    Object.assign(s, engineTargets(s.n1, true));
-    s.fuelFlow = fuelFlowAt(s.n1, s.altitude);
+    s.eng.forEach((e, i) => {
+      const fuelOk = s.tanks[feedTank(i)] > 0;
+      e.n1 = fuelOk ? n1 + i * 0.2 : 0;
+      Object.assign(e, engineTargets(e.n1, fuelOk, i));
+      e.running = fuelOk && e.n2 > 50;
+      e.ff = fuelOk ? fuelFlowAt(e.n1, s.altitude) / 2 : 0;
+    });
+    s.fuelFlow = s.eng[0].ff + s.eng[1].ff;
+    s.fuelQty = tankTotal(s.tanks);
     s.vs = 0; s.turnRate = 0; s.slip = 0; s.gLoad = 1; s.stall = false;
+    derived();
   }
 
+  // Cenários prontos. "sel" ajusta as janelas do painel para o que um piloto teria selecionado.
   const PRESETS = {
-    cruzeiro:    { altitude: 25000, ias: 250, heading: 90,  flapsCmd: 0,  gearDown: false },
-    aproximacao: { altitude: 3000,  ias: 150, heading: 270, flapsCmd: 20, gearDown: true },
-    solo:        { altitude: 0,     ias: 0,   heading: 150, flapsCmd: 10, gearDown: true },
+    solo:        { nome: 'No solo, motores em marcha lenta', altitude: 0, ias: 0, heading: 95, flapsCmd: 10, gearDown: true,
+                   sel: { ias: 140, alt: 5000, vs: 0 } },
+    subida:      { nome: 'Subida, 6.000 ft, 220 kt', altitude: 6000, ias: 220, heading: 270, flapsCmd: 0, gearDown: false,
+                   sel: { ias: 220, alt: 15000, vs: 1500 } },
+    cruzeiro:    { nome: 'Cruzeiro, 25.000 ft, 250 kt', altitude: 25000, ias: 250, heading: 90, flapsCmd: 0, gearDown: false,
+                   sel: { ias: 250, alt: 25000, vs: 0 } },
+    aproximacao: { nome: 'Aproximação, 3.000 ft, 150 kt, flaps 20', altitude: 3000, ias: 150, heading: 270, flapsCmd: 20, gearDown: true,
+                   sel: { ias: 150, alt: 3000, vs: 0 } },
   };
 
   function applyPreset(name) {
@@ -192,12 +247,14 @@
     state.altitude = p.altitude;
     state.ias = p.ias;
     state.heading = p.heading;
-    state.fuelQty = 4000;
+    state.pitch = state.roll = 0;
+    state.tanks = { l: 1800, c: 800, r: 1800 };
+    Object.assign(state.sel, { hdg: p.heading, crs1: p.heading, crs2: p.heading, qnh: state.env.qnh, qnhStby: state.env.qnh }, p.sel);
     controls.flapsCmd = p.flapsCmd;
     controls.gearDown = p.gearDown;
     controls.brakes = false;
     trim();
   }
 
-  Painel.sim = { K, state, controls, step, systems, warnings, trim, applyPreset, vmoAt, PRESETS };
+  Painel.sim = { K, state, controls, step, systems, warnings, trim, applyPreset, vmoAt, speedOfSound, derived, PRESETS };
 })();

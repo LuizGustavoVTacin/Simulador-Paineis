@@ -363,3 +363,57 @@ body.glass .analog-only { display: none !important; }
 @keyframes tutpulse { 50% { outline-color: #44c8f033; } }
 .keys span.ex.lit { background: linear-gradient(#2f7a3e, #1f5a2c); color: #fff; box-shadow: 0 0 10px #36d15a88; }
 .knob.dual, .xfer, .keys span, .alpha span, .lsk span { cursor: pointer; }
+
+/* =================== Fase 1: painel vivo =================== */
+/* Botões de ajuste nos instrumentos (QNH, DH) e no painel do piloto automático. */
+.sknob { cursor: pointer; }
+.sknob-b { fill: #3a3e44; stroke: #111; stroke-width: 1.5; }
+.sknob:hover .sknob-b { fill: #4a4f56; }
+.sknob-m { stroke: #ddd; stroke-width: 2; stroke-linecap: round; }
+.knob[data-knob] { cursor: pointer; }
+.knob[data-knob]:hover { filter: brightness(1.25); }
+/* Bandeira de falta de sinal, luz DH acesa, máscara do rádio-altímetro. */
+.flag { fill: #d22; stroke: #000; stroke-width: .6; } .flag-t { fill: #fff; font-weight: 700; }
+.dh-on { fill: #ffb12b; stroke: #ffd27a; filter: drop-shadow(0 0 3px #ffb12b); } .dh-on-t { fill: #2a1f05; font-weight: 700; }
+.ra-mask { fill: #15171a; stroke: #2b2e33; }
+/* Marcadores, lâmpadas de alerta, alertas gerais e trem de pouso. */
+.mkr .mm.lit { background: radial-gradient(#ffd27a, #c98a0c); color: #210; box-shadow: 0 0 14px #ffb12b; }
+.mkr .im.lit { background: radial-gradient(#fff, #bbb); color: #111; box-shadow: 0 0 14px #fff; }
+.wl.r { background: #5a0f0f; color: #ff7a6a; box-shadow: 0 0 10px #ff3b2b66 inset; }
+.wl.a { background: #4a3405; color: #ffc24a; box-shadow: 0 0 10px #ffb12b55 inset; }
+.master div { cursor: pointer; user-select: none; }
+.master .mw.on { background: #c0201a; color: #fff; box-shadow: 0 0 18px #ff3b2b; animation: pisca .5s steps(2) infinite; }
+.master .mc.on { background: #d99a10; color: #201500; box-shadow: 0 0 18px #ffb12b; }
+@keyframes pisca { 50% { filter: brightness(.55); } }
+.gl.off { background: #1a1b1d; color: #3a3e43; box-shadow: none; }
+.gl.red { background: radial-gradient(#ff8a7a, #c0281a); color: #300; box-shadow: 0 0 12px #ff3b2b88; }
+.lever { cursor: pointer; }
+.lever::after { transition: bottom .4s, top .4s; }
+.lever.up::after { bottom: auto; top: 4px; }
+
+/* Barra de comandos (rodapé): comandos à esquerda, explicação do que está sob o mouse à direita. */
+#barra { position: fixed; left: 0; right: var(--edu-w); bottom: 0; z-index: 15; display: flex; align-items: center; gap: 18px; min-height: 58px;
+  padding: 6px 14px; background: #0b0c0e; border-top: 1px solid #333; }
+#cmd { display: flex; align-items: center; gap: 10px; flex: none; }
+#cmd button { background: #22262b; color: #ddd; border: 1px solid #3a3e44; border-radius: 4px; padding: 5px 9px; font-size: .78rem; font-weight: 700; cursor: pointer; }
+#cmd button:hover { background: #2c3137; }
+#cmd button.on { background: #2f7a3e; border-color: #6fd384; color: #fff; }
+#cmd button.warn { background: #6a1410; border-color: #ff6a5a; color: #fff; }
+#cmd .thr, #cmd .flp { display: flex; align-items: center; gap: 6px; font-size: .7rem; color: var(--dim); letter-spacing: 1px; }
+#cmd .thr input { width: clamp(90px, 9vw, 220px); accent-color: #36d15a; }
+#cmd .thr b { color: #ffb12b; font-family: Consolas, monospace; min-width: 3.2em; letter-spacing: 0; }
+#barra #tip { position: static; flex: 1; min-width: 0; min-height: 0; padding: 0; border: 0; background: none; font-size: .8rem;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+body.pausado #b-pausa { background: #4a3405; border-color: #ffb12b; color: #ffc24a; }
+body.pausado::after { content: "PAUSADO"; position: fixed; top: calc(var(--hdr-h, 3.5rem) + 6px); left: 50%; transform: translateX(-50%); z-index: 30;
+  background: #4a3405; color: #ffc24a; border: 1px solid #ffb12b; border-radius: 4px; padding: 3px 14px; font-weight: 800; letter-spacing: 3px; font-size: .8rem; pointer-events: none; }
+
+/* Instrutor */
+.cen-list { display: flex; flex-direction: column; gap: 6px; }
+.cen-list button, .btn-row button { background: #22262b; color: #ddd; border: 1px solid #3a3e44; border-radius: 4px; padding: 7px 10px; font-size: .85rem; cursor: pointer; text-align: left; }
+.cen-list button:hover, .btn-row button:hover { background: #2c3137; }
+.btn-row { display: flex; gap: 6px; flex-wrap: wrap; }
+.btn-row button.on { background: #2f7a3e; border-color: #6fd384; color: #fff; }
+table.estado td { font-family: Consolas, monospace; white-space: nowrap; }
+.estado-card { grid-column: 1 / -1; }
+table.estado td:first-child { font-family: inherit; color: var(--dim); }

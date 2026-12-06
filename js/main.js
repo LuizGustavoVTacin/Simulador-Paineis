@@ -1,5 +1,7 @@
-// Montagem do painel: abas, medidas da tela e (a partir da fase 1) o laço de animação.
+// Montagem do painel: abas, medidas da tela, instrumentos e laço de animação.
 (function () {
+  const sim = Painel.sim, G = Painel.gauges;
+
   // Altura real do cabeçalho em --hdr-h: ele quebra em mais linhas em telas estreitas,
   // e as abas usam essa medida para ocupar exatamente o resto da tela, sem rolagem.
   const hdr = document.querySelector('header');
@@ -7,14 +9,68 @@
   setHdr();
   new ResizeObserver(setHdr).observe(hdr);
 
-  // Troca de abas. Outros módulos podem reagir ao evento "painel:aba" (ex.: pausar desenhos de abas ocultas).
+  // ---------- Instrumentos, agrupados por aba (só a aba visível é redesenhada) ----------
+  const porAba = {
+    principal: [
+      G.asi('asi'), G.adi('adi'), G.altimeter('alt'), G.rmi('rmi'), G.hsi('hsi'), G.ivsi('ivsi'),
+      G.radAlt('ra'), G.clock('clock'),
+      G.asi('sb-asi', { small: true }), G.adi('sb-adi', { std: true }), G.altimeter('sb-alt', { small: true, stby: true }), G.compass('compass'),
+    ],
+    motores: [
+      ...[0, 1].flatMap(i => [G.n1(`n1-${i + 1}`, i), G.egt(`egt-${i + 1}`, i), G.n2(`n2-${i + 1}`, i), G.ff(`ff-${i + 1}`, i)]),
+      G.oilP('oilp'), G.oilT('oilt'), G.oilQ('oilq'), G.vib('vib'),
+      G.fuel('fq-l', 'l'), G.fuel('fq-c', 'c'), G.fuel('fq-r', 'r'), G.flaps('flaps'),
+    ],
+  };
+
+  // ---------- Abas ----------
+  // Outros módulos podem reagir ao evento "painel:aba" (ex.: pausar desenhos de abas ocultas).
+  let abaAtiva = 'principal';
   const botoes = document.querySelectorAll('nav button[data-tab]');
   function abrirAba(nome) {
+    abaAtiva = nome;
     botoes.forEach(b => b.classList.toggle('active', b.dataset.tab === nome));
     document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.id === 'tab-' + nome));
     document.dispatchEvent(new CustomEvent('painel:aba', { detail: nome }));
+    redesenhar(sim.state, 10); // ao trocar de aba, os ponteiros já aparecem no lugar (sem animar desde o zero)
   }
   botoes.forEach(b => b.addEventListener('click', () => abrirAba(b.dataset.tab)));
+
+  // Explicação do que está sob o mouse, na barra inferior.
+  const tip = document.getElementById('tip');
+  document.addEventListener('mouseover', e => { const t = e.target.closest('[data-tip]'); if (t) tip.innerHTML = t.dataset.tip; });
+
+  // ---------- Laço de animação ----------
+  // A física avança em passos fixos de 1/60 s (resultado igual em qualquer monitor);
+  // os instrumentos são redesenhados uma vez por quadro, suavizados pelo tempo real decorrido.
+  const DT = 1 / 60;
+  const loop = Painel.loop = { pausado: false, escala: 1 };
+  let acc = 0, ultimo;
+  function redesenhar(s, dt) {
+    (porAba[abaAtiva] || []).forEach(g => g.update(s, dt));
+    Painel.paineis.update(s, dt);
+  }
+  function quadro(t) {
+    const dtReal = ultimo === undefined ? 0 : Math.min(0.1, (t - ultimo) / 1000);
+    ultimo = t;
+    if (!loop.pausado) {
+      acc += dtReal * loop.escala;
+      for (let n = 0; acc >= DT && n < 30; n++) {
+        Painel.ui.aplicar(DT);
+        sim.step(DT);
+        sim.warnings();
+        acc -= DT;
+      }
+      if (acc > DT) acc = 0; // computador lento: descarta o atraso em vez de acumular
+    }
+    redesenhar(sim.state, dtReal);
+    Painel.ui.sincronizar();
+    requestAnimationFrame(quadro);
+  }
+
+  sim.applyPreset('aproximacao');
+  redesenhar(sim.state, 10);
+  requestAnimationFrame(quadro);
 
   Painel.ui = Object.assign(Painel.ui || {}, { abrirAba });
 })();

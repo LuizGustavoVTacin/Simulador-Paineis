@@ -10,7 +10,7 @@
   // Ponto de partida conhecido: zera falhas de testes anteriores e aplica um cenário.
   function cenario(nome) {
     Object.assign(c, { throttle: 0, elevator: 0, aileron: 0, rudder: 0, flapsCmd: 0, gearDown: false, brakes: false });
-    Object.assign(s, { pitch: 0, roll: 0, vs: 0, fuelQty: 4000 });
+    Object.assign(s.env, { qnh: 1013, terrain: 0 });
     sim.applyPreset(nome);
   }
 
@@ -25,12 +25,12 @@
 
   teste('Reduzir a potência: velocidade cai, avião desce e EGT baixa', v => {
     cenario('cruzeiro');
-    const alt0 = s.altitude, ias0 = s.ias, egt0 = s.egt;
+    const alt0 = s.altitude, ias0 = s.ias, egt0 = s.eng[0].egt;
     c.throttle = 0;
     voar(60);
     v.menor(s.ias, ias0, 'velocidade');
     v.menor(s.altitude, alt0, 'altitude');
-    v.menor(s.egt, egt0, 'EGT');
+    v.menor(s.eng[0].egt, egt0, 'EGT');
     v.menor(s.vs, 0, 'razão vertical deveria ser negativa');
   });
 
@@ -109,9 +109,62 @@
 
   teste('Sem combustível o motor para', v => {
     cenario('cruzeiro');
-    s.fuelQty = 0;
+    s.tanks = { l: 0, c: 0, r: 0 };
     voar(30);
-    v.menor(s.n1, 5, 'N1');
+    s.eng.forEach((e, i) => { v.menor(e.n1, 5, `N1 motor ${i + 1}`); v.ok(!e.running, `motor ${i + 1} parado`); });
     v.igual(s.fuelFlow, 0, 'fluxo');
+  });
+
+  teste('Tanque central é consumido primeiro; asas só depois', v => {
+    cenario('cruzeiro');
+    const t0 = Object.assign({}, s.tanks);
+    voar(60);
+    v.menor(s.tanks.c, t0.c, 'central');
+    v.igual(s.tanks.l, t0.l, 'asa esquerda intacta');
+    v.igual(s.tanks.r, t0.r, 'asa direita intacta');
+    s.tanks.c = 0;
+    voar(60);
+    v.menor(s.tanks.l, t0.l, 'asa esquerda'); v.menor(s.tanks.r, t0.r, 'asa direita');
+  });
+
+  teste('Asa vazia sem tanque central: só o motor daquele lado para', v => {
+    cenario('cruzeiro');
+    s.tanks = { l: 0, c: 0, r: 1500 };
+    voar(30);
+    v.ok(!s.eng[0].running, 'motor 1 parado'); v.ok(s.eng[1].running, 'motor 2 funcionando');
+  });
+
+  teste('Dois motores com leituras próximas, mas não idênticas', v => {
+    cenario('cruzeiro');
+    const [a, b] = s.eng;
+    v.perto(a.n1, b.n1, 1, 'N1'); v.ok(a.n1 !== b.n1, 'N1 idênticos'); v.perto(a.egt, b.egt, 15, 'EGT');
+    v.perto(s.fuelFlow, a.ff + b.ff, 1e-9, 'fluxo total = soma');
+  });
+
+  teste('Mach e velocidade verdadeira crescem com a altitude (mesma IAS)', v => {
+    cenario('cruzeiro');
+    const m25 = s.mach, tas25 = s.tas;
+    v.perto(m25, 0.62, 0.05, 'Mach a 25.000 ft e 250 kt');
+    cenario('aproximacao'); s.ias = 250; sim.derived();
+    v.menor(s.mach, m25, 'Mach menor em baixa altitude'); v.menor(s.tas, tas25, 'TAS menor');
+  });
+
+  teste('Altímetro: ajuste errado de QNH muda a altitude indicada (≈27 ft/hPa)', v => {
+    cenario('aproximacao');
+    v.perto(s.altInd, s.altitude, 0.5, 'com QNH correto');
+    s.sel.qnh = s.env.qnh + 10; sim.derived();
+    v.perto(s.altInd - s.altitude, 270, 1, 'QNH 10 hPa acima');
+    v.perto(s.altIndStby, s.altitude, 0.5, 'reserva tem ajuste próprio');
+  });
+
+  teste('Rádio-altímetro mede a altura sobre o terreno', v => {
+    cenario('aproximacao');
+    s.env.terrain = 800; sim.derived();
+    v.perto(s.ra, 2200, 0.5);
+  });
+
+  teste('Cenários ajustam as janelas do painel', v => {
+    cenario('aproximacao');
+    v.igual(s.sel.hdg, 270, 'rumo selecionado'); v.igual(s.sel.ias, 150, 'velocidade selecionada'); v.igual(s.sel.qnh, s.env.qnh, 'QNH');
   });
 })();

@@ -1,346 +1,417 @@
-// Instrumentos analógicos em SVG. Cada fábrica recebe um contêiner e devolve { update(state, dt) }.
+// Instrumentos analógicos em SVG, com o visual do protótipo estático.
+// Cada fábrica recebe o contêiner (elemento ou id), desenha o instrumento UMA vez e devolve { update(state, dt) },
+// que só move ponteiros e troca textos. Os instrumentos leem apenas o estado (Painel.sim.state).
+// Campos que só existirão em fases futuras (s.nav1, s.rmi, s.fd) são opcionais: sem eles o instrumento
+// mostra o comportamento real "sem sinal" (bandeira NAV, ponteiros do RMI estacionados, barras do FD recolhidas).
 (function () {
-  const { el, polar, arcPath, interp, range, text } = Painel.svg;
+  const { el, polar: P, arcPath: AP, interp, range, text } = Painel.svg;
   const { clamp, mod, angDiff, smooth } = Painel.util;
+  const polar = (r, deg) => P(100, 100, r, deg);
+  const arcPath = (r, a0, a1) => AP(100, 100, r, a0, a1);
+  const txt = (p, x, y, s, size, cls) => text(p, x, y, String(s), size, cls);
+  const rot = a => `rotate(${(+a).toFixed(2)} 100 100)`;
+  const setRot = (g, a) => g.setAttribute('transform', rot(a));
+  const show = (e, on) => { e.style.display = on ? '' : 'none'; };
+  const pad3 = v => String(Math.round(mod(v, 360)) || 360).padStart(3, '0');
+  const host = c => (typeof c === 'string' ? document.getElementById(c) : c);
+  const smoothAng = (cur, alvo, dt, k) => (cur === undefined ? alvo : mod(cur + angDiff(cur, alvo) * Math.min(1, dt * k), 360));
   let uid = 0;
 
-  // ---------- Peças comuns ----------
+  // Texto que só toca o DOM quando o valor muda.
+  function live(t) { let last; return v => { if (v !== last) t.textContent = last = v; }; }
 
-  function frame(container, size) {
-    const wrap = document.createElement('div');
-    wrap.className = 'instrument ' + (size || 'big');
+  // ---------- Peças comuns ----------
+  function face(container, opt = {}) {
     const svg = el('svg', { viewBox: '0 0 200 200' });
-    wrap.appendChild(svg);
-    container.appendChild(wrap);
-    el('rect', { x: 1, y: 1, width: 198, height: 198, rx: 14, class: 'bezel-plate' }, svg);
-    [[14, 14, 20], [186, 14, 70], [14, 186, 130], [186, 186, 160]].forEach(([x, y, a]) => {
-      el('circle', { cx: x, cy: y, r: 5, class: 'screw' }, svg);
-      el('line', { x1: x - 3.5, y1: y, x2: x + 3.5, y2: y, class: 'screw-slot',
-        transform: `rotate(${a} ${x} ${y})` }, svg);
+    host(container).prepend(svg);
+    el('rect', { x: 1, y: 1, width: 198, height: 198, rx: 12, class: 'plate' }, svg);
+    if (!opt.noScrews) [[12, 12], [188, 12], [12, 188], [188, 188]].forEach(([x, y], i) => {
+      if (opt.knob && i === 2) return; // o botão de ajuste ocupa o canto inferior esquerdo
+      el('circle', { cx: x, cy: y, r: 4.5, class: 'screw' }, svg);
+      el('line', { x1: x - 3, y1: y, x2: x + 3, y2: y, class: 'slot', transform: `rotate(${i * 50 + 20} ${x} ${y})` }, svg);
     });
-    el('circle', { cx: 100, cy: 100, r: 95, class: 'bezel-ring' }, svg);
-    el('circle', { cx: 100, cy: 100, r: 89, class: 'face' }, svg);
+    el('circle', { cx: 100, cy: 100, r: 95, class: 'ring' }, svg);
+    el('circle', { cx: 100, cy: 100, r: 89, class: 'dialface' }, svg);
+    if (opt.knob) knob(svg, 17, 183, opt.knob);
     return svg;
   }
-
-  function tick(parent, a, r0, r1, w, cls) {
-    const [x0, y0] = polar(100, 100, r0, a);
-    const [x1, y1] = polar(100, 100, r1, a);
-    el('line', { x1: x0, y1: y0, x2: x1, y2: y1, 'stroke-width': w, class: cls || 'tick' }, parent);
+  // Botão de ajuste no canto do instrumento (QNH, DH). A interação fica em controls.js, via data-knob.
+  function knob(svg, x, y, key) {
+    const g = el('g', { class: 'sknob', 'data-knob': key }, svg);
+    el('circle', { cx: x, cy: y, r: 13, class: 'sknob-b' }, g);
+    el('line', { x1: x, y1: y - 11, x2: x, y2: y - 5, class: 'sknob-m' }, g);
   }
-
-  function needle(parent, type) {
-    const g = el('g', {}, parent);
-    if (type === 'short') {
-      el('path', { d: 'M100 42 L106 56 L104.5 114 L95.5 114 L94 56 Z', class: 'needle-w' }, g);
-    } else if (type === 'thin') {
-      el('line', { x1: 100, y1: 112, x2: 100, y2: 22, class: 'needle-thin' }, g);
-      el('path', { d: 'M100 12 L105 24 L95 24 Z', class: 'needle-w' }, g);
-    } else if (type === 'second') {
-      el('line', { x1: 100, y1: 118, x2: 100, y2: 16, class: 'needle-red' }, g);
-    } else {
-      el('path', { d: 'M100 17 L103.5 30 L103 114 L97 114 L96.5 30 Z', class: 'needle-w' }, g);
-    }
+  function tick(p, a, r0, r1, w, cls) {
+    const [x0, y0] = polar(r0, a), [x1, y1] = polar(r1, a);
+    el('line', { x1: x0, y1: y0, x2: x1, y2: y1, 'stroke-width': w, class: cls || 'tick' }, p);
+  }
+  function needle(p, type, label) {
+    const g = el('g', {}, p);
+    if (type === 'short') el('path', { d: 'M100 42 L106 56 L104.5 114 L95.5 114 L94 56 Z', class: 'nd' }, g);
+    else if (type === 'sec') el('line', { x1: 100, y1: 118, x2: 100, y2: 16, class: 'nd-red' }, g);
+    else el('path', { d: 'M100 17 L103.5 30 L103 114 L97 114 L96.5 30 Z', class: 'nd' }, g);
+    if (label) { el('circle', { cx: 100, cy: 50, r: 7, class: 'nd-tag' }, g); txt(g, 100, 50, label, 9, 'nd-tag-t'); }
     return g;
   }
-
-  const hub = svg => el('circle', { cx: 100, cy: 100, r: 7, class: 'hub' }, svg);
-  const rot = (g, a) => g.setAttribute('transform', `rotate(${a.toFixed(2)} 100 100)`);
+  const hub = p => el('circle', { cx: 100, cy: 100, r: 7, class: 'hub' }, p);
+  function win(p, x, y, w, h, size) {
+    el('rect', { x, y, width: w, height: h, rx: 2, class: 'win' }, p);
+    return live(txt(p, x + w / 2, y + h / 2 + 0.5, '', size || 11, 'drum'));
+  }
 
   // ---------- Mostrador genérico de ponteiro ----------
-
+  // o.value(s) → número (ou lista de 2 números com o.dual); o.win(s, valorSuavizado) → texto da janela.
   function dial(container, o) {
-    const svg = frame(container, o.size);
+    const svg = face(container, o);
     const map = v => interp(o.scale, v);
-    (o.arcs || []).forEach(a => {
-      el('path', { d: arcPath(100, 100, a.r || 83, map(a.from), map(a.to)), class: 'arc',
-        stroke: a.color, 'stroke-width': a.w || 6 }, svg);
-    });
+    (o.arcs || []).forEach(a => el('path', { d: arcPath(a.r || 83, map(a.from), map(a.to)), class: 'arc', stroke: a.c, 'stroke-width': a.w || 6 }, svg));
     (o.minor || []).forEach(v => tick(svg, map(v), 87, 80, 1.2));
     (o.major || []).forEach(v => tick(svg, map(v), 87, 73, 2.6));
-    (o.redlines || []).forEach(v => tick(svg, map(v), 89, 70, 4, 'tick-red'));
-    (o.labels || []).forEach(([v, t]) => {
-      const [x, y] = polar(100, 100, o.labelR || 60, map(v));
-      text(svg, x, y, t, o.fs || 16, 'lbl');
-    });
-    if (o.title) text(svg, 100, o.titleY || 148, o.title, o.titleFs || 10, 'title');
-    if (o.unit) text(svg, 100, o.unitY || 161, o.unit, 8, 'unit');
+    (o.red || []).forEach(v => tick(svg, map(v), 89, 70, 4, 'tick-red'));
+    (o.labels || []).forEach(([v, t]) => { const [x, y] = polar(o.labelR || 60, map(v)); txt(svg, x, y, t, o.fs || 16); });
+    if (o.title) txt(svg, 100, o.titleY || 148, o.title, o.titleFs || 10, 'title');
+    if (o.unit) txt(svg, 100, o.unitY || 161, o.unit, 8, 'unit');
+    const w = o.win ? win(svg, 100 - (o.winW || 44) / 2, o.winY || 116, o.winW || 44, 17, 11) : null;
     const extra = o.extra ? o.extra(svg, map) : null;
-    const n = needle(svg, o.needle);
+    const ns = o.dual ? [needle(svg, o.needle, '1'), needle(svg, o.needle, '2')] : [needle(svg, o.needle)];
     hub(svg);
-    let cur;
+    if (o.top) o.top(svg);
+    const cur = [];
     return {
       update(s, dt) {
-        cur = smooth(cur, o.value(s), dt, o.k || 6);
-        rot(n, map(cur));
-        if (extra) extra.update(s, dt);
+        const v = o.dual ? o.value(s) : [o.value(s)];
+        v.forEach((x, i) => { cur[i] = smooth(cur[i], x, dt, o.k || 6); setRot(ns[i], map(cur[i])); });
+        if (w) w(o.win(s, cur[0]));
+        if (extra) extra(s, dt);
       },
     };
   }
-
-  // Escala de motor padrão: de 7h30 a 4h30 (270°).
   const engScale = (min, max) => [[min, -135], [max, 135]];
 
-  // ---------- Instrumentos de voo ----------
-
-  function airspeed(container) {
-    return dial(container, {
+  // ---------- Velocímetro (com Mach, Vmo e marcadores) ----------
+  function asi(c, opt = {}) {
+    const small = !!opt.small;
+    return dial(c, {
       scale: [[0, 0], [40, 12], [200, 200], [400, 345]],
       minor: range(40, 400, 10), major: range(40, 400, 20),
-      labels: [40, 60, 80, 100, 120, 140, 160, 180, 200, 250, 300, 350, 400].map(v => [v, String(v)]),
-      fs: 13, labelR: 62,
-      arcs: [
-        { from: 90, to: 200, color: '#f4f4f4', r: 76, w: 5 },
-        { from: 120, to: 300, color: '#2fb344' },
-        { from: 300, to: 340, color: '#e8b10e' },
-      ],
-      redlines: [340],
-      title: 'VELOCIDADE', titleY: 128, unit: 'NÓS', unitY: 140,
+      labels: (small ? [40, 80, 120, 160, 200, 300, 400] : [40, 60, 80, 100, 120, 140, 160, 180, 200, 250, 300, 350, 400]).map(x => [x, String(x)]),
+      fs: small ? 15 : 13, labelR: 62,
+      arcs: [{ from: 90, to: 200, c: '#f4f4f4', r: 76, w: 5 }, { from: 120, to: 300, c: '#2fb344' }, { from: 300, to: 340, c: '#e8b10e' }],
+      red: [340], title: small ? 'KT' : 'NÓS', titleY: 72, titleFs: 9,
       value: s => s.ias, k: 5,
-      // Ponteiro "barber pole": velocidade máxima operacional, cai com a altitude (Mmo).
       extra(svg, map) {
-        const g = el('g', {}, svg);
-        el('line', { x1: 100, y1: 100, x2: 100, y2: 20, class: 'barber-base' }, g);
-        el('line', { x1: 100, y1: 100, x2: 100, y2: 20, class: 'barber-stripe' }, g);
-        let cur;
-        return { update(s, dt) { cur = smooth(cur, Painel.sim.vmoAt(s.altitude), dt, 2); rot(g, map(cur)); } };
+        if (small) return null;
+        // Ponteiro listrado: velocidade máxima operacional (Vmo/Mmo), que recua com a altitude.
+        const bp = el('g', {}, svg);
+        el('line', { x1: 100, y1: 100, x2: 100, y2: 20, class: 'barber-w' }, bp);
+        el('line', { x1: 100, y1: 100, x2: 100, y2: 20, class: 'barber-r' }, bp);
+        const bugs = [0, 1].map(() => el('path', { d: 'M100 11 L95 3 L105 3 Z', class: 'bug' }, svg));
+        const mw = win(svg, 80, 120, 40, 17, 12);
+        txt(svg, 100, 145, 'MACH', 7, 'unit');
+        let vmo;
+        return (s, dt) => {
+          vmo = smooth(vmo, Painel.sim.vmoAt(s.altitude), dt, 2);
+          setRot(bp, map(vmo));
+          setRot(bugs[0], map(s.sel.vref)); setRot(bugs[1], map(s.sel.ias));
+          mw('.' + String(Math.round(clamp(s.mach, 0, 0.999) * 1000)).padStart(3, '0'));
+        };
       },
     });
   }
 
-  function attitude(container) {
-    const svg = frame(container, 'big');
-    const id = 'aiclip' + (uid++);
-    const cp = el('clipPath', { id }, el('defs', {}, svg));
-    el('circle', { cx: 100, cy: 100, r: 88 }, cp);
-    const clip = el('g', { 'clip-path': `url(#${id})` }, svg);
-    const PPD = 2.6; // pixels por grau de arfagem
-    const horizon = el('g', {}, clip);
-    el('rect', { x: -300, y: -700, width: 800, height: 800, class: 'sky' }, horizon);
-    el('rect', { x: -300, y: 100, width: 800, height: 800, class: 'ground' }, horizon);
-    el('line', { x1: -300, y1: 100, x2: 500, y2: 100, class: 'horizon-line' }, horizon);
+  // ---------- Horizonte artificial (ADI) ----------
+  function adi(c, opt = {}) {
+    const svg = face(c);
+    const cid = 'adiclip' + (uid++);
+    el('circle', { cx: 100, cy: 100, r: 86 }, el('clipPath', { id: cid }, el('defs', {}, svg)));
+    const clip = el('g', { 'clip-path': `url(#${cid})` }, svg);
+    const PPD = 2.6;
+    const hz = el('g', {}, clip);
+    el('rect', { x: -300, y: -900, width: 800, height: 1000, class: 'sky' }, hz);
+    el('rect', { x: -300, y: 100, width: 800, height: 1000, class: 'ground' }, hz);
+    el('line', { x1: -300, y1: 100, x2: 500, y2: 100, class: 'hline' }, hz);
     for (let p = -90; p <= 90; p += 5) {
-      if (p === 0) continue;
-      const y = 100 - p * PPD;
-      const major = p % 10 === 0;
-      const half = major ? 22 : 10;
-      el('line', { x1: 100 - half, y1: y, x2: 100 + half, y2: y, class: major ? 'ladder' : 'ladder-minor' }, horizon);
-      if (major) {
-        text(horizon, 100 - half - 10, y, String(Math.abs(p)), 9, 'lbl-ai');
-        text(horizon, 100 + half + 10, y, String(Math.abs(p)), 9, 'lbl-ai');
-      }
+      if (!p) continue;
+      const y = 100 - p * PPD, major = p % 10 === 0, h = major ? 22 : 10;
+      el('line', { x1: 100 - h, y1: y, x2: 100 + h, y2: y, class: major ? 'ladder' : 'ladder-m' }, hz);
+      if (major && !opt.std) { txt(hz, 100 - h - 10, y, Math.abs(p), 9, 'lbl-ai'); txt(hz, 100 + h + 10, y, Math.abs(p), 9, 'lbl-ai'); }
     }
-    // Ponteiro de inclinação (gira com o horizonte).
-    const bank = el('g', {}, clip);
-    el('path', { d: 'M100 24 L94.5 35 L105.5 35 Z', class: 'ai-pointer' }, bank);
-    // Escala de inclinação fixa.
-    [-60, -45, -30, -20, -10, 10, 20, 30, 45, 60].forEach(a => {
-      const long = Math.abs(a) === 30 || Math.abs(a) === 60;
-      tick(svg, a, 88, long ? 76 : 81, long ? 2.6 : 1.8);
-    });
-    el('path', { d: 'M100 21 L94 11 L106 11 Z', class: 'ai-index' }, svg);
-    // Símbolo da aeronave (fixo).
-    el('path', { d: 'M46 100 L80 100 L88 108 M154 100 L120 100 L112 108', class: 'ai-symbol' }, svg);
+    const bk = el('g', {}, clip);
+    el('path', { d: 'M100 24 L94.5 35 L105.5 35 Z', class: 'ai-ptr' }, bk);
+    [-60, -45, -30, -20, -10, 10, 20, 30, 45, 60].forEach(a => { const l = Math.abs(a) % 30 === 0; tick(svg, a, 88, l ? 76 : 81, l ? 2.6 : 1.8); });
+    el('path', { d: 'M100 21 L94 11 L106 11 Z', class: 'ai-idx' }, svg);
+    let fdP, fdR, loc, gs, ball, dhR, dhT;
+    if (!opt.std) {
+      // Diretor de voo (fase 3): recolhido enquanto não houver comando.
+      fdP = el('line', { x1: 62, y1: 100, x2: 138, y2: 100, class: 'fd' }, svg);
+      fdR = el('line', { x1: 100, y1: 62, x2: 100, y2: 138, class: 'fd' }, svg);
+    }
+    el('path', { d: 'M46 100 L80 100 L88 108 M154 100 L120 100 L112 108', class: 'ai-sym' }, svg);
     el('circle', { cx: 100, cy: 100, r: 3.5, class: 'ai-dot' }, svg);
-    let pitch, roll;
+    if (!opt.std) {
+      // Localizador (embaixo) e rampa (direita): só aparecem com um ILS válido sintonizado (fase 2).
+      [-36, -18, 18, 36].forEach(d => { el('circle', { cx: 100 + d, cy: 158, r: 3, class: 'devdot' }, svg); el('circle', { cx: 172, cy: 100 + d, r: 3, class: 'devdot' }, svg); });
+      loc = el('path', { d: 'M100 151 L106 158 L100 165 L94 158 Z', class: 'diamond' }, svg);
+      gs = el('path', { d: 'M172 93 L178 100 L172 107 L166 100 Z', class: 'diamond' }, svg);
+      el('rect', { x: 80, y: 171, width: 40, height: 11, rx: 5.5, class: 'tube' }, svg);
+      el('line', { x1: 94.5, y1: 171, x2: 94.5, y2: 182, class: 'tube-mark' }, svg);
+      el('line', { x1: 105.5, y1: 171, x2: 105.5, y2: 182, class: 'tube-mark' }, svg);
+      ball = el('circle', { cx: 100, cy: 176.5, r: 4.5, class: 'ball' }, svg);
+      dhR = el('rect', { x: 26, y: 36, width: 20, height: 12, rx: 2, class: 'dh-off' }, svg);
+      dhT = txt(svg, 36, 42.5, 'DH', 8, 'dh-off-t');
+    }
+    let pitch, roll, slip;
     return {
       update(s, dt) {
         pitch = smooth(pitch, s.pitch, dt, 8);
         roll = smooth(roll, s.roll, dt, 8);
-        horizon.setAttribute('transform', `rotate(${(-roll).toFixed(2)} 100 100) translate(0 ${(pitch * PPD).toFixed(2)})`);
-        rot(bank, -roll);
+        hz.setAttribute('transform', `rotate(${(-roll).toFixed(2)} 100 100) translate(0 ${(pitch * PPD).toFixed(2)})`);
+        setRot(bk, -roll);
+        if (opt.std) return;
+        const fd = s.fd;
+        show(fdP, fd && fd.on); show(fdR, fd && fd.on);
+        if (fd && fd.on) {
+          fdP.setAttribute('transform', `translate(0 ${(-clamp(fd.pitch, -15, 15) * PPD).toFixed(2)})`);
+          fdR.setAttribute('transform', `translate(${(clamp(fd.roll, -15, 15) * 2).toFixed(2)} 0)`);
+        }
+        const nav = s.nav1, ils = !!(nav && nav.valid && nav.ils);
+        show(loc, ils); show(gs, ils && nav.gsValid);
+        if (ils) {
+          loc.setAttribute('transform', `translate(${(clamp(nav.dev, -2.3, 2.3) * 18).toFixed(2)} 0)`);
+          if (nav.gsValid) gs.setAttribute('transform', `translate(0 ${(-clamp(nav.gsDev, -2.3, 2.3) * 18).toFixed(2)})`);
+        }
+        slip = smooth(slip, s.slip, dt, 3);
+        ball.setAttribute('cx', (100 + clamp(slip, -1, 1) * 14).toFixed(2));
+        const dh = s.ra > 0 && s.ra <= s.sel.dh;
+        dhR.setAttribute('class', dh ? 'dh-on' : 'dh-off'); dhT.setAttribute('class', dh ? 'dh-on-t' : 'dh-off-t');
       },
     };
   }
 
-  function altimeter(container) {
-    const svg = frame(container, 'big');
-    for (let i = 0; i < 50; i++) tick(svg, i * 7.2, 87, i % 5 === 0 ? 73 : 80, i % 5 === 0 ? 2.6 : 1.2);
-    for (let d = 0; d < 10; d++) {
-      const [x, y] = polar(100, 100, 61, d * 36);
-      text(svg, x, y, String(d), 19, 'lbl');
-    }
-    text(svg, 100, 68, 'ALTITUDE', 8, 'title');
-    text(svg, 100, 78, 'PÉS', 7, 'unit');
-    el('rect', { x: 74, y: 124, width: 52, height: 17, rx: 2, class: 'window' }, svg);
-    const qnhTxt = text(svg, 100, 133, '1013 hPa', 10, 'drum');
-    const n10k = needle(svg, 'thin');
-    const n1k = needle(svg, 'short');
-    const n100 = needle(svg, 'long');
+  // ---------- Altímetro servo (tambor + ponteiro de centenas) ----------
+  function altimeter(c, opt = {}) {
+    const stby = !!opt.stby;
+    const svg = face(c, { knob: stby ? 'qnhStby' : 'qnh' });
+    for (let i = 0; i < 50; i++) tick(svg, i * 7.2, 87, i % 5 ? 80 : 73, i % 5 ? 1.2 : 2.6);
+    for (let d = 0; d < 10; d++) { const [x, y] = polar(61, d * 36); txt(svg, x, y, d, 19); }
+    el('rect', { x: 62, y: 64, width: 76, height: 26, rx: 2, class: 'win' }, svg);
+    const th = live(txt(svg, 84, 77.5, '', 19, 'drum')), hu = live(txt(svg, 116, 78.5, '', 13, 'drum'));
+    const q = win(svg, 68, 124, 64, 17, 10);
+    if (!opt.small) txt(svg, 100, 150, 'ALT  FT', 7, 'unit');
+    const n = needle(svg, 'long');
     hub(svg);
     let cur;
     return {
       update(s, dt) {
-        const indicated = s.altitude + (s.qnh - 1013.25) * 27; // ~27 pés por hPa
-        cur = smooth(cur, indicated, dt, 6);
-        rot(n100, mod(cur, 1000) / 1000 * 360);
-        rot(n1k, mod(cur, 10000) / 10000 * 360);
-        rot(n10k, mod(cur, 100000) / 100000 * 360);
-        qnhTxt.textContent = `${Math.round(s.qnh)} hPa`;
+        cur = smooth(cur, stby ? s.altIndStby : s.altInd, dt, 6);
+        setRot(n, mod(cur, 1000) / 1000 * 360);
+        const v = Math.round(Math.abs(cur) / 20) * 20, neg = cur < -10;
+        th((neg ? '-' : '') + String(Math.floor(v / 1000)).padStart(neg ? 1 : 2, '0'));
+        hu(String(v % 1000).padStart(3, '0'));
+        q(`${Math.round(stby ? s.sel.qnhStby : s.sel.qnh)} HPA`);
       },
     };
   }
 
-  function turnCoordinator(container) {
-    const svg = frame(container, 'big');
-    // Marcas de asa nivelada (270/90) e de curva padrão 3°/s (250/110).
-    [270, 90, 250, 110].forEach(a => tick(svg, a, 87, 72, 4));
-    let [x, y] = polar(100, 100, 66, 238); text(svg, x, y, 'E', 13, 'lbl');
-    [x, y] = polar(100, 100, 66, 122); text(svg, x, y, 'D', 13, 'lbl');
-    text(svg, 100, 50, 'COORDENADOR', 8, 'title');
-    text(svg, 100, 60, 'DE CURVA', 8, 'title');
-    text(svg, 100, 128, '2 MIN', 7, 'unit');
-    // Inclinômetro (bola).
-    el('path', { d: 'M62 142 Q100 182 138 142', class: 'tube' }, svg);
-    el('line', { x1: 93, y1: 150, x2: 93, y2: 170, class: 'tube-mark' }, svg);
-    el('line', { x1: 107, y1: 150, x2: 107, y2: 170, class: 'tube-mark' }, svg);
-    const ball = el('circle', { cx: 100, cy: 162, r: 6.5, class: 'ball' }, svg);
-    // Aeronave vista de trás (genérica).
-    const plane = el('g', {}, svg);
-    el('path', { d: 'M36 99 L164 99 L164 103 L36 103 Z', class: 'tc-plane' }, plane);
-    el('path', { d: 'M86 88 L114 88 L114 91 L86 91 Z', class: 'tc-plane' }, plane);
-    el('path', { d: 'M98.5 78 L101.5 78 L101.5 92 L98.5 92 Z', class: 'tc-plane' }, plane);
-    el('circle', { cx: 100, cy: 101, r: 8, class: 'tc-plane' }, plane);
-    let turn, slip;
-    return {
-      update(s, dt) {
-        turn = smooth(turn, s.turnRate, dt, 4);
-        slip = smooth(slip, s.slip, dt, 3);
-        rot(plane, clamp(turn / 3 * 20, -35, 35));
-        const t = (clamp(slip, -1, 1) + 1) / 2; // 0..1 ao longo do tubo
-        ball.setAttribute('cx', (62 + 76 * t).toFixed(2));
-        ball.setAttribute('cy', (142 + 80 * t * (1 - t)).toFixed(2));
-      },
-    };
-  }
-
-  function heading(container) {
-    const svg = frame(container, 'big');
-    const card = el('g', {}, svg);
-    for (let a = 0; a < 360; a += 5) tick(card, a, 87, a % 10 === 0 ? 76 : 81, a % 10 === 0 ? 2 : 1.2);
+  // ---------- Rosa dos ventos (HSI e RMI) ----------
+  function card(svg, labelR) {
+    const g = el('g', {}, svg);
+    for (let a = 0; a < 360; a += 5) tick(g, a, 87, a % 10 ? 81 : 76, a % 10 ? 1.2 : 2);
     const names = { 0: 'N', 90: 'E', 180: 'S', 270: 'W' };
     for (let a = 0; a < 360; a += 30) {
-      const t = text(card, 100, 36, names[a] || String(a / 10), names[a] ? 18 : 14, names[a] ? 'lbl cardinal' : 'lbl');
-      t.setAttribute('transform', `rotate(${a} 100 100)`);
+      const t = txt(g, 100, 100 - labelR, names[a] || a / 10, names[a] ? 16 : 13, 'lbl');
+      t.setAttribute('transform', rot(a));
     }
-    [45, 135, 225, 315].forEach(a => {
-      const g = el('g', { transform: `rotate(${a} 100 100)` }, svg);
-      el('path', { d: 'M100 9 L96 3 L104 3 Z', class: 'tick-fill' }, g);
-    });
-    el('path', { d: 'M100 24 L95 8 L105 8 Z', class: 'lubber' }, svg);
-    el('path', {
-      d: 'M100 70 L103 78 L103 94 L130 105 L130 109 L103 104 L102 120 L111 126 L111 129 L100 127 L89 129 L89 126 L98 120 L97 104 L70 109 L70 105 L97 94 L97 78 Z',
-      class: 'hdg-plane',
-    }, svg);
-    let cur;
+    return g;
+  }
+  function cornerWin(svg, x, y, label) {
+    el('rect', { x, y, width: 46, height: 22, rx: 3, class: 'win' }, svg);
+    txt(svg, x + 23, y + 7, label, 6.5, 'cwin-l');
+    return live(txt(svg, x + 23, y + 16, '', 9, 'cwin-t'));
+  }
+  function topPlane(svg, sc) {
+    el('path', { d: 'M100 70 L103 78 L103 94 L130 105 L130 109 L103 104 L102 120 L111 126 L111 129 L100 127 L89 129 L89 126 L98 120 L97 104 L70 109 L70 105 L97 94 L97 78 Z',
+      class: 'plane-top', transform: `translate(100 100) scale(${sc}) translate(-100 -100)` }, svg);
+  }
+
+  function hsi(c) {
+    const svg = face(c, { noScrews: true });
+    const cg0 = card(svg, 66);
+    const bug = el('path', { d: 'M93 10 L93 14 L97 14 L100 18 L103 14 L107 14 L107 10 Z', class: 'bug' }, cg0);
+    [45, 135, 225, 315].forEach(a => el('path', { d: 'M100 10 L96 4 L104 4 Z', class: 'lubber', transform: rot(a) }, svg));
+    el('path', { d: 'M100 20 L96.5 6 L103.5 6 Z', class: 'lubber' }, svg);
+    const cg = el('g', {}, svg);
+    [-32, -16, 16, 32].forEach(d => el('circle', { cx: 100 + d, cy: 100, r: 3, class: 'devdot' }, cg));
+    el('path', { d: 'M100 28 L94 42 L98 42 L98 60 L102 60 L102 42 L106 42 Z', class: 'crs' }, cg);
+    el('rect', { x: 98, y: 140, width: 4, height: 32, class: 'crs' }, cg);
+    const cdi = el('rect', { x: 98, y: 63, width: 4, height: 74, class: 'cdi' }, cg);
+    const tf = el('path', { d: 'M100 70 L94 79 L106 79 Z', class: 'to-flag' }, cg);
+    // Bandeira NAV: aparece quando o receptor não tem sinal válido (o desvio não deve ser usado).
+    const flag = el('g', {}, svg);
+    el('rect', { x: 122, y: 70, width: 26, height: 12, rx: 1.5, class: 'flag' }, flag);
+    txt(flag, 135, 76.5, 'NAV', 8, 'flag-t');
+    topPlane(svg, 0.5);
+    [-32, -16, 16, 32].forEach(d => el('circle', { cx: 176, cy: 100 + d, r: 2.6, class: 'devdot' }, svg));
+    const gsd = el('path', { d: 'M176 94 L181 100 L176 106 L171 100 Z', class: 'diamond' }, svg);
+    const wDme = cornerWin(svg, 2, 2, 'DME NM'), wCrs = cornerWin(svg, 152, 2, 'CRS');
+    const wSrc = cornerWin(svg, 2, 176, 'FONTE'), wGs = cornerWin(svg, 152, 176, 'GS KT');
+    let h, dev;
     return {
       update(s, dt) {
-        cur = cur === undefined ? s.heading : cur + angDiff(cur, s.heading) * Math.min(1, dt * 5);
-        cur = mod(cur, 360);
-        rot(card, -cur);
+        h = smoothAng(h, s.heading, dt, 6);
+        setRot(cg0, -h);
+        setRot(bug, s.sel.hdg);
+        setRot(cg, s.sel.crs1 - h);
+        const nav = s.nav1, ok = !!(nav && nav.valid);
+        dev = smooth(dev, ok ? clamp(nav.dev, -2.5, 2.5) : 0, dt, 5);
+        cdi.setAttribute('x', (98 + dev * 16).toFixed(2));
+        show(flag, !ok); show(tf, ok);
+        if (ok) tf.setAttribute('transform', nav.from ? 'rotate(180 100 100)' : '');
+        show(gsd, ok && nav.ils && nav.gsValid);
+        if (ok && nav.ils && nav.gsValid) gsd.setAttribute('transform', `translate(0 ${(-clamp(nav.gsDev, -2.3, 2.3) * 16).toFixed(2)})`);
+        wDme(ok && nav.dme != null ? nav.dme.toFixed(1) : '---');
+        wCrs(pad3(s.sel.crs1));
+        wSrc((nav && nav.fonte) || 'NAV1');
+        wGs(String(Math.round(s.gs)));
       },
     };
   }
 
-  function vsi(container) {
-    const pts = [[-6000, -260], [-2000, -210], [-1000, -180], [0, -90], [1000, 0], [2000, 30], [6000, 80]];
+  function rmi(c) {
+    const svg = face(c, { noScrews: true });
+    const cg = card(svg, 66);
+    el('path', { d: 'M100 20 L96.5 6 L103.5 6 Z', class: 'lubber' }, svg);
+    const g2 = el('g', {}, svg);
+    el('line', { x1: 96.5, y1: 40, x2: 96.5, y2: 172, class: 'rmi2' }, g2);
+    el('line', { x1: 103.5, y1: 40, x2: 103.5, y2: 172, class: 'rmi2' }, g2);
+    el('path', { d: 'M100 22 L109 40 L91 40 Z', class: 'rmi2h' }, g2);
+    const g1 = el('g', {}, svg);
+    el('line', { x1: 100, y1: 32, x2: 100, y2: 172, class: 'rmi1' }, g1);
+    el('path', { d: 'M100 18 L106 34 L94 34 Z', class: 'rmi1h' }, g1);
+    topPlane(svg, 0.4); hub(svg);
+    const w1 = cornerWin(svg, 2, 176, 'PONT. 1'), w2 = cornerWin(svg, 152, 176, 'PONT. 2');
+    let h; const rel = [];
+    return {
+      update(s, dt) {
+        h = smoothAng(h, s.heading, dt, 6);
+        setRot(cg, -h);
+        // Sem estação válida, o ponteiro estaciona apontando para as 3 horas (90° relativos).
+        [g1, g2].forEach((g, i) => {
+          const p = s.rmi && s.rmi[i], alvo = p && p.valid ? angDiff(h, p.brg) : 90;
+          rel[i] = rel[i] === undefined ? alvo : rel[i] + angDiff(rel[i], alvo) * Math.min(1, dt * 3);
+          setRot(g, rel[i]);
+        });
+        w1((s.rmi && s.rmi[0] && s.rmi[0].fonte) || 'ADF');
+        w2((s.rmi && s.rmi[1] && s.rmi[1].fonte) || 'VOR');
+      },
+    };
+  }
+
+  // ---------- Variômetro instantâneo ----------
+  function ivsi(c) {
     const lbl = [[0, '0'], [500, '.5'], [1000, '1'], [1500, '1.5'], [2000, '2'], [4000, '4'], [6000, '6']];
-    return dial(container, {
-      scale: pts,
+    return dial(c, {
+      scale: [[-6000, -260], [-2000, -210], [-1000, -180], [0, -90], [1000, 0], [2000, 30], [6000, 80]],
       minor: [...range(-2000, 2000, 100), ...range(-6000, -2500, 500), ...range(2500, 6000, 500)],
       major: [0, 500, 1000, 1500, 2000, 4000, 6000, -500, -1000, -1500, -2000, -4000, -6000],
-      labels: [...lbl, ...lbl.filter(([v]) => v).map(([v, t]) => [-v, t])],
-      fs: 14, labelR: 62,
-      title: 'VELOC. VERTICAL', titleY: 122, titleFs: 8, unit: '×1000 PÉS/MIN', unitY: 133,
-      value: s => s.vs, k: 1.5,
-      extra(svg) {
-        text(svg, 128, 72, 'SOBE', 7, 'unit');
-        text(svg, 128, 150, 'DESCE', 7, 'unit');
-        return null;
+      labels: [...lbl, ...lbl.filter(([x]) => x).map(([x, t]) => [-x, t])], fs: 14, labelR: 62,
+      title: 'IVSI', titleY: 122, titleFs: 9, unit: '×1000 FT/MIN', unitY: 133,
+      value: s => s.vs, k: 3,
+      extra(svg) { txt(svg, 130, 70, 'SOBE', 7, 'unit'); txt(svg, 130, 152, 'DESCE', 7, 'unit'); return null; },
+    });
+  }
+
+  // ---------- Rádio-altímetro (0 a 2.500 ft; acima disso o ponteiro fica atrás da máscara) ----------
+  function radAlt(c) {
+    return dial(c, {
+      knob: 'dh',
+      scale: [[0, -150], [500, -10], [1000, 60], [2500, 150], [2700, 172]],
+      minor: [...range(0, 500, 50), ...range(600, 1000, 100), ...range(1250, 2500, 250)],
+      major: [...range(0, 500, 100), 1000, 1500, 2000, 2500],
+      labels: [[0, '0'], [100, '1'], [200, '2'], [300, '3'], [400, '4'], [500, '5'], [1000, '10'], [1500, '15'], [2000, '20'], [2500, '25']],
+      fs: 13, labelR: 62, title: 'RAD ALT', titleY: 128, titleFs: 9, unit: 'FT ×100', unitY: 140,
+      value: s => Math.min(s.ra, 2700), k: 5,
+      // Máscara entre 2.500 e 0 (setor de baixo), onde o ponteiro se esconde acima de 2.500 ft.
+      top(svg) {
+        const [a, b] = [polar(90, 157), polar(90, 203)], [c2, d] = [polar(22, 203), polar(22, 157)];
+        el('path', { d: `M${a.join(' ')} A90 90 0 0 1 ${b.join(' ')} L${c2.join(' ')} A22 22 0 0 0 ${d.join(' ')} Z`, class: 'ra-mask' }, svg);
+      },
+      extra(svg, map) {
+        const b = el('path', { d: 'M100 11 L95 3 L105 3 Z', class: 'bug' }, svg);
+        return s => setRot(b, map(s.sel.dh));
       },
     });
   }
 
-  // ---------- Motor e sistemas ----------
-
-  const n1 = c => dial(c, {
-    size: 'small', scale: engScale(0, 110), minor: range(0, 110, 5), major: range(0, 110, 10),
-    labels: [0, 20, 40, 60, 80, 100].map(v => [v, String(v / 10)]),
-    arcs: [{ from: 20, to: 100, color: '#2fb344' }], redlines: [104],
-    title: 'N1', titleFs: 13, unit: '% ×10', value: s => s.n1, k: 4,
-  });
-
-  const egt = c => dial(c, {
-    size: 'small', scale: engScale(0, 1000), minor: range(0, 1000, 50), major: range(0, 1000, 100),
-    labels: [0, 200, 400, 600, 800, 1000].map(v => [v, String(v / 100)]),
-    arcs: [{ from: 300, to: 850, color: '#2fb344' }, { from: 850, to: 900, color: '#e8b10e' }], redlines: [900],
-    title: 'EGT', titleFs: 13, unit: '°C ×100', value: s => s.egt, k: 3,
-  });
-
-  const fuelFlow = c => dial(c, {
-    size: 'small', scale: engScale(0, 3000), minor: range(0, 3000, 100), major: range(0, 3000, 500),
-    labels: [0, 1000, 2000, 3000].map(v => [v, String(v / 1000)]),
-    title: 'FLUXO COMB.', unit: 'KG/H ×1000', value: s => s.fuelFlow, k: 3,
-  });
-
-  const oilPress = c => dial(c, {
-    size: 'small', scale: engScale(0, 100), minor: range(0, 100, 5), major: range(0, 100, 10),
-    labels: [0, 20, 40, 60, 80, 100].map(v => [v, String(v)]), fs: 14,
-    arcs: [{ from: 15, to: 25, color: '#e8b10e' }, { from: 25, to: 90, color: '#2fb344' }], redlines: [15, 95],
-    title: 'PRESSÃO ÓLEO', unit: 'PSI', value: s => s.oilPress, k: 3,
-  });
-
-  const oilTemp = c => dial(c, {
-    size: 'small', scale: engScale(0, 160), minor: range(0, 160, 10), major: range(0, 160, 20),
-    labels: [0, 40, 80, 120, 160].map(v => [v, String(v)]), fs: 14,
-    arcs: [{ from: 50, to: 130, color: '#2fb344' }, { from: 130, to: 150, color: '#e8b10e' }], redlines: [150],
-    title: 'TEMP. ÓLEO', unit: '°C', value: s => s.oilTemp, k: 2,
-  });
-
-  const fuelQty = c => dial(c, {
-    size: 'small', scale: engScale(0, 6000), minor: range(0, 6000, 250), major: range(0, 6000, 1000),
-    labels: range(0, 6000, 1000).map(v => [v, String(v / 1000)]),
-    arcs: [{ from: 0, to: 500, color: '#e8b10e' }],
-    title: 'COMBUSTÍVEL', unit: 'KG ×1000', value: s => s.fuelQty, k: 2,
-  });
-
-  const gMeter = c => dial(c, {
-    size: 'small', scale: engScale(-2, 4), minor: range(-2, 4, 0.25), major: range(-2, 4, 1),
-    labels: range(-2, 4, 1).map(v => [v, String(v)]),
-    arcs: [{ from: -1, to: 2.5, color: '#2fb344' }], redlines: [-1, 2.5],
-    title: 'FATOR DE CARGA', titleFs: 9, unit: 'G', value: s => s.gLoad, k: 5,
-  });
-
-  const flaps = c => dial(c, {
-    size: 'small', scale: [[0, -110], [30, 110]], minor: range(0, 30, 5), major: range(0, 30, 10),
-    labels: [[0, 'UP'], [10, '10'], [20, '20'], [30, '30']], fs: 14,
-    title: 'FLAPS', titleFs: 13, unit: 'GRAUS', value: s => s.flaps, k: 6,
-  });
-
-  function clock(container) {
-    const svg = frame(container, 'small');
-    for (let i = 0; i < 60; i++) tick(svg, i * 6, 87, i % 5 === 0 ? 74 : 81, i % 5 === 0 ? 2.6 : 1.2);
-    for (let h = 1; h <= 12; h++) {
-      const [x, y] = polar(100, 100, 62, h * 30);
-      text(svg, x, y, String(h), 15, 'lbl');
-    }
-    text(svg, 100, 135, 'RELÓGIO', 9, 'title');
-    const nh = needle(svg, 'short'), nm = needle(svg, 'long'), ns = needle(svg, 'second');
+  // ---------- Relógio (UTC do computador) ----------
+  function clock(c) {
+    const svg = face(c);
+    for (let i = 0; i < 60; i++) tick(svg, i * 6, 87, i % 5 ? 81 : 74, i % 5 ? 1.2 : 2.6);
+    for (let h = 1; h <= 12; h++) { const [x, y] = polar(62, h * 30); txt(svg, x, y, h, 15); }
+    txt(svg, 100, 135, 'UTC', 9, 'title');
+    const nh = needle(svg, 'short'), nm = needle(svg, 'long'), ns = needle(svg, 'sec');
     hub(svg);
     return {
       update() {
-        const d = new Date();
-        const sec = d.getSeconds() + d.getMilliseconds() / 1000;
-        const min = d.getMinutes() + sec / 60;
-        rot(ns, sec * 6);
-        rot(nm, min * 6);
-        rot(nh, ((d.getHours() % 12) + min / 60) * 30);
+        const d = new Date(), sec = d.getUTCSeconds(), min = d.getUTCMinutes() + sec / 60;
+        setRot(ns, sec * 6); setRot(nm, min * 6); setRot(nh, ((d.getUTCHours() % 12) + min / 60) * 30);
       },
     };
   }
 
-  Painel.gauges = {
-    airspeed, attitude, altimeter, turnCoordinator, heading, vsi,
-    n1, egt, fuelFlow, oilPress, oilTemp, fuelQty, gMeter, flaps, clock,
-  };
+  // ---------- Bússola magnética (com atraso de leitura) ----------
+  function compass(c) {
+    const svg = face(c);
+    el('rect', { x: 28, y: 70, width: 144, height: 60, rx: 6, class: 'compass-bg' }, svg);
+    const cid = 'cp' + (uid++);
+    el('rect', { x: 28, y: 70, width: 144, height: 60, rx: 6 }, el('clipPath', { id: cid }, el('defs', {}, svg)));
+    const strip = el('g', {}, el('g', { 'clip-path': `url(#${cid})` }, svg));
+    const names = { 0: 'N', 90: 'E', 180: 'S', 270: 'W' };
+    for (let d = -40; d <= 400; d += 5) {
+      const x = 100 + d * 2.6, dd = mod(d, 360);
+      el('line', { x1: x, y1: 112, x2: x, y2: dd % 10 ? 118 : 122, class: 'compass-tick', 'stroke-width': 1.4 }, strip);
+      if (dd % 30 === 0) txt(strip, x, 92, names[dd] || dd / 10, 18, 'compass-t');
+    }
+    el('line', { x1: 100, y1: 72, x2: 100, y2: 128, stroke: '#e33', 'stroke-width': 2 }, svg);
+    let h;
+    return {
+      update(s, dt) {
+        h = smoothAng(h, s.heading, dt, 1.2);
+        strip.setAttribute('transform', `translate(${(-h * 2.6).toFixed(2)} 0)`);
+      },
+    };
+  }
+
+  // ---------- Motores e sistemas ----------
+  const eng = (o) => (c) => dial(c, Object.assign({ titleY: 150, unitY: 162, winY: 112 }, o));
+  const pctLabels = [0, 20, 40, 60, 80, 100].map(x => [x, String(x / 10)]);
+  const n1 = (c, i) => eng({ scale: engScale(0, 110), minor: range(0, 110, 5), major: range(0, 110, 10), labels: pctLabels,
+    arcs: [{ from: 20, to: 100, c: '#2fb344' }], red: [104], title: 'N1 %', k: 4,
+    value: s => s.eng[i].n1, win: (s, v) => v.toFixed(1) })(c);
+  const egt = (c, i) => eng({ scale: engScale(0, 1000), minor: range(0, 1000, 50), major: range(0, 1000, 100),
+    labels: [0, 200, 400, 600, 800, 1000].map(x => [x, String(x / 100)]),
+    arcs: [{ from: 300, to: 850, c: '#2fb344' }, { from: 850, to: 900, c: '#e8b10e' }], red: [900], title: 'EGT °C', k: 3,
+    value: s => s.eng[i].egt, win: (s, v) => String(Math.round(v)) })(c);
+  const n2 = (c, i) => eng({ scale: engScale(0, 110), minor: range(0, 110, 5), major: range(0, 110, 10), labels: pctLabels,
+    arcs: [{ from: 50, to: 102, c: '#2fb344' }], red: [105], title: 'N2 %', k: 4,
+    value: s => s.eng[i].n2, win: (s, v) => v.toFixed(1) })(c);
+  const ff = (c, i) => eng({ scale: engScale(0, 3000), minor: range(0, 3000, 100), major: range(0, 3000, 500),
+    labels: [0, 1000, 2000, 3000].map(x => [x, String(x / 1000)]), title: 'FF KG/H', k: 3,
+    value: s => s.eng[i].ff, win: (s, v) => String(Math.round(v / 10) * 10) })(c);
+  const both = key => s => [s.eng[0][key], s.eng[1][key]];
+  const oilP = c => eng({ scale: engScale(0, 100), minor: range(0, 100, 5), major: range(0, 100, 10), labels: [0, 20, 40, 60, 80, 100].map(x => [x, String(x)]), fs: 13,
+    arcs: [{ from: 15, to: 25, c: '#e8b10e' }, { from: 25, to: 90, c: '#2fb344' }], red: [15, 95], unit: 'PSI', dual: true, value: both('oilP'), k: 3 })(c);
+  const oilT = c => eng({ scale: engScale(0, 160), minor: range(0, 160, 10), major: range(0, 160, 20), labels: [0, 40, 80, 120, 160].map(x => [x, String(x)]), fs: 13,
+    arcs: [{ from: 50, to: 130, c: '#2fb344' }, { from: 130, to: 150, c: '#e8b10e' }], red: [150], unit: '°C', dual: true, value: both('oilT'), k: 2 })(c);
+  const oilQ = c => eng({ scale: engScale(0, 24), minor: range(0, 24, 1), major: range(0, 24, 4), labels: [0, 8, 16, 24].map(x => [x, String(x)]),
+    arcs: [{ from: 0, to: 6, c: '#e8b10e' }], unit: 'QT', dual: true, value: both('oilQ'), k: 2 })(c);
+  const vib = c => eng({ scale: engScale(0, 5), minor: range(0, 5, 0.25), major: range(0, 5, 1), labels: range(0, 5, 1).map(x => [x, String(x)]),
+    arcs: [{ from: 4, to: 5, c: '#e8b10e' }], unit: 'UNID', dual: true, value: both('vib'), k: 3 })(c);
+  const fuel = (c, tank) => eng({ scale: engScale(0, 6000), minor: range(0, 6000, 250), major: range(0, 6000, 1000),
+    labels: range(0, 6000, 1000).map(x => [x, String(x / 1000)]), arcs: [{ from: 0, to: 500, c: '#e8b10e' }], title: 'KG ×1000', k: 2,
+    value: s => s.tanks[tank], win: (s, v) => String(Math.round(v)) })(c);
+  const flaps = c => dial(c, { scale: [[0, -110], [30, 110]], minor: range(0, 30, 5), major: range(0, 30, 10),
+    labels: [[0, 'UP'], [10, '10'], [20, '20'], [30, '30']], fs: 14, title: 'FLAPS', titleFs: 12, unit: 'GRAUS', value: s => s.flaps, k: 6 });
+
+  Painel.gauges = { asi, adi, altimeter, hsi, rmi, ivsi, radAlt, clock, compass, n1, egt, n2, ff, oilP, oilT, oilQ, vib, fuel, flaps };
 })();
