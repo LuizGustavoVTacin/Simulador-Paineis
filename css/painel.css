@@ -426,7 +426,8 @@ body.glass .analog-only { display: none !important; }
 #cmd .guia { display: flex; align-items: center; gap: 6px; font-size: .7rem; color: var(--dim); letter-spacing: 1px; padding-right: 10px; border-right: 1px solid #3a3e44; }
 #cmd .guia label { display: flex; align-items: center; gap: 4px; }
 #cmd .guia input { width: 4.6em; background: #000; color: #ffb12b; border: 1px solid #444; border-radius: 3px; font: 700 .8rem Consolas, monospace; padding: 3px 4px; }
-#cmd .guia input#g-hdg, #cmd .guia input#g-ias { width: 3.6em; }
+#cmd .guia input#g-hdg, #cmd .guia input#g-ias, #cmd .guia input#g-dest { width: 3.6em; }
+#cmd .guia input#g-dest { text-transform: uppercase; }
 #cmd .guia #g-status { color: #6fd384; font-weight: 400; letter-spacing: 0; min-width: 11em; }
 #cmd .thr b { color: #ffb12b; font-family: Consolas, monospace; min-width: 3.2em; letter-spacing: 0; }
 #barra #tip { position: static; flex: 1; min-width: 0; min-height: 0; padding: 0; border: 0; background: none; font-size: .8rem;

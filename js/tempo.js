@@ -193,11 +193,50 @@
   // Modos clima e real: vento, temperatura (e QNH, no real) do lugar onde a aeronave está, uma vez por segundo.
   // Também separa as células a menos de 300 NM da aeronave: com o satélite são centenas, e o radar consulta a
   // refletividade milhares de vezes por varredura.
+  // Ciclo de vida das células (didático): andam com o vento de 18.000 ft (o "vento de condução" da convecção),
+  // vivem de 40 a 120 min (as do satélite, sistemas maiores, de 60 a 180 min) e então enfraquecem em 15 min até
+  // sumir: o núcleo perde até 25 dBZ, o topo baixa e a célula encolhe. Nas situações sintéticas, uma nova célula
+  // nasce perto de onde a anterior nasceu (a região continua convectiva); no tempo real, não: a fotografia
+  // envelhece e é preciso baixá-la de novo.
+  const K_CEL = { altVento: 18000, vidaMin: 2400, vidaMax: 7200, vidaSatMin: 3600, vidaSatMax: 10800, fim: 900, perda: 25 };
+  function hashId(id) { let h = 7; for (const ch of String(id)) h = (h * 31 + ch.charCodeAt(0)) & 0x7fffffff; return h; }
+  function vidaCelulas(T, passo) {
+    if (!passo || !T.celulas.length) return;
+    const w = vento(K_CEL.altVento), rumo = (w.dir + 180) % 360, nm = w.vel * passo / 3600;
+    const real = T.modo === 'real';
+    T.celulas = T.celulas.filter(c => {
+      if (!c.ciclo) {
+        const r = sorteio(hashId(c.id) + 1); r();
+        const [v0, v1] = c.sat ? [K_CEL.vidaSatMin, K_CEL.vidaSatMax] : [K_CEL.vidaMin, K_CEL.vidaMax];
+        c.ciclo = { idade: r() * v0 * 0.5, vida: v0 + r() * (v1 - v0), dbz: c.dbz, top: c.top, r: c.r, lat: c.lat, lon: c.lon, n: 0 };
+      }
+      const k = c.ciclo;
+      k.idade += passo;
+      if (nm > 1e-4) [c.lat, c.lon] = db.destino(c.lat, c.lon, rumo, nm);
+      const f = Math.max(0, Math.min(1, (k.idade - k.vida) / K_CEL.fim)); // 0 = madura; 1 = dissipada
+      if (f >= 1) {
+        if (real) return false;
+        // Renasce perto do ponto de origem, com a intensidade original.
+        const r = sorteio(hashId(c.id) + 97 * ++k.n); r();
+        [c.lat, c.lon] = db.destino(k.lat, k.lon, r() * 360, r() * 15);
+        k.idade = 0; k.vida = K_CEL.vidaMin + r() * (K_CEL.vidaMax - K_CEL.vidaMin);
+        c.dbz = k.dbz; c.top = k.top; c.r = k.r;
+        return true;
+      }
+      c.dbz = Math.round(k.dbz - K_CEL.perda * f);
+      c.top = Math.round((k.top - (k.top - 15000) * 0.5 * f) / 100) * 100;
+      c.r = k.r * (1 - 0.4 * f);
+      return true;
+    });
+  }
+
   function update(s, dt, ja) {
     const T = s.tempo; if (!T) return;
     T.tLocal = (T.tLocal || 0) + dt;
     if (!ja && T.tLocal < 1) return;
+    const passo = ja ? 0 : T.tLocal;
     T.tLocal = 0;
+    vidaCelulas(T, passo);
     T.perto = T.celulas.filter(c => db.distRumo(s.lat, s.lon, c.lat, c.lon).d < 300 + c.r);
     T.pertoDe = T.celulas;
     if (!T.modo || T.modo === 'manual') return;
@@ -271,5 +310,5 @@
   };
   Object.assign(sim.ambiente, ambiente);
 
-  Painel.tempo = { ambiente, PRESETS, aplicar, update, clima, observado, celulasMetar, celulasSatelite, metars, REAL, GOES, vento, temperatura, isoterma0, dbz, turbulencia, agua, relevo, latLitoral };
+  Painel.tempo = { ambiente, PRESETS, aplicar, update, K_CEL, clima, observado, celulasMetar, celulasSatelite, metars, REAL, GOES, vento, temperatura, isoterma0, dbz, turbulencia, agua, relevo, latLitoral };
 })();

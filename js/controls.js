@@ -119,7 +119,19 @@
     e.blur();
   }));
   Object.values(gIn).forEach(e => e.addEventListener('keydown', ev => { if (ev.key === 'Enter') e.dispatchEvent(new Event('change')); ev.stopPropagation(); }));
-  const nomesAT = { SPD: 'SPD', 'THR CLB': 'SUBIDA', 'THR DES': 'DESCIDA', 'THR TO': 'DECOLAGEM', IDLE: 'LENTA' };
+  // Pouso: aeroporto (ICAO) + POUSAR; com um pouso em curso, o botão o cancela.
+  const gDest = $('g-dest');
+  function pousar() {
+    if (s.guiado.pouso) { Painel.guiado.cancelarPouso(s, 'pouso cancelado'); return; }
+    const erro = Painel.guiado.pousar(s, c, gDest.value);
+    if (erro) s.guiado.msg = erro;
+    gDest.blur();
+  }
+  $('b-pousar').addEventListener('click', pousar);
+  gDest.addEventListener('keydown', ev => { if (ev.key === 'Enter') pousar(); ev.stopPropagation(); });
+  gDest.addEventListener('input', () => { gDest.value = gDest.value.toUpperCase(); });
+  const nomesEtapa = { NAVEGAR: 'indo para a final', FINAL: 'na final', ARREDONDAR: 'arredondando', CORRIDA: 'freando', ARREMETIDA: 'arremetendo' };
+  const nomesAT = { SPD: 'SPD', 'THR CLB': 'SUBIDA', 'THR DES': 'DESCIDA', 'THR TO': 'DECOLAGEM', IDLE: 'LENTA', RETARD: 'RECOLHIDA' };
   function sincronizarGuiado() {
     const G = s.guiado, a = s.ap;
     for (const k in gIn) {
@@ -133,8 +145,12 @@
       const dAlt = s.sel.alt - s.altInd;
       st = G.fase === 'SOLO' ? (s.sel.alt > s.altInd + 500 ? 'decolando…' : 'no solo: escolha uma altitude acima para decolar')
         : G.fase === 'DECOLAGEM' ? 'decolagem' : `${Math.abs(dAlt) < 100 ? 'nivelado' : dAlt > 0 ? '↑ subindo' : '↓ descendo'} · ${Math.abs(Painel.util.angDiff(s.heading, s.sel.hdg)) < 2 || a.lat !== 'HDG' ? (a.lat === 'HDG' ? 'no rumo' : a.lat) : 'em curva'}`;
+      const P = G.pouso;
+      if (P) st = `pouso ${P.apt} ${P.rw}${P.ils ? ` (ILS ${P.ils.id})` : ''}: ${nomesEtapa[P.etapa]}${P.x != null && P.x > 0 ? ` · ${P.x.toFixed(1)} NM` : ''}`;
       if (a.atModo) st += ` · A/T ${nomesAT[a.atModo] || a.atModo}`;
     }
+    if (G.msg && !G.pouso) st = G.msg + (st ? ' · ' + st : '');
+    setCls($('b-pousar'), 'on', !!G.pouso);
     if ($('g-status').textContent !== st) $('g-status').textContent = st;
   }
   document.addEventListener('click', ev => { if (ev.target.closest('.gear-lever')) toggleGear(); });

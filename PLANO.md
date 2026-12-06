@@ -250,3 +250,13 @@ Pendências registradas:
   topo das nuvens e gera células convectivas (núcleo < 221 K; 40–58 dBZ; uma por caixa de 0,5°). O produto de
   estimativa de chuva parou de ser publicado em 02/11/2026, por isso o infravermelho. h5py e numpy só no script.
   No modo real: células do satélite + METAR onde o satélite não cobre; radar consulta só as células a < 300 NM.
+- **Pouso guiado** (campo POUSO + botão POUSAR no rodapé): pista pelo vento (proa, ILS, comprimento); vai para a
+  final (direto a um ponto a 14 NM ou interceptação de até 30°), perfil de 3° abaixo da rampa até 2.500 ft sobre a
+  cabeceira, 210/180/160 kt e a velocidade de aproximação; ILS sintonizado e APP armado; sem ILS, rampa de 3°
+  calculada pela geometria; arredondamento a 50 ft (A/T RETARD, leme tira o caranguejo), freios e leme no eixo;
+  final instável abaixo de 1.000 ft → arremetida (no máximo duas).
+- **ILS das capitais** (AISWEB, dez/2026): 25 localizadores em 19 capitais e Foz do Iguaçu, na pista da base do
+  Brasil (IBK, de Brasília 29R, com a posição ajustada à pista). Goiânia, João Pessoa, Teresina, Aracaju, Macapá e
+  Palmas não publicam ILS.
+- **Células que se movem**: andam com o vento de 18.000 ft; vida de 40–120 min (satélite 60–180), dissipam em 15 min;
+  sintéticas renascem perto da origem, as do tempo real não.

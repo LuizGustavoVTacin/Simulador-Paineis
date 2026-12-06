@@ -53,6 +53,33 @@
     ['IJB', 110.50, 'SBGL', '15', '2249.81S/04314.22W'],
   ];
 
+  // ILS das capitais e de Foz do Iguaçu (AISWEB, dez/2026): localizador e frequência publicados; a pista vem da
+  // base do Brasil (OurAirports). Onde a posição publicada não está no prolongamento da pista (fora de 4° ou a
+  // mais de 0,8 NM além da cabeceira oposta), o localizador é posto 1.000 ft além da cabeceira oposta.
+  const ILS_BR = [
+    ['IBE', 109.30, 'SBBE', '07', '0122.13S/04827.94W'],
+    ['IBR', 110.30, 'SBBR', '11L', '1551.68S/04753.70W'], ['IDF', 109.90, 'SBBR', '11R', '1552.71S/04754.41W'],
+    ['IJK', 110.90, 'SBBR', '29L', '1552.85S/04756.61W'], ['IBK', 109.10, 'SBBR', '29R', '1551.65S/04754.11W'],
+    ['IBV', 109.30, 'SBBV', '08', '0251.19N/06040.61W'],
+    ['ITN', 110.30, 'SBCF', '34', '1937.30S/04358.80W'],
+    ['ICG', 110.30, 'SBCG', '06', '2027.56S/05439.83W'],
+    ['ITA', 110.30, 'SBCT', '33', '2531.20S/04911.11W'], ['ICT', 109.30, 'SBCT', '15', '2532.22S/04909.97W'],
+    ['ICB', 109.30, 'SBCY', '35', '1538.52S/05607.35W'],
+    ['IEG', 110.30, 'SBEG', '11', '0302.32S/06002.05W'],
+    ['IFI', 109.10, 'SBFI', '15', '2536.17S/05428.71W'],
+    ['IFL', 110.30, 'SBFL', '14', '2740.64S/04831.77W'],
+    ['IFO', 110.30, 'SBFZ', '13', '0346.83S/03831.02W'],
+    ['IMC', 109.70, 'SBMO', '12', '0930.79S/03546.75W'],
+    ['IPA', 110.30, 'SBPA', '11', '2959.71S/05108.80W'],
+    ['IPV', 109.30, 'SBPV', '19', '0843.35S/06354.09W'],
+    ['IRB', 109.30, 'SBRB', '07', '0951.67S/06752.90W'],
+    ['IRF', 110.30, 'SBRF', '18', '0808.49S/03455.09W'],
+    ['ISG', 109.70, 'SBSG', '12', '0546.35S/03521.02W'],
+    ['ISL', 109.30, 'SBSL', '06', '0234.70S/04413.70W'],
+    ['ILD', 110.90, 'SBSV', '28', '1254.70S/03820.27W'], ['ISA', 111.90, 'SBSV', '10', '1254.32S/03818.36W'],
+    ['IVI', 109.30, 'SBVT', '24', '2016.02S/04017.57W'],
+  ];
+
   // Marcadores do ILS (AISWEB): o = externo, m = médio, i = interno; todos transmitem em 75 MHz.
   const MARCADORES = [
     ['o', 'IGH', '2327.71S/04634.41W'], ['i', 'IGH', '2326.38S/04629.41W'],
@@ -175,6 +202,24 @@
         vor.push({ tipo: 'VOR', id, nome, freq, lat, lon, elev, alcance: cls === 'H' ? 130 : 40, decl, dme: temDme, fonte: 'OA' });
     for (const [id, nome, khz, lat, lon, cls] of BR.ndb)
       if (!existe(ndb, id, lat, lon)) ndb.push({ tipo: 'NDB', id, nome, khz, lat, lon, elev: 0, alcance: { H: 75, M: 50, L: 25 }[cls] || 50, fonte: 'OA' });
+  }
+  // ILS fora de SP/RJ: precisa das pistas da base do Brasil.
+  if (BR) for (const [id, freq, aId, rwy, p] of ILS_BR) {
+    const a = apt(aId); if (!a || !a.pistas) continue;
+    const pis = a.pistas, rw = pis[rwy] ? rwy : pis[rwy.replace(/^0/, '')] ? rwy.replace(/^0/, '') : null;
+    if (!rw) continue;
+    const opostoNum = ((+rw.replace(/\D/g, '') + 17) % 36 + 1), lado = { L: 'R', R: 'L', C: 'C' }[rw.slice(-1)] || '';
+    const op = Object.keys(pis).find(k => +k.replace(/\D/g, '') === opostoNum && (k.replace(/\d/g, '') === lado));
+    if (!op) continue;
+    const [tl, to, te] = pis[rw], [ol, oo] = pis[op], eixo = distRumo(tl, to, ol, oo);
+    let [ll, lo] = pos(p), fonte = 'AISWEB';
+    const l = distRumo(tl, to, ll, lo), alem = distRumo(ol, oo, ll, lo).d;
+    if (Math.abs(Painel.util.angDiff(l.b, eixo.b)) > 4 || alem > 0.8 || l.d < eixo.d - 0.1) {
+      [ll, lo] = destino(ol, oo, eixo.b, 1000 / 6076.1); fonte = 'AISWEB (posição ajustada à pista)';
+    }
+    const curso = distRumo(tl, to, ll, lo).b, [gl, go] = destino(tl, to, curso, 1000 / 6076.1);
+    ils.push({ tipo: 'ILS', id, nome: `ILS ${aId} ${rw}`, freq, apt: aId, rwy: rw, lat: ll, lon: lo, elev: te,
+      cursoV: curso, rampa: 3.0, thr: { lat: tl, lon: to, elev: te }, gs: { lat: gl, lon: go, elev: te }, fonte });
   }
   const marcadores = MARCADORES.map(([m, ils, p]) => { const [lat, lon] = pos(p); return { tipo: 'MKR', m, ils, lat, lon }; });
 
