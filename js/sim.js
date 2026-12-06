@@ -25,6 +25,9 @@
   const motor = () => ({ n1: 0, n2: 0, egt: 30, ff: 0, oilP: 0, oilT: 30, oilQ: 17, vib: 0, running: false });
   const state = {
     ias: 0, altitude: 0, vs: 0, pitch: 0, roll: 0, heading: 0, turnRate: 0, slip: 0, gLoad: 1,
+    // Posição (graus decimais; sul e oeste negativos). "heading" é o rumo MAGNÉTICO (o que a bússola e o HSI mostram);
+    // trk é a trajetória VERDADEIRA = rumo magnético + variação (oeste negativa), sem vento por enquanto.
+    lat: -23.43, lon: -46.47, trk: 0, varMag: 0,
     // Derivados (calculados a cada passo): velocidade verdadeira, Mach, velocidade no solo,
     // altura sobre o terreno e altitudes indicadas pelos altímetros principal e de reserva.
     tas: 0, mach: 0, gs: 0, ra: 0, altInd: 0, altIndStby: 0,
@@ -32,11 +35,23 @@
     tanks: { l: 1800, c: 800, r: 1800 }, fuelQty: 4400, fuelFlow: 0,
     flaps: 0, gearPos: 0, aoa: 0, stall: false,
     // Valores selecionados pelo piloto (janelas do painel do piloto automático, bugs e ajustes).
-    sel: { hdg: 0, crs1: 0, crs2: 0, ias: 160, alt: 3000, vs: 0, qnh: 1013, qnhStby: 1013, dh: 200, vref: 140 },
+    sel: { hdg: 0, crs1: 0, crs2: 0, ias: 160, alt: 3000, vs: 0, qnh: 1013, qnhStby: 1013, dh: 200, vref: 140,
+      hsiSrc: 'NAV1', rmi: ['ADF', 'VOR'] },
+    // Rádios: frequência ativa (a) e de espera (s). COM e NAV em MHz, ADF em kHz.
+    radios: {
+      com1: { a: 121.5, s: 118.7 }, com2: { a: 127.8, s: 132.45 },
+      nav1: { a: 110.7, s: 116.0 }, nav2: { a: 116.0, s: 116.9 },
+      adf1: { a: 240, s: 250 }, adf2: { a: 260, s: 330 },
+      xpdr: { code: '2000', mode: 'ALT' },
+    },
     // Ambiente: QNH real (pressão ao nível do mar) e elevação do terreno sob a aeronave.
     env: { qnh: 1013, terrain: 0 },
     warn: { stall: false, overspeed: false, lowFuel: false, gear: false },
   };
+
+  // Ambiente externo, fornecido pela base de navegação quando carregada (navdb.js):
+  // variação magnética e elevação do terreno em função da posição. Sem ela: variação 0 e terreno de env.terrain.
+  const ambiente = { varMag: null, terreno: null };
 
   // Comandos do piloto. elevator > 0 = cabrar; aileron > 0 = rolar à direita; rudder > 0 = direita.
   const controls = {
@@ -102,7 +117,9 @@
   function step(dt) {
     const s = state, c = controls;
     systems(dt);
-    const onGround = s.altitude <= 0.01;
+    if (ambiente.terreno) s.env.terrain = ambiente.terreno(s.lat, s.lon);
+    const solo = s.env.terrain;
+    const onGround = s.altitude <= solo + 0.01;
 
     // Motores
     let thrust = 0;
@@ -157,8 +174,8 @@
     // Vertical
     const tas = s.ias * tasFactor(s.altitude);
     const vsTrue = tas * 101.27 * Math.sin(gamma * D2R); // pés/min
-    s.altitude = Math.max(0, s.altitude + vsTrue / 60 * dt);
-    s.vs = s.altitude <= 0 && vsTrue < 0 ? 0 : vsTrue;
+    s.altitude = Math.max(solo, s.altitude + vsTrue / 60 * dt);
+    s.vs = s.altitude <= solo && vsTrue < 0 ? 0 : vsTrue;
 
     // Rumo, curva e derrapagem
     const vms = Math.max(tas, 60) * 0.5144;
@@ -166,6 +183,13 @@
     const yaw = c.rudder * (onGround ? 15 * Math.min(1, s.ias / 30) : 3);
     s.turnRate = bankTurn + yaw;
     s.heading = mod(s.heading + s.turnRate * dt, 360);
+
+    // Posição: avança pela trajetória verdadeira com a velocidade no solo (1 NM = 1/60 de grau de latitude).
+    s.varMag = ambiente.varMag ? ambiente.varMag(s.lat, s.lon) : 0;
+    s.trk = mod(s.heading + s.varMag, 360);
+    const gsNow = tas * Math.cos(gamma * D2R), nm = gsNow * dt / 3600;
+    s.lat += nm * Math.cos(s.trk * D2R) / 60;
+    s.lon += nm * Math.sin(s.trk * D2R) / 60 / Math.max(0.2, Math.cos(s.lat * D2R));
     s.slip = onGround ? 0 : clamp(-c.rudder * 0.9, -1, 1);
 
     // Fator de carga
@@ -183,6 +207,8 @@
     s.tas = s.ias * tasFactor(s.altitude);
     s.mach = s.tas / speedOfSound(s.altitude);
     s.gs = s.tas; // sem vento por enquanto (vento chega com o tempo, na fase 4)
+    s.varMag = ambiente.varMag ? ambiente.varMag(s.lat, s.lon) : 0;
+    s.trk = mod(s.heading + s.varMag, 360);
     s.ra = Math.max(0, s.altitude - s.env.terrain);
     // Altímetro barométrico: cada hPa de diferença entre o ajuste e o QNH real ≈ 27 ft.
     s.altInd = s.altitude + (s.sel.qnh - s.env.qnh) * 27;
@@ -192,7 +218,7 @@
   // Avisos (calculados em qualquer modo, a partir do estado).
   function warnings() {
     const s = state;
-    const airborne = s.altitude > 0.5;
+    const airborne = s.altitude > s.env.terrain + 0.5;
     s.warn.stall = airborne && (s.stall || aoaRequired(s.ias, s.roll, s.flaps) > K.AOA_MAX - 1.5);
     s.warn.overspeed = s.ias > vmoAt(s.altitude) + 1 ||
       (s.flaps > 1 && s.ias > 200) || (s.gearPos > 0.01 && s.ias > 270);
@@ -206,7 +232,8 @@
     s.roll = 0; s.flaps = c.flapsCmd; s.gearPos = c.gearDown ? 1 : 0;
     c.elevator = c.aileron = c.rudder = 0;
     let n1;
-    if (s.altitude <= 0) {
+    if (s.altitude <= s.env.terrain) {
+      s.altitude = s.env.terrain;
       s.pitch = 0; c.throttle = 0; n1 = K.IDLE_N1;
     } else {
       const aoa = Math.min(aoaRequired(s.ias, 0, s.flaps), K.AOA_MAX);
@@ -231,7 +258,7 @@
 
   // Cenários prontos. "sel" ajusta as janelas do painel para o que um piloto teria selecionado.
   const PRESETS = {
-    solo:        { nome: 'No solo, motores em marcha lenta', altitude: 0, ias: 0, heading: 95, flapsCmd: 10, gearDown: true,
+    solo:        { nome: 'No solo, motores em marcha lenta', solo: true, altitude: 0, ias: 0, heading: 95, flapsCmd: 10, gearDown: true,
                    sel: { ias: 140, alt: 5000, vs: 0 } },
     subida:      { nome: 'Subida, 6.000 ft, 220 kt', altitude: 6000, ias: 220, heading: 270, flapsCmd: 0, gearDown: false,
                    sel: { ias: 220, alt: 15000, vs: 1500 } },
@@ -244,17 +271,21 @@
   function applyPreset(name) {
     const p = PRESETS[name];
     if (!p) return;
-    state.altitude = p.altitude;
+    if (p.pos) { state.lat = p.pos[0]; state.lon = p.pos[1]; }
+    if (ambiente.terreno) state.env.terrain = ambiente.terreno(state.lat, state.lon);
+    // altitude: em pés (nível do mar); "solo: true" coloca a aeronave no chão, na elevação do terreno.
+    state.altitude = p.solo ? state.env.terrain : p.altitude;
     state.ias = p.ias;
     state.heading = p.heading;
     state.pitch = state.roll = 0;
     state.tanks = { l: 1800, c: 800, r: 1800 };
     Object.assign(state.sel, { hdg: p.heading, crs1: p.heading, crs2: p.heading, qnh: state.env.qnh, qnhStby: state.env.qnh }, p.sel);
+    if (p.radios) for (const k in p.radios) Object.assign(state.radios[k], p.radios[k]);
     controls.flapsCmd = p.flapsCmd;
     controls.gearDown = p.gearDown;
     controls.brakes = false;
     trim();
   }
 
-  Painel.sim = { K, state, controls, step, systems, warnings, trim, applyPreset, vmoAt, speedOfSound, derived, PRESETS };
+  Painel.sim = { K, state, controls, ambiente, step, systems, warnings, trim, applyPreset, vmoAt, speedOfSound, derived, PRESETS };
 })();
