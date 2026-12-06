@@ -59,14 +59,17 @@
     if (!loop.pausado) {
       acc += dtReal * loop.escala;
       for (let n = 0; acc >= DT && n < 30; n++) {
-        Painel.ui.aplicar(DT);
+        // Navegação a cada passo: o piloto automático segue os receptores mesmo com o tempo acelerado.
+        Painel.fms.update(sim.state.fms, sim.state);
+        Painel.nav.update(sim.state);
+        Painel.ap.step(sim.state, sim.controls, DT, Painel.ui.aplicar(DT));
         sim.step(DT);
         sim.warnings();
         acc -= DT;
       }
       if (acc > DT) acc = 0; // computador lento: descarta o atraso em vez de acumular
     }
-    // Navegação: FMS e receptores a cada quadro (a posição muda pouco entre quadros).
+    // Pausado ou entre passos: mantém a navegação em dia para os mostradores (ajustes de curso, sintonia).
     Painel.fms.update(sim.state.fms, sim.state);
     Painel.nav.update(sim.state);
     Painel.audio.update(sim.state);

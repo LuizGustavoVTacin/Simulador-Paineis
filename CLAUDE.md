@@ -34,6 +34,7 @@ altitude, velocidade, atitude, motor etc. devem refletir de forma coerente nos i
 - `js/navdb.js` – base de navegação da região (aeroportos, pistas, ILS, VOR, DME, NDB, marcadores), relevo e variação magnética (`Painel.navdb`). Fontes no cabeçalho; não usar para navegação real.
 - `js/nav.js` – receptores VOR/ILS/DME/ADF/marcadores pela geometria; preenche `state.nav1/nav2/adf1/adf2/hsi/rmi/markers` (`Painel.nav`).
 - `js/fms.js` – lógica do FMS: plano, MOD/EXEC, direto-para, sequenciamento, DTK/desvio (`Painel.fms`, em `state.fms`).
+- `js/ap.js` – diretor de voo e piloto automático: modos laterais/verticais, armados/capturados (`Painel.ap`, em `state.ap`; barras em `state.fd`).
 - `js/cenarios.js` – cenários em posições reais (substitui `Painel.sim.PRESETS`).
 - `js/gauges.js` – instrumentos; cada um expõe `update(state, dt)` e lê apenas `state`.
 - `js/paineis.js` – painéis que não são mostradores: janelas do piloto automático, lâmpadas e alertas, trem, quadro do instrutor (`Painel.paineis`).
