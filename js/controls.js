@@ -71,6 +71,7 @@
       case 'b': freioTecla = true; break;
       case 't': if (!ev.repeat) compensar(); break;
       case 'p': if (!ev.repeat) pausar(); break;
+      case 'a': if (!ev.repeat) Painel.ap.botao(s, 'AP'); break;
       default: return;
     }
     ev.preventDefault();
@@ -93,6 +94,7 @@
     };
     for (const eixo in alvo) c[eixo] += clamp(alvo[eixo] - c[eixo], -4 * dt, 4 * dt);
     c.brakes = freioTravado || freioTecla;
+    return EIXOS.some(k => held.has(k)); // o piloto está no manche/pedais (desliga o piloto automático)
   }
 
   // ---------- Barra de comandos ----------
@@ -124,6 +126,7 @@
     if (hdg != null) s.heading = mod(hdg, 360);
     if (s.altitude < s.env.terrain) s.altitude = s.env.terrain;
     if (s.altitude > s.env.terrain + 50 && s.ias < 120) s.ias = 160;
+    Painel.ap.reset(s); // altitude e rumo mudaram de repente: os modos não valem mais
     sim.trim();
     Painel.nav.update(s);
   }
@@ -138,6 +141,11 @@
     msg.textContent = `Aeronave na radial ${String(Math.round(rad)).padStart(3, '0')} de ${st.id}, a ${dist} NM.`;
   });
 
+  // Painel do piloto automático: botões de modo, FD, AP e YD.
+  document.addEventListener('click', ev => {
+    const e = ev.target.closest('[data-ap]'); if (e) Painel.ap.botao(s, e.dataset.ap);
+  });
+
   // Seletores de fonte no HSI (NAV1 → NAV2 → FMS) e no RMI (ADF ↔ VOR), clicando nas janelas.
   document.addEventListener('click', ev => {
     const e = ev.target.closest('[data-src]'); if (!e) return;
@@ -150,6 +158,7 @@
   function aplicarCenario(nome) {
     freioTravado = false;
     sim.applyPreset(nome);
+    Painel.ap.reset(s);
     Painel.nav.update(s);
   }
 

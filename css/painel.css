@@ -93,6 +93,11 @@ svg text { font-family: Arial, Helvetica, sans-serif; user-select: none; }
 .sb-grid { display: grid; grid-template-columns: repeat(2, var(--small)); gap: 10px; }
 .side-left .section-title { max-width: calc(var(--small) * 2 + 10px); }
 @media (max-width: 1100px) { .main-layout { flex-wrap: wrap; justify-content: center; } }
+.fgp [data-ap] { cursor: pointer; user-select: none; }
+.toggle.on { color: var(--green); border-color: #2c6b3a; }
+.an-sep { width: 10px; }
+.alamp.a.pisca { animation: pisca 1s steps(1) infinite; }
+@keyframes pisca { 50% { color: #3d4247; } }
 .annun { display: flex; gap: 4px; justify-content: center; margin: 0 auto 10px; flex-wrap: wrap; }
 .alamp { font-size: .7rem; font-weight: 700; letter-spacing: 1px; padding: 4px 10px; border-radius: 3px; background: #1a1c1e; color: #3d4247; border: 1px solid #000; min-width: 56px; text-align: center; cursor: help; }
 .alamp.g { color: var(--green); text-shadow: 0 0 6px #36d15a88; } .alamp.w { color: #fff; } .alamp.a { color: var(--amber); }

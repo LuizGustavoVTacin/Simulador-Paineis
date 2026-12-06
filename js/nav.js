@@ -40,7 +40,7 @@
         const desvioFrom = angDiff(obs, radial);
         r.from = Math.abs(desvioFrom) < 90;
         const erro = r.from ? -desvioFrom : angDiff(obs, radial + 180);
-        r.dev = clamp(erro / VOR_GRAUS_POR_PONTO, -2.5, 2.5);
+        r.dev = clamp(erro / VOR_GRAUS_POR_PONTO, -2.5, 2.5); r.erroGraus = erro; // sem limite de escala (piloto automático)
         r.valid = true; r.ils = false;
         // Cone de confusão: logo acima da estação o sinal fica instável e a bandeira aparece.
         if (d < (s.altitude - x.elev) / 6076.1 * Math.tan(50 * D2R)) r.valid = false;
@@ -51,12 +51,12 @@
         r.ils = true; r.cursoV = x.cursoV;
         r.cursoMag = mod(x.cursoV - s.varMag, 360);
         r.valid = Math.abs(off) <= lim;
-        r.dev = clamp(off / LOC_GRAUS_POR_PONTO, -2.5, 2.5);
+        r.dev = clamp(off / LOC_GRAUS_POR_PONTO, -2.5, 2.5); r.erroGraus = off;
         r.from = false;
         // Rampa: ângulo de elevação visto da antena da rampa; até 10 NM e ±8° do eixo.
         const g = db.distRumo(s.lat, s.lon, x.gs.lat, x.gs.lon);
         const ang = Math.atan2((s.altitude - x.gs.elev) / 6076.1, g.d) / D2R;
-        r.gsAng = ang;
+        r.gsAng = ang; r.gsDist = g.d; r.rampa = x.rampa;
         r.gsValid = r.valid && g.d <= 10 && Math.abs(off) <= 8 && ang > 0.3;
         r.gsDev = clamp((x.rampa - ang) / GS_GRAUS_POR_PONTO, -2.5, 2.5); // positivo = rampa acima da aeronave
       } else {

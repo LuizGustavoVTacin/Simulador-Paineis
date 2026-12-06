@@ -2,6 +2,8 @@
 (function () {
   const { teste } = MiniTeste;
   const sim = Painel.sim, s = sim.state, c = sim.controls;
+  // Cenários genéricos do modelo (cenarios.js, se carregado depois, troca a lista pelos cenários reais).
+  const GENERICOS = sim.PRESETS;
 
   // Avança a simulação "seg" segundos em passos de 1/60 s, como o laço de animação fará.
   function voar(seg, dt = 1 / 60) {
@@ -12,7 +14,8 @@
     Object.assign(c, { throttle: 0, elevator: 0, aileron: 0, rudder: 0, flapsCmd: 0, gearDown: false, brakes: false });
     Object.assign(sim.ambiente, { terreno: null, varMag: null }); // modelo puro, sem a base de navegação
     Object.assign(s.env, { qnh: 1013, terrain: 0 });
-    sim.applyPreset(nome);
+    const reais = sim.PRESETS;
+    sim.PRESETS = GENERICOS; sim.applyPreset(nome); sim.PRESETS = reais;
   }
 
   teste('Cruzeiro compensado mantém altitude e velocidade por 60 s', v => {

@@ -142,7 +142,7 @@
     el('path', { d: 'M100 21 L94 11 L106 11 Z', class: 'ai-idx' }, svg);
     let fdP, fdR, loc, gs, ball, dhR, dhT;
     if (!opt.std) {
-      // Diretor de voo (fase 3): recolhido enquanto não houver comando.
+      // Diretor de voo (ap.js): barras recolhidas com o FD desligado.
       fdP = el('line', { x1: 62, y1: 100, x2: 138, y2: 100, class: 'fd' }, svg);
       fdR = el('line', { x1: 100, y1: 62, x2: 100, y2: 138, class: 'fd' }, svg);
     }

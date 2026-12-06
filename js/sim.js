@@ -56,6 +56,7 @@
   // Comandos do piloto. elevator > 0 = cabrar; aileron > 0 = rolar à direita; rudder > 0 = direita.
   const controls = {
     throttle: 0, elevator: 0, aileron: 0, rudder: 0, flapsCmd: 0, gearDown: false, brakes: false,
+    yd: false, // amortecedor de guinada (ligado pelo painel do piloto automático)
   };
 
   const lapse = alt => clamp(1 - alt / 80000, 0.3, 1);
@@ -190,7 +191,8 @@
     const gsNow = tas * Math.cos(gamma * D2R), nm = gsNow * dt / 3600;
     s.lat += nm * Math.cos(s.trk * D2R) / 60;
     s.lon += nm * Math.sin(s.trk * D2R) / 60 / Math.max(0.2, Math.cos(s.lat * D2R));
-    s.slip = onGround ? 0 : clamp(-c.rudder * 0.9, -1, 1);
+    // Guinada adversa: o aileron sozinho desloca a bola para o lado da curva; o amortecedor de guinada (YD) a anula.
+    s.slip = onGround ? 0 : clamp(-c.rudder * 0.9 + (c.yd ? 0 : c.aileron * 0.6), -1, 1);
 
     // Fator de carga
     if (onGround) s.gLoad = 1;

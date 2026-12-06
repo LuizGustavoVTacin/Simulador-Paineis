@@ -25,8 +25,8 @@ conteúdo e é promovido aos poucos para o app, sem reescrever do zero.
 | 0 | Fundação | git, casca do app (`index.html`, `css/painel.css`, `js/main.js`), testes | — | ✅ concluída |
 | 1 | Núcleo vivo | Painel principal e motores analógicos movidos pelo modelo de voo | 0 | ✅ concluída |
 | 2 | Navegação | Posição, base de navegação, rádios VOR/ILS/DME/ADF, Morse, seletor HSI/RMI, FMS que voa a rota, mapa | 1 | ✅ concluída |
-| 3 | Piloto automático | HDG, NAV/LNAV, LOC, ALT, VS, IAS, GS; diretor de voo; modos armados/capturados | 2 | ⏳ próxima |
-| 4 | Sensores, falhas e tempo | Erros de GPS/IRS/AHRS/DME-DME, fusão/ANP, card de falhas, tempo "verdade", radar na posição real | 2 | |
+| 3 | Piloto automático | HDG, NAV/LNAV, LOC, ALT, VS, IAS, GS; diretor de voo; modos armados/capturados | 2 | ✅ concluída |
+| 4 | Sensores, falhas e tempo | Erros de GPS/IRS/AHRS/DME-DME, fusão/ANP, card de falhas, tempo "verdade", radar na posição real | 2 | ⏳ próxima |
 | 5 | Glass vivo | PFD, ND (mapa, radar, TCAS), EICAS com alertas reais, sinóticos | 3 e 4 | |
 | 6 | Tutorial e educativo | Verificações lendo o estado; 7 atividades "em breve"; fichas com valores ao vivo | 2 a 5 | |
 | 7 | Revisão e polimento | Revisão técnica das fichas, desempenho, acessibilidade, cenários salvos, auditoria das regras do CLAUDE.md | todas | |
@@ -99,3 +99,23 @@ Pendências registradas para fases futuras:
 - HF, transponder, SATCOM e DATALINK continuam estáticos.
 - O tutorial do protótipo usa o VOR fictício "VRD" e deve ser refeito com a base real (fase 6).
 
+
+## Fase 3: piloto automático (concluída)
+
+1. `ap.js`: diretor de voo e piloto automático em `s.ap`; barras do FD em `s.fd` (comando − atitude).
+   - Laterais: ROL (mantém a inclinação), HDG, NAV (VOR), LOC, BC e LNAV; NAV segue a fonte do HSI.
+   - Verticais: PIT (mantém a arfagem), ALT, captura da altitude selecionada (ALT armado/capturando), VS, IAS
+     (velocidade pela arfagem, sempre em direção à altitude selecionada) e GS.
+   - APP arma LOC + GS; a rampa só captura depois do localizador.
+   - Captura lateral pelo raio de curva (começa a curva na hora certa); seguimento pelo desvio em NM.
+   - Inclinação máxima 25°; arfagem entre −10° e +20°.
+   - AP não engata no solo; desliga com o manche (setas), no toque ou com um segundo toque (AP âmbar piscando).
+   - Sem autoacelerador: a potência é sempre do piloto.
+2. YD: no modelo, o aileron sem amortecedor desloca a bola (guinada adversa).
+3. Painel: botões com luz branca (armado) e verde (ativo), chave FD, anunciador com ROL/HDG/NAV/LOC/BC/LNAV e
+   PIT/ALT/VS/IAS/GS, janela VS em branco na rampa, tecla A para o AP, linha de modos no quadro do instrutor.
+4. Navegação e FMS passam a ser calculados a cada passo da física (o AP segue os receptores com tempo acelerado).
+5. Testes: 12 do piloto automático (51 no total), incluindo ILS acoplado, LNAV com sequenciamento e radial do VOR.
+
+Pendências registradas:
+- Autoacelerador, VNAV e arremetida (TOGA) não estão no escopo.

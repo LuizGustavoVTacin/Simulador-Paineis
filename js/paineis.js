@@ -18,6 +18,33 @@
   };
   const janelas = $$('.fgp [data-sel]');
 
+  // Botões do painel (luz verde = ativo, branca = armado), chave do FD e anunciador de modos.
+  const botoesAp = $$('.fgp [data-ap]').map(e => ({ e, k: e.dataset.ap }));
+  const NAVS = ['VOR', 'LOC', 'BC', 'LNAV'];
+  function estadoBotao(a, k) {
+    switch (k) {
+      case 'AP': return a.ap ? 'on' : '';
+      case 'YD': return a.yd ? 'on' : '';
+      case 'HDG': return a.lat === 'HDG' ? 'on' : '';
+      case 'NAV': return a.gsArm || a.vert === 'GS' ? '' : (a.lat === 'VOR' || a.lat === 'LOC') ? 'on' : (a.latArm === 'VOR' || a.latArm === 'LOC') ? 'arm' : '';
+      case 'APP': return a.vert === 'GS' ? 'on' : a.gsArm ? 'arm' : '';
+      case 'BC': case 'LNAV': return a.lat === k ? 'on' : a.latArm === k ? 'arm' : '';
+      case 'ALT': return a.vert === 'ALT' || a.vert === 'ALTS' ? 'on' : '';
+      case 'IAS': case 'VS': return a.vert === k ? 'on' : '';
+    }
+    return '';
+  }
+  const anuncios = $$('.annun [data-an]').map(e => ({ e, k: e.dataset.an }));
+  function estadoAnuncio(a, k) {
+    if (k === 'AP') return a.ap ? 'g' : a.aviso > 0 ? 'a' : '';
+    if (k === 'YD') return a.yd ? 'g' : '';
+    if (!a.fd && !a.ap) return '';
+    if (k === 'ROL' || k === 'HDG' || NAVS.includes(k)) return a.lat === k ? 'g' : a.latArm === k ? 'w' : '';
+    if (k === 'ALT') return a.vert === 'ALT' || a.vert === 'ALTS' ? 'g' : a.altsArm ? 'w' : '';
+    if (k === 'GS') return a.vert === 'GS' ? 'g' : a.gsArm ? 'w' : '';
+    return a.vert === k ? 'g' : '';
+  }
+
   // ---------- Lâmpadas de alerta: r = vermelho (alerta), a = âmbar (atenção) ----------
   const LAMPADAS = {
     fogo1: ['r', () => false], fogo2: ['r', () => false], // falhas: fase 4
@@ -62,9 +89,16 @@
     ['NAV 1 · NAV 2 (estação, distância)', s => `${rec(s.nav1)} · ${rec(s.nav2)}`],
     ['ADF 1 · ADF 2', s => `${rec(s.adf1)} · ${rec(s.adf2)}`],
     ['FMS (próximo ponto)', s => s.fms && s.fms.out && s.fms.out.valid ? `${s.fms.out.toId} ${nf(s.fms.out.dist, 1)} NM · desvio ${nf(s.fms.out.xtk, 2)} NM` : 'sem rota ativa'],
+    ['Piloto automático · modos', s => modosTexto(s.ap)],
     ['Flaps · trem', s => `${nf(s.flaps)}° · ${s.gearPos >= 1 ? 'embaixo' : s.gearPos <= 0 ? 'recolhido' : 'em trânsito'}`],
   ];
   const rec = r => !r ? '—' : r.valid || r.dmeValid ? `${r.id} ${r.dist != null ? nf(r.dist, 1) + ' NM' : ''}${r.valid ? '' : ' (só DME)'}` : 'sem sinal';
+  const NOMES = { ROL: 'ROL', HDG: 'HDG', VOR: 'NAV (VOR)', LOC: 'LOC', BC: 'BC', LNAV: 'LNAV', PIT: 'PIT', ALT: 'ALT', ALTS: 'ALT (capturando)', VS: 'VS', IAS: 'IAS', GS: 'GS' };
+  function modosTexto(a) {
+    if (!a || (!a.ap && !a.fd)) return 'AP e FD desligados';
+    const arm = [a.latArm && NOMES[a.latArm], a.altsArm && 'ALT', a.gsArm && 'GS'].filter(Boolean);
+    return `${a.ap ? 'AP' : 'só FD'} · ${NOMES[a.lat] || '—'} / ${NOMES[a.vert] || '—'}${arm.length ? ' · armados: ' + arm.join(', ') : ''}`;
+  }
   const autonomia = h => `${Math.floor(h)} h ${String(Math.floor((h % 1) * 60)).padStart(2, '0')} min`;
   let celulas = [];
   if (tabela) {
@@ -74,7 +108,18 @@
   let tInstrutor = 0;
 
   function update(s, dt) {
-    janelas.forEach(e => setText(e, FMT[e.dataset.sel](s.sel[e.dataset.sel])));
+    const a = s.ap || {};
+    // Na rampa (GS) quem comanda a descida é o ILS: a janela VS fica em branco.
+    janelas.forEach(e => setText(e, e.dataset.sel === 'vs' && a.vert === 'GS' ? '' : FMT[e.dataset.sel](s.sel[e.dataset.sel])));
+    botoesAp.forEach(({ e, k }) => {
+      if (k === 'FD') { setText(e, a.fd ? 'ON' : 'OFF'); setCls(e, 'on', !!a.fd); return; }
+      const st = estadoBotao(a, k);
+      setCls(e, 'on', st === 'on'); setCls(e, 'arm', st === 'arm');
+    });
+    anuncios.forEach(({ e, k }) => {
+      const st = estadoAnuncio(a, k);
+      setCls(e, 'g', st === 'g'); setCls(e, 'w', st === 'w'); setCls(e, 'a', st === 'a'); setCls(e, 'pisca', st === 'a');
+    });
 
     const atual = { r: new Set(), a: new Set() };
     lamps.forEach(({ e, key }) => {

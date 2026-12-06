@@ -1,5 +1,5 @@
 // FMS (sistema de gerenciamento de voo) simplificado: plano de voo, ativação, direto-para, sequenciamento e orientação.
-// A tela/teclado (CDU) fica em cdu.js. A orientação calculada aqui alimenta o HSI (fonte FMS) e, na fase 3, o LNAV.
+// A tela/teclado (CDU) fica em cdu.js. A orientação calculada aqui alimenta o HSI (fonte FMS) e o modo LNAV do piloto automático (ap.js).
 //
 // s.fms = {
 //   plano:  { orig, dest, wps: [ids] }     → rota ativa

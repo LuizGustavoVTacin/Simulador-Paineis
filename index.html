@@ -16,7 +16,7 @@
 <body>
 <header>
   <h1>Simulador de Painel Analógico</h1>
-  <span class="badge" id="status-badge">EM CONSTRUÇÃO · fase 2 de 7</span>
+  <span class="badge" id="status-badge">EM CONSTRUÇÃO · fase 3 de 7</span>
   <nav>
     <button class="active" data-tab="principal">Painel principal</button>
     <button data-tab="motores">Motores e sistemas</button>
@@ -32,29 +32,29 @@
     <div class="fgp">
       <div class="fgp-sec" data-tip="<b>CRS 1</b> — Seleciona o curso do NAV 1 (radial do VOR ou rumo do localizador). Gira a seta amarela do HSI do lado do comandante. <i>Clique à direita do botão para aumentar, à esquerda para diminuir (Shift = passo maior) ou use a roda do mouse.</i>">
         <span class="lab">CRS 1</span><span class="seg" data-sel="crs1">---</span><span class="knob" data-knob="crs1"></span></div>
-      <div class="fgp-sec" data-tip="<b>FD</b> — Liga/desliga o diretor de voo (barras magenta no ADI). Com FD ligado e AP desligado, você pilota seguindo as barras. <i>(passa a funcionar na fase 3 do plano: piloto automático.)</i>">
-        <span class="lab">FD</span><span class="toggle">OFF</span></div>
+      <div class="fgp-sec" data-tip="<b>FD</b> — Liga/desliga o diretor de voo (barras magenta no ADI). Com FD ligado e AP desligado, você pilota seguindo as barras: o símbolo laranja deve ficar sobre o cruzamento delas. Ligar o FD sem modo escolhido ativa ROL (mantém a inclinação) e PIT (mantém a arfagem).">
+        <span class="lab">FD</span><span class="toggle" data-ap="FD">OFF</span></div>
       <div class="fgp-sec" data-tip="<b>HDG</b> — Janela e botão do rumo selecionado (move o 'bug' laranja do HSI). O botão HDG ativa o modo de manter esse rumo. <i>Clique à direita do botão para aumentar, à esquerda para diminuir (Shift = passo maior) ou use a roda do mouse.</i>">
         <span class="lab">HDG</span><span class="seg" data-sel="hdg">---</span><span class="knob" data-knob="hdg"></span></div>
-      <div class="fgp-sec" data-tip="<b>Modos laterais</b> — HDG: segue o rumo selecionado. NAV: intercepta e segue a radial do VOR. APP: aproximação (localizador + rampa de planeio). BC: rumo reverso do localizador. Luz verde = modo ativo. <i>(passa a funcionar na fase 3 do plano: piloto automático.)</i>">
+      <div class="fgp-sec" data-tip="<b>Modos laterais</b> — HDG: segue o rumo selecionado. NAV: intercepta e segue a radial do VOR. APP: aproximação (localizador + rampa de planeio). BC: rumo reverso do localizador. NAV segue a fonte do HSI: VOR, localizador (se houver ILS sintonizado) ou a rota do FMS (fonte FMS = LNAV). Luz branca = armado (aguardando a captura); verde = ativo. Um segundo toque cancela o modo.">
         <span class="lab">MODOS LATERAIS</span>
-        <div class="btns"><span class="btn">HDG</span><span class="btn">NAV</span><span class="btn">APP</span><span class="btn">BC</span></div></div>
-      <div class="fgp-sec" data-tip="<b>IAS</b> — Velocidade indicada a manter (modo IAS: o piloto automático controla a velocidade pela arfagem, em subida/descida). <i>Clique à direita do botão para aumentar, à esquerda para diminuir (Shift = passo maior) ou use a roda do mouse.</i>">
-        <span class="lab">IAS</span><span class="seg" data-sel="ias">---</span><div class="btns"><span class="knob sm" data-knob="ias"></span><span class="btn">IAS</span></div></div>
-      <div class="fgp-sec" data-tip="<b>ALT</b> — Altitude pré-selecionada (alvo). Na aproximação, coloca-se a altitude de arremetida. O botão ALT mantém a altitude atual. <i>Clique à direita do botão para aumentar, à esquerda para diminuir (Shift = passo maior) ou use a roda do mouse.</i>">
-        <span class="lab">ALT</span><span class="seg" data-sel="alt">---</span><div class="btns"><span class="knob sm" data-knob="alt"></span><span class="btn">ALT</span></div></div>
-      <div class="fgp-sec" data-tip="<b>VS</b> — Razão vertical a manter, ajustada pela roda. Em APP a rampa do ILS comanda a descida, então a janela fica em branco. <i>Clique à direita do botão para aumentar, à esquerda para diminuir (Shift = passo maior) ou use a roda do mouse.</i>">
-        <span class="lab">VS</span><span class="seg" data-sel="vs">---</span><div class="btns"><span class="knob sm" data-knob="vs"></span><span class="btn">VS</span></div></div>
-      <div class="fgp-sec" data-tip="<b>LNAV</b> — Navegação lateral pelo FMS: o piloto automático segue a rota programada no CDU (aba Pedestal). <i>(passa a funcionar na fase 3 do plano: piloto automático.)</i>">
-        <span class="lab">FMS</span><span class="btn">LNAV</span></div>
-      <div class="fgp-sec" data-tip="<b>AP / YD</b> — AP liga o piloto automático (que passa a seguir os modos). YD é o amortecedor de guinada, que coordena as curvas e reduz o 'balanço' da cauda. <i>(passa a funcionar na fase 3 do plano: piloto automático.)</i>">
-        <span class="lab">AP / YD</span><div class="btns"><span class="btn">AP</span><span class="btn">YD</span></div></div>
+        <div class="btns"><span class="btn" data-ap="HDG">HDG</span><span class="btn" data-ap="NAV">NAV</span><span class="btn" data-ap="APP">APP</span><span class="btn" data-ap="BC">BC</span></div></div>
+      <div class="fgp-sec" data-tip="<b>IAS</b> — Velocidade indicada a manter (modo IAS: o piloto automático controla a velocidade pela arfagem, subindo ou descendo em direção à altitude selecionada; a potência continua com você). O botão IAS ativa o modo com a velocidade atual. <i>Clique à direita do botão para aumentar, à esquerda para diminuir (Shift = passo maior) ou use a roda do mouse.</i>">
+        <span class="lab">IAS</span><span class="seg" data-sel="ias">---</span><div class="btns"><span class="knob sm" data-knob="ias"></span><span class="btn" data-ap="IAS">IAS</span></div></div>
+      <div class="fgp-sec" data-tip="<b>ALT</b> — Altitude pré-selecionada (alvo). Na aproximação, coloca-se a altitude de arremetida. Em VS, IAS ou PIT, a captura dessa altitude fica armada (ALT branco) e o avião nivela sozinho ao chegar. O botão ALT mantém a altitude atual. <i>Clique à direita do botão para aumentar, à esquerda para diminuir (Shift = passo maior) ou use a roda do mouse.</i>">
+        <span class="lab">ALT</span><span class="seg" data-sel="alt">---</span><div class="btns"><span class="knob sm" data-knob="alt"></span><span class="btn" data-ap="ALT">ALT</span></div></div>
+      <div class="fgp-sec" data-tip="<b>VS</b> — Razão vertical a manter, ajustada pela roda. O botão VS ativa o modo com a razão atual. Em APP a rampa do ILS comanda a descida, então a janela fica em branco. <i>Clique à direita do botão para aumentar, à esquerda para diminuir (Shift = passo maior) ou use a roda do mouse.</i>">
+        <span class="lab">VS</span><span class="seg" data-sel="vs">---</span><div class="btns"><span class="knob sm" data-knob="vs"></span><span class="btn" data-ap="VS">VS</span></div></div>
+      <div class="fgp-sec" data-tip="<b>LNAV</b> — Navegação lateral pelo FMS: o piloto automático segue a rota programada e executada no CDU (aba Pedestal), mesmo com o HSI em NAV1/NAV2. Arma e captura como o NAV.">
+        <span class="lab">FMS</span><span class="btn" data-ap="LNAV">LNAV</span></div>
+      <div class="fgp-sec" data-tip="<b>AP / YD</b> — AP liga o piloto automático (que passa a seguir os modos). YD é o amortecedor de guinada, que coordena as curvas: sem ele, o aileron desloca a bola do ADI (guinada adversa). Ligar o AP liga o YD. O AP não engata no solo e desliga com o manche (setas), ao tocar o solo ou com um segundo toque — o anunciador AP pisca em âmbar. Não há autoacelerador: a potência é sempre sua. Tecla A: liga/desliga o AP.">
+        <span class="lab">AP / YD</span><div class="btns"><span class="btn" data-ap="AP">AP</span><span class="btn" data-ap="YD">YD</span></div></div>
       <div class="fgp-sec" data-tip="<b>CRS 2</b> — Curso do NAV 2, usado no HSI do lado do copiloto. <i>Clique à direita do botão para aumentar, à esquerda para diminuir (Shift = passo maior) ou use a roda do mouse.</i>">
         <span class="lab">CRS 2</span><span class="seg" data-sel="crs2">---</span><span class="knob" data-knob="crs2"></span></div>
     </div>
 
-    <div class="annun analog-only" data-tip="<b>Anunciador de modos do diretor de voo</b> — Mostra o que o FD/AP está fazendo agora: modo lateral (LOC), vertical (GS) e estado do AP. Verde = capturado/ativo; branco = armado (aguardando captura). <i>(passa a funcionar na fase 3 do plano: piloto automático.)</i>">
-      <span class="alamp">AP</span><span class="alamp">YD</span><span class="alamp">LOC</span><span class="alamp">GS</span><span class="alamp">ALT</span><span class="alamp">VS</span><span class="alamp">IAS</span><span class="alamp">LNAV</span>
+    <div class="annun analog-only" data-tip="<b>Anunciador de modos do diretor de voo</b> — Mostra o que o FD/AP está fazendo agora: à esquerda o estado do AP/YD, no meio o modo lateral (ROL mantém a inclinação, HDG, NAV = VOR, LOC, BC, LNAV) e à direita o vertical (PIT mantém a arfagem, ALT, VS, IAS, GS). Verde = ativo; branco = armado (aguardando captura); AP âmbar piscando = piloto automático desligado.">
+      <span class="alamp" data-an="AP">AP</span><span class="alamp" data-an="YD">YD</span><span class="an-sep"></span><span class="alamp" data-an="ROL">ROL</span><span class="alamp" data-an="HDG">HDG</span><span class="alamp" data-an="VOR">NAV</span><span class="alamp" data-an="LOC">LOC</span><span class="alamp" data-an="BC">BC</span><span class="alamp" data-an="LNAV">LNAV</span><span class="an-sep"></span><span class="alamp" data-an="PIT">PIT</span><span class="alamp" data-an="ALT">ALT</span><span class="alamp" data-an="VS">VS</span><span class="alamp" data-an="IAS">IAS</span><span class="alamp" data-an="GS">GS</span>
     </div>
 
     <div class="main-layout analog-only">
@@ -291,7 +291,7 @@
     <span class="flp" data-tip="<b>Flaps</b> — Posições 0, 10, 20 e 30. Teclas: F estende, Shift+F recolhe."><span>FLAPS</span><button data-flap="0">0</button><button data-flap="10">10</button><button data-flap="20">20</button><button data-flap="30">30</button></span>
     <button id="b-trem" data-tip="<b>Trem de pouso</b> — Tecla G.">TREM</button>
     <button id="b-freio" data-tip="<b>Freios</b> — Clique para travar/soltar; ou segure a tecla B.">FREIO</button>
-    <button id="b-teclas" data-tip="<b>Teclado</b> — ↑/↓ picar/cabrar · ←/→ inclinar · Z/X leme · PageUp/PageDown ou +/− potência · F/Shift+F flaps · G trem · B freio · T compensar · P pausa. Shift nas setas = comando mais forte.">TECLAS</button>
+    <button id="b-teclas" data-tip="<b>Teclado</b> — ↑/↓ picar/cabrar · ←/→ inclinar · Z/X leme · PageUp/PageDown ou +/− potência · F/Shift+F flaps · G trem · B freio · T compensar · A piloto automático · P pausa. Shift nas setas = comando mais forte.">TECLAS</button>
   </div>
   <div id="tip">Passe o mouse sobre qualquer instrumento ou controle para ver a explicação.</div>
 </footer>
@@ -302,6 +302,7 @@
 <script src="js/nav.js"></script>
 <script src="js/fms.js"></script>
 <script src="js/cenarios.js"></script>
+<script src="js/ap.js"></script>
 <script src="js/gauges.js"></script>
 <script src="js/paineis.js"></script>
 <script src="js/audio.js"></script>
