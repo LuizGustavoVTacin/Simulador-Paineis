@@ -150,7 +150,7 @@
     el('path', { d: 'M46 100 L80 100 L88 108 M154 100 L120 100 L112 108', class: 'ai-sym' }, svg);
     el('circle', { cx: 100, cy: 100, r: 3.5, class: 'ai-dot' }, svg);
     if (!opt.std) {
-      // Localizador (embaixo) e rampa (direita): só aparecem com um ILS válido sintonizado (fase 2).
+      // Localizador (embaixo) e rampa (direita): só aparecem com um ILS válido sintonizado.
       [-36, -18, 18, 36].forEach(d => { el('circle', { cx: 100 + d, cy: 158, r: 3, class: 'devdot' }, svg); el('circle', { cx: 172, cy: 100 + d, r: 3, class: 'devdot' }, svg); });
       loc = el('path', { d: 'M100 151 L106 158 L100 165 L94 158 Z', class: 'diamond' }, svg);
       gs = el('path', { d: 'M172 93 L178 100 L172 107 L166 100 Z', class: 'diamond' }, svg);

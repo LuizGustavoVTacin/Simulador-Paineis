@@ -134,7 +134,7 @@ const EDU = {
     fisica: [
       'A seta amarela é o curso escolhido. A barra central é o curso real: se ela está à direita, o curso está à direita — “voe para a barra”.',
       'Um giroscópio direcional sozinho deriva (inclusive pela rotação da Terra, até 15°·sen(latitude) por hora). A válvula de fluxo mede o campo magnético e corrige essa deriva continuamente.',
-      'A janela “DME” no canto mostra a distância até a estação sintonizada (passe o mouse sobre ela).',
+      'A janela “DME” no canto mostra a distância até a estação sintonizada; com a fonte FMS, a distância até o próximo ponto.',
     ],
     historia: [['Anos 1950', 'HSI desenvolvido para aviação militar, reduzindo a carga de trabalho em voo por instrumentos.'], ['Anos 1970', 'Padrão em aviões comerciais; mais tarde vira “HSI eletrônico” nas telas.']],
     limites: ['Com a fonte errada selecionada (NAV1/NAV2/GPS) o piloto segue o sinal errado — erro comum.', 'Em curso reverso de localizador (back course) a indicação inverte se o curso não for ajustado corretamente.'],
@@ -195,7 +195,7 @@ const EDU = {
   compass: {
     t: 'Bússola magnética', cat: 'Instrumentos de voo',
     resumo: 'Referência de rumo independente de eletricidade: um ímã em uma rosa flutuando em fluido, que se alinha com o campo magnético da Terra.',
-    sinais: [['Declinação (variação)', 'Diferença entre norte magnético e verdadeiro; no Brasil chega a cerca de 20° a oeste'], ['Desvio', 'Erro causado pelos campos da própria aeronave; anotado no cartão de desvios']],
+    sinais: [['Declinação (variação)', 'Diferença entre norte magnético e verdadeiro; no Sudeste do Brasil passa de 20° a oeste (cerca de 22° em São Paulo)'], ['Desvio', 'Erro causado pelos campos da própria aeronave; anotado no cartão de desvios']],
     envia: ['Nada.'], recebe: ['Campo magnético terrestre.'],
     fisica: [
       'O campo da Terra tem componente vertical (inclinação magnética). Em curvas e acelerações essa componente faz a rosa girar indevidamente.',
@@ -236,8 +236,8 @@ const EDU = {
     t: 'Painel de guiagem: piloto automático e diretor de voo', cat: 'Piloto automático',
     resumo: 'Onde o piloto escolhe <b>o que</b> a aeronave deve fazer (manter rumo, seguir um curso, capturar uma rampa, manter altitude/velocidade). O diretor de voo mostra como fazer; o piloto automático executa.',
     sinais: [
-      ['Modos laterais', 'HDG (rumo), NAV (VOR/LOC/FMS), APP (localizador + rampa), BC (curso reverso)'],
-      ['Modos verticais', 'ALT (manter altitude), VS (razão vertical), IAS (subir/descer mantendo velocidade)'],
+      ['Modos laterais', 'ROL (mantém a inclinação), HDG (rumo), NAV (VOR ou localizador), LNAV (rota do FMS), APP (localizador + rampa), BC (curso reverso)'],
+      ['Modos verticais', 'PIT (mantém a arfagem), ALT (manter altitude), VS (razão vertical), IAS (subir/descer mantendo velocidade), GS (rampa do ILS)'],
       ['YD', 'Amortecedor de guinada: evita o “dutch roll” e coordena curvas'],
       ['Anunciador', 'Mostra os modos ativos (verde) e armados (aguardando captura)'],
     ],
@@ -511,7 +511,7 @@ const EDU = {
       'O botão IDENT acrescenta um pulso especial por ~18 s, destacando a aeronave na tela do controlador.',
     ],
     historia: [['2ª Guerra', 'Sistemas de identificação amigo/inimigo (IFF).'], ['Anos 1950–60', 'Radar secundário civil.'], ['Anos 1980', 'Modo S é desenvolvido.'], ['2020', 'ADS-B Out obrigatório em grandes regiões do mundo.']],
-    limites: ['Sem transponder ligado em ALT, o TCAS de outras aeronaves não vê sua altitude.'],
+    limites: ['Sem o transponder respondendo com altitude (ALT, TA ou TA/RA), o TCAS de outras aeronaves não sabe sua altitude e não pode dar ordens de resolução.', 'Em STBY o transponder não responde: a aeronave some do radar secundário.'],
     rel: ['adsb', 'alt', 'adsc', 'dme'],
     fontes: ['FAA — Aeronautical Information Manual (AIM), cap. 4', 'DECEA — AIP Brasil (ENR, transponder)'],
   },
@@ -896,7 +896,7 @@ const EDU = {
 
   'radar-meteo': {
     t: 'Radar meteorológico de bordo', cat: 'Meteorologia',
-    resumo: 'Antena no nariz que emite pulsos de micro-ondas e mostra o eco das gotas de chuva à frente. Detecta <b>precipitação</b>, não nuvens nem turbulência seca. Aqui, a simulação usa dados de exemplo.',
+    resumo: 'Antena no nariz que emite pulsos de micro-ondas e mostra o eco das gotas de chuva à frente. Detecta <b>precipitação</b>, não nuvens nem turbulência seca. Aqui, o radar enxerga o tempo definido pelo instrutor, a partir da posição real da aeronave.',
     sinais: [
       ['Banda', 'X: ≈ 9,3–9,4 GHz (comprimento de onda ≈ 3,2 cm)'],
       ['Feixe', 'Cônico, ≈ 3–4° de largura (depende do tamanho da antena)'],
@@ -909,7 +909,7 @@ const EDU = {
     recebe: ['Ecos refletidos pela chuva, granizo molhado e pelo solo.'],
     fisica: [
       'O tempo entre o pulso e o eco dá a distância; a direção da antena dá o azimute; a intensidade do eco dá a refletividade, que cresce muito com o tamanho das gotas.',
-      '<b>Tilt</b> é a inclinação da antena. Gotas de água refletem bem; cristais de gelo, mal. Acima da isoterma de 0 °C a tempestade “some” do radar — se o feixe passar por cima do núcleo de chuva, uma tempestade perigosa parece fraca. Use a vista lateral desta aba para ver o feixe.',
+      '<b>Tilt</b> é a inclinação da antena. Gotas de água refletem bem; cristais de gelo, mal. Acima da isoterma de 0 °C a tempestade “some” do radar — se o feixe passar por cima do núcleo de chuva, uma tempestade perigosa parece fraca. Use a vista lateral da aba Radar e sensores para ver o feixe.',
       '<b>Atenuação</b>: a chuva forte absorve a energia; atrás de uma célula intensa pode haver outra que o radar não mostra (sombra de radar).',
       'Com tilt para baixo, o feixe toca o solo e aparecem ecos de terreno, que podem ser confundidos com chuva. A água (mar, lagos) quase não reflete, por isso o litoral aparece no modo MAP.',
     ],
@@ -967,13 +967,13 @@ const EDU = {
     sinais: [
       ['Primários', 'N1 e EGT em mostradores circulares com valor digital — sempre visíveis'],
       ['Secundários', 'N2, fluxo de combustível, óleo e vibração em números'],
-      ['CAS', 'Mensagens por cor: vermelho = alerta · âmbar = atenção · ciano = aviso · branco = estado · verde = lembrete'],
+      ['CAS', 'Mensagens por cor: vermelho = alerta (ação imediata) · âmbar = atenção · branco ou ciano = aviso (varia conforme o projeto). Neste simulador: vermelho, âmbar e branco'],
       ['Faixas', 'Marcas vermelhas = limites; números mudam de cor ao excedê-los'],
     ],
     envia: ['Nada.'], recebe: ['Sensores dos motores e estados de todos os sistemas.'],
     fisica: [
       'A filosofia “cabine escura” continua: em voo normal, quase nenhuma mensagem. Cada mensagem tem um procedimento associado na lista de verificação.',
-      'Compare com a aba Motores analógica: os mesmos valores (N1 58,2 %, EGT 562 °C…), agora agrupados para leitura rápida e com alerta automático de limites.',
+      'Compare com a aba Motores da cabine analógica: os mesmos valores, agora agrupados para leitura rápida e com alerta automático de limites. Pitot ou estática obstruídos não geram mensagem: o sistema não sabe que o dado está errado.',
     ],
     historia: [['Início dos anos 1980', 'EICAS e sistemas similares estreiam com as primeiras cabines eletrônicas de dois pilotos, eliminando o engenheiro de voo.']],
     limites: ['Muitas mensagens simultâneas podem sobrecarregar a tripulação; por isso há priorização e supressão de mensagens consequentes.'],

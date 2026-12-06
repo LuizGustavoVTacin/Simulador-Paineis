@@ -43,7 +43,8 @@
   };
 
   // Gerador pseudoaleatório com semente (testes repetíveis).
-  function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  // A semente fica no próprio estado (S.semente), para que um cenário salvo continue exatamente igual.
+  function sorteio(S) { let seed = S.semente | 0; seed = seed + 0x6D2B79F5 | 0; S.semente = seed; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }
   const hash = str => { let h = 7; for (const ch of String(str)) h = (h * 31 + ch.charCodeAt(0)) | 0; return h; };
   const vet = (e = 0, n = 0) => ({ e, n });
   const norma = v => Math.hypot(v.e, v.n);
@@ -53,9 +54,9 @@
   const PERIODO = 6 * 3600; // s
 
   function novo(opt = {}) {
-    const r = rng(opt.semente || 12345);
-    return {
-      t: 0, rand: r,
+    const S0 = { semente: opt.semente || 12345 }, r = () => sorteio(S0);
+    const S = {
+      t: 0,
       gps: { valid: true, sats: [], nUsados: 0, hdop: 1, raim: true, err: vet(), anp: 0.05 },
       irs: { knob: 'NAV', estado: 'NAV', alinh: 1, tNav: opt.tNav != null ? opt.tNav : 2700, dir: r() * 360, err: vet(), valid: true },
       ahrs: { modo: 'ESCRAV', erro: 0, ok: true, magOk: true },
@@ -65,6 +66,8 @@
       fusao: { fonte: 'GPS', err: vet(), anp: 0.05, rnp: 2, fase: 'ROTA', unable: false, drDir: r() * 360, irsAnt: null, gpsIrs: null },
       snap: {}, // valores congelados no momento de uma falha de pitot/estática
     };
+    S.semente = S0.semente;
+    return S;
   }
   sim.state.sens = novo();
   sim.state.ind = { ias: 0, vs: 0, hdg: 0, pitch: 0, roll: 0, attOk: true, hdgOk: true };
@@ -83,7 +86,7 @@
     G.valid = G.nUsados >= 4;
     G.raim = G.valid && G.nUsados >= 5 && !s.falhas.raim;
     // Erro: passeio aleatório lento (≈ 0,004 NM ≈ 7 m), proporcional ao HDOP.
-    const r = s.sens.rand, sig = 0.004 * (G.hdop || 1), a = Math.min(1, dt / 120);
+    const r = () => sorteio(s.sens), sig = 0.004 * (G.hdop || 1), a = Math.min(1, dt / 120);
     G.err.e += (sig * (r() * 2 - 1) * 1.7 - G.err.e) * a;
     G.err.n += (sig * (r() * 2 - 1) * 1.7 - G.err.n) * a;
     // Sem integridade garantida, o FMS não pode afirmar precisão melhor que ~0,6 NM com o GPS.
@@ -102,7 +105,7 @@
       if (!noSolo(s)) { I.estado = 'SEM ALINH.'; return; }
       I.estado = 'ALIGN';
       I.alinh = parado ? Math.min(1, I.alinh + dt / K.ALINH_S) : 0;
-      if (I.alinh >= 1) { I.tNav = 0; I.dir = s.sens.rand() * 360; I.err = vet(); }
+      if (I.alinh >= 1) { I.tNav = 0; I.dir = sorteio(s.sens) * 360; I.err = vet(); }
       return;
     }
     if (I.knob === 'ALIGN') { I.estado = 'ALIGN'; I.valid = false; return; } // alinhado, aguardando NAV

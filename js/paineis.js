@@ -146,7 +146,7 @@
     gls.forEach(g => { setCls(g, 'off', !baixo && !transito); setCls(g, 'red', transito); });
     levers.forEach(l => setCls(l, 'up', !Painel.sim.controls.gearDown));
 
-    // Marcadores do ILS: fase 2 (s.markers = { o, m, i }).
+    // Marcadores do ILS (s.markers = { o, m, i }).
     const mk = s.markers || {};
     setCls($('#mk-o'), 'lit', !!mk.o); setCls($('#mk-m'), 'lit', !!mk.m); setCls($('#mk-i'), 'lit', !!mk.i);
 

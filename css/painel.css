@@ -427,6 +427,14 @@ body.pausado::after { content: "PAUSADO"; position: fixed; top: calc(var(--hdr-h
 .cen-list button, .btn-row button { background: #22262b; color: #ddd; border: 1px solid #3a3e44; border-radius: 4px; padding: 7px 10px; font-size: .85rem; cursor: pointer; text-align: left; }
 .cen-list button:hover, .btn-row button:hover { background: #2c3137; }
 .btn-row { display: flex; gap: 6px; flex-wrap: wrap; }
+.salvos { margin-top: 8px; padding-top: 8px; border-top: 1px solid #2c3036; display: flex; flex-direction: column; gap: 5px; }
+.sv-row { display: flex; gap: 5px; }
+.sv-row input, .sv-row select { flex: 1; min-width: 0; background: #14171a; color: #ddd; border: 1px solid #3a3e44; border-radius: 4px; padding: 5px 6px; font-size: .8rem; }
+.sv-row button { background: #22262b; color: #ddd; border: 1px solid #3a3e44; border-radius: 4px; padding: 5px 8px; font-size: .8rem; cursor: pointer; white-space: nowrap; }
+.sv-row button:hover { background: #2c3137; }
+.sv-row button:disabled { opacity: .45; cursor: default; }
+.sv-msg { font-size: .75rem; color: var(--dim); min-height: 1em; }
+.sv-msg.erro { color: #f0a040; }
 .btn-row button.on { background: #2f7a3e; border-color: #6fd384; color: #fff; }
 table.estado td { font-family: Consolas, monospace; white-space: nowrap; }
 .estado-card { grid-column: 1 / -1; }
@@ -547,3 +555,12 @@ table.estado td { padding: 3px 0; }
 .xp-cod i:hover { background: #ffffff22; }
 .xp-modo { cursor: pointer; user-select: none; }
 .xp-ident.on { color: var(--green); border-color: var(--green); }
+
+/* ---------- Acessibilidade (fase 7) ---------- */
+/* Foco do teclado sempre visível (o mouse não mostra o contorno). */
+:focus-visible { outline: 2px solid #44c8f0; outline-offset: 2px; }
+[data-a11y]:focus-visible { outline: 2px solid #44c8f0; outline-offset: 2px; border-radius: 4px; }
+/* Quem pede menos movimento no sistema operacional: sem piscar (a cor do alerta continua) e sem pulsar. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

@@ -118,6 +118,61 @@
   const cen = $('cenarios');
   cen.innerHTML = Object.entries(sim.PRESETS).map(([k, p]) => `<button data-cenario="${k}">${p.nome}</button>`).join('');
   cen.addEventListener('click', ev => { const b = ev.target.closest('[data-cenario]'); if (b) aplicarCenario(b.dataset.cenario); });
+  // Cenários salvos (salvos.js): armazenamento local e arquivo .json.
+  const sv = Painel.salvos, svLista = $('sv-lista'), svMsg = $('sv-msg');
+  const svAviso = (txt, erro) => { svMsg.textContent = txt; svMsg.classList.toggle('erro', !!erro); };
+  function svPreencher(sel) {
+    const l = sv.listar();
+    svLista.innerHTML = l.length ? l.map(x => `<option>${x.nome.replace(/[<&"]/g, ch => ({ '<': '&lt;', '&': '&amp;', '"': '&quot;' })[ch])}</option>`).join('')
+      : '<option value="">(nenhum salvo)</option>';
+    if (sel) svLista.value = sel;
+    $('sv-carregar').disabled = $('sv-apagar').disabled = !l.length;
+  }
+  function svAplicar(o) {
+    freioTravado = false;
+    const nome = sv.restaurar(s, c, o);
+    if (Painel.cdu && Painel.cdu.render) Painel.cdu.render();
+    if (Painel.glass) Painel.glass.forcar();
+    return nome;
+  }
+  $('sv-salvar').addEventListener('click', () => {
+    const nome = $('sv-nome').value.trim() || `Cenário ${new Date().toLocaleString('pt-BR')}`;
+    const ok = sv.guardar(sv.capturar(s, c, nome));
+    svPreencher(nome);
+    svAviso(ok ? `“${nome}” salvo neste navegador.` : 'O navegador não permitiu salvar aqui; use “Exportar arquivo”.', !ok);
+  });
+  $('sv-carregar').addEventListener('click', () => {
+    const o = sv.listar().find(x => x.nome === svLista.value); if (!o) return;
+    try { svAviso(`“${svAplicar(o)}” carregado.`); } catch (e) { svAviso('Não foi possível carregar: ' + e.message, true); }
+  });
+  $('sv-apagar').addEventListener('click', () => {
+    const nome = svLista.value; if (!nome) return;
+    sv.apagar(nome); svPreencher(); svAviso(`“${nome}” apagado.`);
+  });
+  $('sv-exportar').addEventListener('click', () => {
+    const nome = $('sv-nome').value.trim() || 'cenario';
+    const url = URL.createObjectURL(new Blob([JSON.stringify(sv.capturar(s, c, nome), null, 1)], { type: 'application/json' }));
+    const a = document.createElement('a');
+    a.href = url; a.download = nome.replace(/[^\w\-]+/g, '_') + '.json';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    svAviso('Arquivo gerado.');
+  });
+  $('sv-importar').addEventListener('click', () => $('sv-arquivo').click());
+  $('sv-arquivo').addEventListener('change', ev => {
+    const f = ev.target.files[0]; ev.target.value = ''; if (!f) return;
+    const r = new FileReader();
+    r.onload = () => {
+      try {
+        const o = JSON.parse(r.result), nome = svAplicar(o);
+        sv.guardar(o); svPreencher(nome);
+        svAviso(`“${nome}” importado e carregado.`);
+      } catch (e) { svAviso('Arquivo não aceito: ' + (e instanceof SyntaxError ? 'não é JSON válido' : e.message), true); }
+    };
+    r.readAsText(f);
+  });
+  svPreencher();
+
   $('sessao').addEventListener('click', ev => {
     const b = ev.target.closest('button'); if (!b) return;
     if (b.hasAttribute('data-pausa')) pausar(); else setTempo(+b.dataset.tempo);

@@ -36,6 +36,29 @@
   }
   botoes.forEach(b => b.addEventListener('click', () => abrirAba(b.dataset.tab)));
 
+  // Encaixe na tela: se a aba visível ainda passar da altura da janela (telas baixas, modo educativo estreitando a
+  // largura), ela é reduzida proporcionalmente (CSS zoom) até caber, sem barra de rolagem. Recalcula ao trocar de
+  // aba, ao mudar o tamanho da janela ou ao ligar/desligar a cabine glass e o modo educativo.
+  const raiz = document.scrollingElement || document.documentElement;
+  function encaixar() {
+    const sec = document.getElementById('tab-' + abaAtiva); if (!sec) return;
+    sec.style.zoom = '';
+    let z = 1;
+    for (let i = 0; i < 4; i++) {
+      const sobra = raiz.scrollHeight - raiz.clientHeight;
+      if (sobra <= 0) break;
+      const h = sec.getBoundingClientRect().height; if (!h) break;
+      z = Math.max(0.5, z * (h - sobra - 1) / h);
+      sec.style.zoom = z.toFixed(3);
+    }
+  }
+  let encaixePendente = 0;
+  const pedirEncaixe = () => { cancelAnimationFrame(encaixePendente); encaixePendente = requestAnimationFrame(encaixar); };
+  addEventListener('resize', pedirEncaixe);
+  document.addEventListener('painel:aba', pedirEncaixe);
+  new MutationObserver(pedirEncaixe).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  addEventListener('load', pedirEncaixe);
+
   // Explicação do que está sob o mouse, na barra inferior.
   const tip = document.getElementById('tip');
   document.addEventListener('mouseover', e => { const t = e.target.closest('[data-tip]'); if (t) tip.innerHTML = t.dataset.tip; });
@@ -89,5 +112,5 @@
   redesenhar(sim.state, 10);
   requestAnimationFrame(quadro);
 
-  Painel.ui = Object.assign(Painel.ui || {}, { abrirAba });
+  Painel.ui = Object.assign(Painel.ui || {}, { abrirAba, encaixar });
 })();

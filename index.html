@@ -16,7 +16,7 @@
 <body>
 <header>
   <h1>Simulador de Painel Analógico</h1>
-  <span class="badge" id="status-badge">EM CONSTRUÇÃO · fase 6 de 7</span>
+  <span class="badge" id="status-badge">DIDÁTICO · não usar em voo real</span>
   <button id="glass-toggle" class="hdr-btn" aria-pressed="false" title="Alterna entre a cabine analógica e a cabine glass (telas). As duas mostram a mesma simulação.">Cabine: analógica</button>
   <button id="tut-toggle" class="hdr-btn" aria-pressed="false" title="Atividades guiadas: cada passo só avança quando você faz a ação no painel">Tutorial</button>
   <button id="edu-toggle" class="edu-btn" aria-pressed="false" title="Mostra uma barra lateral com explicações detalhadas (e valores ao vivo) do que estiver sob o mouse">Modo educativo avançado</button>
@@ -83,7 +83,7 @@
         <figure class="inst big" id="adi" data-tip="<b>ADI</b> — Horizonte artificial com diretor de voo. Barras magenta: comando do FD (coloque o símbolo laranja nelas). Escala inferior: desvio do localizador; escala direita: desvio da rampa de planeio (diamante verde). Bola: derrapagem. Luz DH acende ao atingir a altura de decisão. Bandeira vermelha ATT: o AHRS falhou e a atitude mostrada não vale — voe pelo horizonte de reserva."><figcaption>ADI (atitude + diretor de voo)</figcaption></figure>
         <figure class="inst big" id="alt" data-tip="<b>Altímetro servo</b> — Contador de tambor mostra a altitude (milhares grandes, centenas menores); o ponteiro dá uma volta a cada 1.000 ft. Janela inferior: ajuste do altímetro (QNH), ajustada pelo botão no canto inferior esquerdo (clique à direita/esquerda dele ou use a roda do mouse)."><figcaption>Altímetro (servo)</figcaption></figure>
         <figure class="inst big" id="rmi" data-tip="<b>RMI</b> — Sem estação válida os ponteiros ficam estacionados nas 3 horas. Rosa dos ventos segue o rumo (como o HSI). Ponteiro 1 (verde, fino) e ponteiro 2 (amarelo, duplo) apontam para as estações sintonizadas; cada um pode ser comutado entre VOR e ADF. A ponta indica a marcação magnética PARA a estação; a cauda indica a radial em que você está."><figcaption>RMI (indicador radiomagnético)</figcaption></figure>
-        <figure class="inst big" id="hsi" data-tip="<b>HSI</b> — Sem um rádio sintonizado com sinal válido aparece a bandeira vermelha NAV e o desvio não deve ser usado (rádios: fase 2). Rosa giratória mostra o rumo. Seta amarela: curso selecionado; barra central: desvio lateral do curso (cada ponto = 2° no VOR, ~0,5° no LOC). Triângulo branco: TO/FROM. Bug laranja: rumo selecionado. Escala direita: rampa de planeio. Janelas: distância DME, curso, fonte (NAV1/NAV2/FMS) e velocidade no solo (com vento, diferente da TAS). A rosa vem do AHRS: bandeira HDG = rumo inválido (use a bússola)."><figcaption>HSI (situação horizontal)</figcaption></figure>
+        <figure class="inst big" id="hsi" data-tip="<b>HSI</b> — Sem um rádio sintonizado com sinal válido aparece a bandeira vermelha NAV e o desvio não deve ser usado. Rosa giratória mostra o rumo. Seta amarela: curso selecionado; barra central: desvio lateral do curso (cada ponto = 2° no VOR, ~0,5° no LOC). Triângulo branco: TO/FROM. Bug laranja: rumo selecionado. Escala direita: rampa de planeio. Janelas: distância DME, curso, fonte (NAV1/NAV2/FMS) e velocidade no solo (com vento, diferente da TAS). A rosa vem do AHRS: bandeira HDG = rumo inválido (use a bússola)."><figcaption>HSI (situação horizontal)</figcaption></figure>
         <figure class="inst big" id="ivsi" data-tip="<b>IVSI</b> — Variômetro instantâneo: razão de subida/descida em milhares de ft/min. Escala não linear (mais precisão perto de zero). 'Instantâneo' porque usa acelerômetros e não tem o atraso do variômetro comum."><figcaption>IVSI (velocidade vertical)</figcaption></figure>
       </div>
       <div class="side side-right">
@@ -251,7 +251,7 @@
         </div>
         <div class="acp-row"><span class="lab">OUVIR (clique = liga/desliga a escuta)</span>
           <span class="vk" data-ouvir="vhf1" data-tip="<b>Escuta VHF 1</b> — Comunicação: ainda não simulada."><span class="knob"></span>VHF 1</span>
-          <span class="vk" data-ouvir="vhf2" data-tip="<b>Escuta VHF 2</b> — Comunicação: ainda não simulada (o ATIS virá em fase futura)."><span class="knob"></span>VHF 2</span>
+          <span class="vk" data-ouvir="vhf2" data-tip="<b>Escuta VHF 2</b> — Comunicação: ainda não simulada (não há voz do controle nem ATIS no simulador)."><span class="knob"></span>VHF 2</span>
           <span class="vk" data-ouvir="hf" data-tip="<b>Escuta HF</b> — Ainda não simulada."><span class="knob"></span>HF</span>
           <span class="vk" data-ouvir="nav1" data-tip="<b>Escuta NAV 1</b> — Liga a identificação Morse do VOR/ILS sintonizado no NAV 1 (tom de 1.020 Hz, repetido a cada poucos segundos). Ouvir a identificação é a forma de CONFIRMAR que a estação certa está sintonizada."><span class="knob"></span>NAV 1</span>
           <span class="vk" data-ouvir="nav2" data-tip="<b>Escuta NAV 2</b> — Identificação Morse da estação do NAV 2."><span class="knob"></span>NAV 2</span>
@@ -352,7 +352,13 @@
     <div class="ins-opts">
       <div class="card" data-tip="<b>Cenários</b> — Coloca a aeronave numa situação pronta, já compensada (voo equilibrado), com as janelas do painel ajustadas.">
         <h3>Cenários</h3>
-        <div class="cen-list" id="cenarios"></div></div>
+        <div class="cen-list" id="cenarios"></div>
+        <div class="salvos" data-tip="<b>Cenários salvos</b> — Guarda a situação atual inteira (posição, voo, rádios, rota do FMS, piloto automático, sensores, tempo, falhas e tráfego) no navegador, para repetir um exercício depois. Exportar gera um arquivo .json que pode ser levado a outro computador e importado.">
+          <div class="sv-row"><input id="sv-nome" maxlength="60" placeholder="Nome do cenário" aria-label="Nome do cenário a salvar"><button id="sv-salvar">Salvar atual</button></div>
+          <div class="sv-row"><select id="sv-lista" aria-label="Cenários salvos"></select><button id="sv-carregar">Carregar</button><button id="sv-apagar" aria-label="Apagar o cenário salvo selecionado">Apagar</button></div>
+          <div class="sv-row"><button id="sv-exportar">Exportar arquivo</button><button id="sv-importar">Importar arquivo</button><input type="file" id="sv-arquivo" accept=".json,application/json" hidden></div>
+          <div class="sv-msg" id="sv-msg" role="status" aria-live="polite"></div>
+        </div></div>
       <div class="card" data-tip="<b>Posicionar</b> — Coloca a aeronave numa radial e distância de uma estação (VOR: radial magnética da estação; NDB ou aeroporto: marcação magnética DA estação). Ótimo para treinar a leitura do HSI e do RMI.">
         <h3>Posicionar por estação</h3>
         <div class="grid2">
@@ -434,6 +440,7 @@
 <script src="js/ap.js"></script>
 <script src="js/trafego.js"></script>
 <script src="js/alertas.js"></script>
+<script src="js/salvos.js"></script>
 <script src="js/gauges.js"></script>
 <script src="js/paineis.js"></script>
 <script src="js/audio.js"></script>
@@ -448,6 +455,7 @@
 <script src="js/atividades.js"></script>
 <script src="js/tutorial.js"></script>
 <script src="js/controls.js"></script>
+<script src="js/acessibilidade.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>
