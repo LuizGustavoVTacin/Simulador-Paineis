@@ -62,7 +62,8 @@ Interfaces já previstas para as próximas fases (campos opcionais lidos pelos i
 1. `navdb.js`: região real de São Paulo e Rio de Janeiro.
    - Aeroportos, pistas, ILS e marcadores: AISWEB/DECEA.
    - VOR/DME e NDB: OurAirports (domínio público); os itens não conferidos no AISWEB levam `fonte: 'OA'`.
-   - Regra 1: SBSJ, SBGP e as estações ligadas a eles ficaram de fora.
+   - Regra 1: SBSJ, SBGP e as estações ligadas a eles ficaram de fora (revisto em 2026-12-06: a regra vale para
+     produtos, não para infraestrutura; eles voltaram na base do Brasil).
    - Simplificações: relevo interpolado entre pontos conhecidos; variação magnética aproximada por uma reta;
      todas as rampas com 3°.
 2. `sim.js`: latitude/longitude, trajetória verdadeira (rumo magnético + variação), solo na elevação do terreno,
@@ -238,5 +239,12 @@ Pendências registradas:
   com ~320 aeroportos (grandes, médios e os pequenos com voo regular ou pista pavimentada ≥ 1.500 m, com indicador
   ICAO), 80 VOR e 240 NDB do OurAirports; relevo ETOPO1 (0,1°, com o mar) e declinação WMM2025 (1°, época 2027,0).
   As terminais SP/RJ conferidas no AISWEB têm prioridade. ILS e marcadores continuam só em SP/RJ (o OurAirports não
-  os tem). Regra 1: SBSJ, SBGP, SDBK e a estação SCP fora. Mapa com fundo de relevo e escala até o país inteiro;
+  os tem). Regra 1 esclarecida pelo usuário: vale para os produtos da fabricante, não para aeroportos e auxílios; SBSJ, SBGP e
+  o VOR SCP entram pelo nome da localidade (SDBK fica fora só pelo critério geral de pista). Mapa com fundo de relevo e escala até o país inteiro;
   cenário novo "Cruzeiro de Brasília para Manaus".
+- **Tempo por região e tempo real** (2026-12-06): modos manual, clima da região e real (METAR via
+  `ferramentas/baixar-tempo.py`); situações Amazônia, Sul, Nordeste e "à frente da aeronave"; células de chuva
+  estimadas do METAR. **Rastro** da trajetória no mapa (`js/rastro.js`).
+- Conferido no navegador (Edge sem janela): tempo real em Brasília, células do METAR, rastro na curva, sem erros.
+- Pendente de decisão: GOES-19 (o produto de chuva parou de ser publicado em 02/11/2026; alternativa:
+  infravermelho + topo das nuvens, exige h5py e numpy no script de download).

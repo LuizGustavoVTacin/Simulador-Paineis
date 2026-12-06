@@ -265,6 +265,7 @@
   const num = (e, a, b, def = 0) => clamp(Math.round(+e.value || def), a, b);
   Object.values(tIn).forEach(e => e.addEventListener('change', () => {
     const T = s.tempo;
+    T.modo = 'manual'; // mexeu nos campos: o tempo passa a ser o digitado, igual em todo lugar
     T.isaDev = num(tIn.isa, -30, 30);
     T.vento.sup = { dir: mod(num(tIn.sd, 0, 360), 360), vel: num(tIn.sv, 0, 80) };
     T.vento.alt = { dir: mod(num(tIn.ad, 0, 360), 360), vel: num(tIn.av, 0, 150) };
@@ -275,7 +276,9 @@
     for (const k in tIn) if (document.activeElement !== tIn[k] && +tIn[k].value !== v[k]) tIn[k].value = v[k];
     if (tPreset.value !== T.preset) tPreset.value = T.preset;
     if (s.tcas && tTraf.value !== s.tcas.preset) tTraf.value = s.tcas.preset;
-    const n = T.celulas.length, info = n ? `${n} células de chuva (veja o mapa e o radar). Isoterma de 0 °C a ${Math.round(Painel.tempo.isoterma0() / 100) * 100} ft.` : 'Sem células de chuva.';
+    const n = T.celulas.length, modo = { manual: 'Vento e temperatura iguais em todo lugar.', clima: 'Vento e temperatura da região onde a aeronave está (mudam com a posição).', real: 'Vento de superfície, temperatura e QNH do METAR mais próximo; vento em altitude pelo clima da região.' }[T.modo || 'manual'];
+    const info = `${modo} ${n ? `${n} células de chuva (veja o mapa e o radar).` : 'Sem células de chuva.'} Isoterma de 0 °C a ${Math.round(Painel.tempo.isoterma0() / 100) * 100} ft.` +
+      (T.metar ? ` METAR mais próximo (${T.metar.dist} NM): ${T.metar.texto}` : T.modo === 'real' ? ' Nenhum METAR a menos de 150 NM: vale o clima da região.' : '');
     if ($('t-info').textContent !== info) $('t-info').textContent = info;
   }
 

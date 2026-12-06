@@ -9,15 +9,14 @@
 #    (ex.: https://gcoos5.geos.tamu.edu/erddap/griddap/etopo180.csv?altitude[(-34.5):6:(6.0)][(-74.5):6:(-28.0)]).
 #  - WMM2025 (NOAA/NCEI e NGA), https://www.ncei.noaa.gov/products/world-magnetic-model (arquivo WMM.COF).
 #
-# Regra 1 do CLAUDE.md: SBSJ, SBGP, SDBK, qualquer aeródromo com "EMBRAER" no nome e as estações associadas a
-# eles (ou a menos de 3 NM deles) ficam de fora.
+# Regra 1 do CLAUDE.md: vale para os produtos da fabricante, não para a infraestrutura. Todos os aeródromos e
+# auxílios entram; o nome mostrado é o da localidade (município), nunca o de uma marca.
 import csv, sys, os, math, base64, json, datetime
 sys.path.insert(0, os.path.dirname(__file__))
 from wmm import ler_cof, declinacao
 
 pasta, etopo, cof_arq = sys.argv[1:4]
 saida = os.path.join(os.path.dirname(__file__), '..', 'js', 'navdb-brasil.js')
-EXCLUIDOS = {'SBSJ', 'SBGP', 'SDBK'}
 ANO = 2027.0  # época da declinação (o simulador é de 2026–2027)
 cof = ler_cof(cof_arq)
 
@@ -43,8 +42,7 @@ for r in ler('runways.csv'):
     if r['airport_ident'] in aps and r['closed'] != '1': pistas.setdefault(r['airport_ident'], []).append(r)
 def pavimentada(r):
     return (r['surface'] or '').upper()[:3] in ('ASP', 'CON', 'PEM', 'BIT', 'ASF') and int(num(r['length_ft'], 0)) >= 4900
-excl = {a for a, r in aps.items() if a in EXCLUIDOS or 'EMBRAER' in r['name'].upper()}
-sel = [a for a, r in aps.items() if a not in excl and (r['type'] in ('large_airport', 'medium_airport') or
+sel = [a for a, r in aps.items() if (r['type'] in ('large_airport', 'medium_airport') or
        (r['type'] == 'small_airport' and (r['scheduled_service'] == 'yes' or any(pavimentada(p) for p in pistas.get(a, [])))))]
 
 def pistas_de(a, r):
@@ -79,12 +77,8 @@ for a in sorted(sel):
 
 # ---------- Radiofaróis ----------
 nav = [r for r in ler('navaids.csv') if r['iso_country'] == 'BR']
-def excluida(r):
-    if r['associated_airport'] in excl: return True
-    return any(dist_nm(float(r['latitude_deg']), float(r['longitude_deg']), float(aps[e]['latitude_deg']), float(aps[e]['longitude_deg'])) < 3 for e in excl)
 vor, ndb = [], []
 for r in nav:
-    if excluida(r): continue
     lat, lon = float(r['latitude_deg']), float(r['longitude_deg'])
     if r['type'] in ('VOR', 'VOR-DME', 'VORTAC'):
         decl = num(r['slaved_variation_deg'])
@@ -120,9 +114,8 @@ dados = {'gerado': datetime.date.today().isoformat(), 'aeroportos': aeroportos, 
 cab = '''// GERADO por ferramentas/gerar-navdb.py: não editar à mão. Base de navegação do Brasil (simplificada e didática).
 // NÃO USAR PARA NAVEGAÇÃO REAL. Fontes públicas e gratuitas: OurAirports (domínio público; aeroportos, pistas, VOR,
 // DME e NDB, não conferidos no AISWEB), ETOPO1 (NOAA, relevo em grade de 0,1°) e WMM2025 (NOAA/NGA, declinação).
-// Regra 1 do CLAUDE.md: SBSJ, SBGP, SDBK e as estações ligadas a eles ficaram de fora.
 '''
 with open(saida, 'w', encoding='utf-8') as f:
     f.write(cab + 'Painel.navdbBrasil = ' + json.dumps(dados, ensure_ascii=False, separators=(',', ':')) + ';\n')
 print(f'{len(aeroportos)} aeroportos, {len(vor)} VOR, {len(ndb)} NDB, relevo {len(las)}×{len(los)}, '
-      f'declinação {len(dla)}×{len(dlo)}; {os.path.getsize(saida) // 1024} KB; excluídos: {sorted(excl)}')
+      f'declinação {len(dla)}×{len(dlo)}; {os.path.getsize(saida) // 1024} KB')

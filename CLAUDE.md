@@ -9,6 +9,9 @@ altitude, velocidade, atitude, motor etc. devem refletir de forma coerente nos i
    (ex.: famílias E-Jet, Phenom, Praetor, Legacy, Lineage, KC-390, Super Tucano etc.), layouts de
    painel, cores corporativas, limites/números de performance ou documentação de aeronaves Embraer.
    A aeronave é genérica e fictícia. Na dúvida, não usar.
+   A regra vale para os **produtos** da Embraer (aeronaves, instrumentos, layout e posição dos itens na cabine,
+   documentação). Infraestrutura pública fica liberada: aeroportos (inclusive SBSJ, SBGP, SDBK), pistas, VOR/DME,
+   NDB e demais auxílios entram na base pelo nome da localidade, sem marca.
 2. **Ferramentas 100% livres de custo.** Nenhuma biblioteca, serviço, fonte, imagem ou ferramenta
    paga, com trial ou com licença restritiva. Preferir zero dependências.
 
@@ -35,10 +38,12 @@ altitude, velocidade, atitude, motor etc. devem refletir de forma coerente nos i
 - `js/navdb-brasil.js` – GERADO por `ferramentas/gerar-navdb.py` (OurAirports, relevo ETOPO1 em grade de 0,1°, declinação WMM2025 em grade de 1°; `ferramentas/wmm.py`). Não editar à mão: regerar.
 - `js/nav.js` – receptores VOR/ILS/DME/ADF/marcadores pela geometria; preenche `state.nav1/nav2/adf1/adf2/hsi/rmi/markers` (`Painel.nav`).
 - `js/fms.js` – lógica do FMS: plano, MOD/EXEC, direto-para, sequenciamento, DTK/desvio (`Painel.fms`, em `state.fms`).
-- `js/tempo.js` – tempo "verdade" do instrutor: vento em camadas, ISA, células de chuva, litoral e relevo em cache (`Painel.tempo`, em `state.tempo`).
+- `js/tempo.js` – tempo "verdade" do instrutor: modos manual, clima da região e real (METAR); vento em camadas, ISA, células de chuva (também estimadas do METAR), litoral e relevo em cache (`Painel.tempo`, em `state.tempo`).
+- `js/tempo-real.js` – GERADO por `ferramentas/baixar-tempo.py` (METAR do Aviation Weather Center, domínio público). Rodar o script para atualizar.
 - `js/sensores.js` – GPS, IRS, AHRS, DME/DME, VOR/DME, TACAN, fusão/ANP×RNP, falhas e valores indicados (`Painel.sensores`; `state.sens`, `state.ind`, `state.posFms`, `state.falhas`).
 - `js/ap.js` – diretor de voo, piloto automático e autoacelerador (A/T): modos laterais/verticais, armados/capturados (`Painel.ap`, em `state.ap`; barras em `state.fd`).
 - `js/guiado.js` – voo guiado: o usuário escolhe rumo, altitude e velocidade; AP + autoacelerador, decolagem, flaps/trem e perfil de velocidade automáticos (`Painel.guiado`, em `state.guiado`).
+- `js/rastro.js` – rastro da trajetória voada desde a origem, em pontos mais densos nas curvas (`Painel.rastro`, em `state.rastro`); desenhado pelo mapa.
 - `js/trafego.js` – tráfego simulado e TCAS (TA/RA) em `state.tcas` (`Painel.trafego`).
 - `js/alertas.js` – mensagens do CAS a partir do estado; alimentam o EICAS e os alertas gerais (`Painel.alertas`).
 - `js/salvos.js` – cenários salvos: capturar/restaurar o estado, armazenamento local e arquivo .json (`Painel.salvos`).

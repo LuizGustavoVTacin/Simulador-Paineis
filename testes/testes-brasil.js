@@ -10,9 +10,10 @@
     v.maior(db.aeroportos.length, 250, 'aeroportos'); v.maior(db.vor.length, 70, 'VOR'); v.maior(db.ndb.length, 200, 'NDB');
   });
 
-  teste('Brasil: regra 1 — aeródromos e estações ligados à fabricante ficam de fora', v => {
-    for (const id of ['SBSJ', 'SBGP', 'SDBK', 'SCP']) v.igual(db.buscar(id), null, id);
-    v.ok(!db.aeroportos.some(a => /embraer/i.test(a.nome)), 'nenhum nome com a marca');
+  teste('Brasil: infraestrutura pública entra (regra 1 vale para produtos), sempre pelo nome da localidade', v => {
+    for (const id of ['SBSJ', 'SBGP', 'SCP']) v.ok(db.buscar(id), `${id} na base`); // SDBK: pista curta, fora pelo critério geral
+    v.igual(db.buscar('SBSJ').nome.toLowerCase(), 'são josé dos campos', 'SBSJ pelo município');
+    v.ok(![...db.aeroportos, ...db.vor, ...db.ndb].some(a => /embraer/i.test(a.nome)), 'nenhum nome com marca');
   });
 
   teste('Brasil: as terminais montadas à mão (AISWEB) têm prioridade e não se repetem', v => {
@@ -43,5 +44,19 @@
     v.igual(s.fms.pontos.map(p => p.id).join(' '), 'SBGR SBBR SBMN', 'pontos');
     const d = db.distRumo(-23.43, -46.47, -3.04, -60.05).d;
     v.perto(d, 1450, 60, 'distância SBGR–SBMN em NM');
+  });
+
+  teste('Tempo: clima muda com a região e o modo real usa o METAR mais próximo', v => {
+    const T = Painel.tempo, s = Painel.sim.state;
+    Object.assign(s, { lat: -3, lon: -60 }); T.aplicar('clima');
+    const norte = JSON.parse(JSON.stringify(s.tempo.vento));
+    Object.assign(s, { lat: -30, lon: -51 }); T.update(s, 1);
+    v.maior(s.tempo.vento.alt.vel, norte.alt.vel + 20, 'jato no Sul mais forte que no Norte');
+    if (T.REAL) {
+      const m = T.metars.find(x => x.qnh != null);
+      Object.assign(s, { lat: m.lat, lon: m.lon }); T.aplicar('real');
+      v.igual(s.tempo.metar.id, m.id, 'METAR mais próximo'); v.igual(s.env.qnh, Math.round(m.qnh), 'QNH do METAR');
+    }
+    T.aplicar('calmo');
   });
 })();
