@@ -262,6 +262,7 @@
     const erroAlt = s.sel.alt - s.altInd;
     let alvo;
     if (a.atTO) { a.atModo = 'THR TO'; alvo = 1; }
+    else if (a.atRetard) { a.atModo = 'RETARD'; alvo = 0; } // pouso: manete toda atrás no arredondamento
     else if (noSolo(s)) { a.atModo = 'IDLE'; alvo = 0; }
     else if ((a.fd || a.ap) && a.vert === 'IAS') {
       if (erroAlt >= 0) { a.atModo = 'THR CLB'; alvo = 1; }

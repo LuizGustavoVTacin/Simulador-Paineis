@@ -92,11 +92,12 @@ mesmo estado: dá para mudar o curso, o rumo ou o radar numa e ver o resultado n
 - Dois motores turbofan: N1, N2, EGT, fluxo, óleo, vibração, partida/corte
 
 **Navegação**
-- Base real do Brasil inteiro: cerca de 320 aeroportos com pistas, 80 VOR e 240 NDB (OurAirports); terminais de São Paulo e Rio com ILS e marcadores conferidos no AISWEB
+- Base real do Brasil inteiro: cerca de 320 aeroportos com pistas, 80 VOR e 240 NDB (OurAirports); terminais de São Paulo e Rio com ILS e marcadores conferidos no AISWEB; ILS das capitais (AISWEB)
 - Receptores VOR, ILS (localizador + rampa), DME, ADF e marcadores calculados pela geometria
 - Identificação em **código Morse** com áudio real (Web Audio)
 - Declinação magnética pelo modelo magnético mundial (WMM2025) e relevo ETOPO1 (NOAA) de todo o país
-- Tempo real opcional: METAR e células de chuva estimadas pelo satélite GOES-19 (`python ferramentas/baixar-tempo.py`)
+- Tempo real opcional: METAR e células de chuva estimadas pelo satélite GOES-19 (`python ferramentas/baixar-tempo.py`) — as células andam com o vento e se dissipam
+- Voo guiado (botão GUIADO ou tecla M): você escolhe rumo, altitude e velocidade, ou um aeroporto para pousar; o piloto automático decola, voa, intercepta a final (ILS ou rampa de 3°), arredonda, pousa e freia
 
 **FMS e piloto automático**
 - Plano de voo no CDU, MOD/EXEC, direto-para, sequenciamento automático de pontos

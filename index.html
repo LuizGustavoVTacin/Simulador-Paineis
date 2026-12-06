@@ -407,12 +407,14 @@
 <footer id="barra">
   <div id="cmd">
     <button id="b-pausa" title="Pausar / continuar (P)">⏸</button>
-    <span class="guia" data-tip="<b>Voo guiado</b> — Você só diz para onde ir: digite o rumo, a altitude e a velocidade e tecle Enter (ou use os botões do painel do piloto automático). O piloto automático e o autoacelerador fazem o resto, com a dinâmica do modelo: curvas com até 25° de inclinação, subida com potência de subida e a velocidade mantida pela arfagem, descida com potência reduzida. Flaps e trem são automáticos e, no solo, ele decola sozinho quando a altitude escolhida está acima. VEL AUTO: 250 kt abaixo de 10.000 ft; acima, 280 kt até Mach 0,70 (digitar uma velocidade desliga o automático). Mexer no manche (setas) ou na manete devolve o comando a você. Tecla M liga/desliga.">
+    <span class="guia" data-tip="<b>Voo guiado</b> — Você só diz para onde ir: digite o rumo, a altitude e a velocidade e tecle Enter (ou use os botões do painel do piloto automático). O piloto automático e o autoacelerador fazem o resto, com a dinâmica do modelo: curvas com até 25° de inclinação, subida com potência de subida e a velocidade mantida pela arfagem, descida com potência reduzida. Flaps e trem são automáticos e, no solo, ele decola sozinho quando a altitude escolhida está acima. VEL AUTO: 250 kt abaixo de 10.000 ft; acima, 280 kt até Mach 0,70 (digitar uma velocidade desliga o automático). POUSO: digite o aeroporto (ex.: SBGR) e clique em POUSAR. A pista sai pelo vento; ele vai para a final, desce na rampa de 3° (pelo ILS, se houver), arredonda, pousa e freia. Final instável abaixo de 1.000 ft: arremete e tenta de novo. Mexer no rumo ou na altitude cancela o pouso. Mexer no manche (setas) ou na manete devolve o comando a você. Tecla M liga/desliga.">
       <button id="b-guiado">GUIADO</button>
       <label>RUMO<input type="number" id="g-hdg" min="0" max="360" step="1"></label>
       <label>ALT<input type="number" id="g-alt" min="0" max="45000" step="100"></label>
       <label>VEL<input type="number" id="g-ias" min="100" max="340" step="5"></label>
       <button id="b-velauto">VEL AUTO</button>
+      <label>POUSO<input type="text" id="g-dest" maxlength="4" placeholder="ICAO" autocomplete="off" spellcheck="false"></label>
+      <button id="b-pousar">POUSAR</button>
       <b id="g-status"></b>
     </span>
     <label class="thr" data-tip="<b>Potência</b> — Manete dos dois motores. Teclas: PageUp/PageDown ou + e −."><span>POT</span><input type="range" id="b-thr" min="0" max="100" step="1"><b id="b-thr-v"></b></label>
