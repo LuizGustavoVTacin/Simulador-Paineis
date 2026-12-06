@@ -16,7 +16,8 @@
 <body>
 <header>
   <h1>Simulador de Painel Analógico</h1>
-  <span class="badge" id="status-badge">EM CONSTRUÇÃO · fase 4 de 7</span>
+  <span class="badge" id="status-badge">EM CONSTRUÇÃO · fase 5 de 7</span>
+  <button id="glass-toggle" class="hdr-btn" aria-pressed="false" title="Alterna entre a cabine analógica e a cabine glass (telas). As duas mostram a mesma simulação.">Cabine: analógica</button>
   <nav>
     <button class="active" data-tab="principal">Painel principal</button>
     <button data-tab="motores">Motores e sistemas</button>
@@ -57,6 +58,14 @@
       <span class="alamp" data-an="AP">AP</span><span class="alamp" data-an="YD">YD</span><span class="an-sep"></span><span class="alamp" data-an="ROL">ROL</span><span class="alamp" data-an="HDG">HDG</span><span class="alamp" data-an="VOR">NAV</span><span class="alamp" data-an="LOC">LOC</span><span class="alamp" data-an="BC">BC</span><span class="alamp" data-an="LNAV">LNAV</span><span class="an-sep"></span><span class="alamp" data-an="PIT">PIT</span><span class="alamp" data-an="ALT">ALT</span><span class="alamp" data-an="VS">VS</span><span class="alamp" data-an="IAS">IAS</span><span class="alamp" data-an="GS">GS</span>
     </div>
 
+    <div class="glass-main glass-only">
+      <div class="gcol"><div class="gdisp sm" data-tip="<b>Reserva integrada</b> — Uma tela pequena com sensores e bateria próprios: atitude, velocidade, altitude (ajuste de QNH próprio) e rumo. Lê a verdade, como os instrumentos de reserva da cabine analógica: com pitot, estática ou AHRS em pane, é ela que mostra os valores certos."><svg id="g-isi" viewBox="0 0 200 250"></svg></div><div class="bezel"><span class="blab">RESERVA INTEGRADA</span></div></div>
+      <div class="gcol"><div class="gdisp" data-tip="<b>PFD</b> — Tela principal de voo: reúne o ADI, o velocímetro (fita à esquerda), o altímetro (fita à direita), o variômetro e o HSI (rosa embaixo). No alto, o anunciador de modos (FMA): lateral e vertical ativos em verde, armados em branco. Fita de velocidade: faixa vermelha/âmbar = perto do estol; vermelha no alto = Vmo/Mmo; seta verde = velocidade daqui a 10 s; ciano = selecionada; R = Vref. Fita de altitude: ciano = selecionada; marrom = solo (pelo rádio-altímetro). Em pane do AHRS aparecem as bandeiras ATT e HDG. No TCAS RA, a ordem SUBA/DESÇA aparece no horizonte e o variômetro mostra a faixa verde a seguir."><svg id="g-pfd" viewBox="0 0 400 500"></svg></div>
+        <div class="bezel" id="pfd-bezel"><span class="blab">FONTE NAV</span><button data-src="NAV1">NAV 1</button><button data-src="NAV2">NAV 2</button><button data-src="FMS">FMS</button></div></div>
+      <div class="gcol"><div class="gdisp" data-tip="<b>ND / MFD</b> — Mapa de navegação com o nariz para cima, centrado na posição do FMS (a estimada pelos sensores): rota do FMS (perna ativa em magenta), estações (ciano), aeroportos, eixo do ILS sintonizado no NAV 1 (verde) e a linha pontilhada da trajetória real (com o vento). WX: imagem do radar meteorológico, a mesma da aba Radar e sensores (tilt e ganho ajustados lá). TFC: tráfego do TCAS: losango vazado = outro, cheio = próximo (6 NM, ±1.200 ft), círculo âmbar = TA, quadrado vermelho = RA; número = altitude relativa em centenas de pés. SENSORES: página com o estado dos sensores de navegação, ANP × RNP e o céu do GPS."><canvas id="g-nd-wx"></canvas><svg id="g-nd" viewBox="0 0 400 500"></svg></div>
+        <div class="bezel" id="nd-bezel"><button data-p="map">MAPA</button><button data-p="sens">SENSORES</button><button data-t="wx">WX</button><button data-t="tfc">TFC</button><button data-r="-1">RNG −</button><button data-r="1">RNG +</button></div></div>
+      <div class="gcol"><div class="gdisp" data-tip="<b>EICAS</b> — Motores (N1 e EGT em arcos com linha vermelha; N2, fluxo, óleo e vibração em números), combustível, flaps, trem e a lista de mensagens (CAS): vermelho = alerta (ação imediata), âmbar = atenção, branco = aviso. As mensagens vêm do estado real da aeronave e acendem os alertas gerais. Pitot ou estática obstruídos não geram mensagem: só a comparação com a reserva revela o problema."><svg id="g-eicas" viewBox="0 0 400 500"></svg></div><div class="bezel"><span class="blab">EICAS</span></div></div>
+    </div>
     <div class="main-layout analog-only">
       <div class="side side-left">
         <p class="section-title">INSTRUMENTOS DE RESERVA (independentes dos sistemas principais)</p>
@@ -87,6 +96,21 @@
 <!-- ===================== MOTORES E SISTEMAS ===================== -->
 <section class="tab" id="tab-motores">
   <div class="panel">
+    <div class="glass-eng glass-only">
+      <div class="gcol"><div class="gdisp" data-tip="<b>EICAS — motores</b> — A mesma tela do painel principal, com a quantidade de óleo e mais espaço para as mensagens (CAS)."><svg id="g-eicas2" viewBox="0 0 400 500"></svg></div><div class="bezel"><span class="blab">EICAS — MOTORES</span></div></div>
+      <div class="gcol"><div class="gdisp" data-tip="<b>Sinóticos</b> — Desenhos dos sistemas, ao vivo. COMB: tanques, bombas, válvulas de corte e o caminho do combustível (o central alimenta os dois motores enquanto tem combustível). ELÉTR: geradores (um por motor; com um só, as barras se interligam), retificadores e bateria. HIDR: dois sistemas, cada um com a bomba do seu motor. STATUS: valores de manutenção."><svg id="g-syn" viewBox="0 0 400 500"></svg></div>
+        <div class="bezel" id="syn-bezel"><button data-s="fuel">COMB</button><button data-s="elec">ELÉTR</button><button data-s="hyd">HIDR</button><button data-s="stat">STATUS</button></div></div>
+      <div class="gcol gphys">
+        <p class="section-title">CONTROLES FÍSICOS</p>
+        <div class="master"><div class="mw" data-tip="<b>MASTER WARNING</b> — Pisca vermelho com mensagem vermelha nova no EICAS. Clique para reconhecer.">ALERTA GERAL</div><div class="mc" data-tip="<b>MASTER CAUTION</b> — Âmbar: mensagem âmbar nova no EICAS. Clique para reconhecer.">ATENÇÃO GERAL</div></div>
+        <div class="fogo-pnl vert" data-tip="<b>Painel de fogo dos motores</b> — Procedimento de fogo (memória): 1) potência do motor atingido em marcha lenta; 2) CORTE do combustível; 3) PUXAR o punho de fogo (ele acende vermelho com fogo; puxado, também corta o combustível e arma o extintor); 4) DESCARGA da garrafa. O fogo apaga cerca de 3 s depois da descarga, se o combustível estiver cortado. Cada motor tem uma garrafa só. O motor fica parado: o avião voa com o outro (corrija a guinada com o leme ou o compensador).">
+          <div class="fogo-mot" data-mot="0"><span class="punho" data-punho="0">FOGO 1<small>PUXAR</small></span><span class="fbtn" data-descarga="0">DESCARGA</span><span class="fbtn corte" data-corte="0">COMB 1</span></div>
+          <div class="fogo-mot" data-mot="1"><span class="punho" data-punho="1">FOGO 2<small>PUXAR</small></span><span class="fbtn" data-descarga="1">DESCARGA</span><span class="fbtn corte" data-corte="1">COMB 2</span></div>
+        </div>
+        <div class="gear" data-tip="<b>Trem de pouso</b> — Mesmo em cabines glass, a alavanca e as luzes do trem continuam físicas (clique na alavanca ou tecla G)."><div class="lever gear-lever" title="Clique para subir/baixar o trem (tecla G)"></div>
+          <div class="gl-grid"><span></span><div class="gl off gl-n">NARIZ</div><span></span><div class="gl off gl-e">ESQ</div><span></span><div class="gl off gl-d">DIR</div></div></div>
+      </div>
+    </div>
     <div class="eng-layout analog-only">
       <div>
         <p class="section-title">MOTORES</p>
@@ -132,11 +156,15 @@
           <span class="wl" data-w="poleo1">P ÓLEO 1</span><span class="wl" data-w="poleo2">P ÓLEO 2</span><span class="wl" data-w="comb">COMB BAIXO</span><span class="wl" data-w="trem">TREM</span>
           <span class="wl" data-w="ger1">GERADOR 1</span><span class="wl" data-w="ger2">GERADOR 2</span><span class="wl" data-w="hid">HIDRÁULICO</span><span class="wl" data-w="altcab">ALT CABINE</span>
         </div>
+<div class="fogo-pnl" data-tip="<b>Painel de fogo dos motores</b> — Procedimento de fogo (memória): 1) potência do motor atingido em marcha lenta; 2) CORTE do combustível; 3) PUXAR o punho de fogo (ele acende vermelho com fogo; puxado, também corta o combustível e arma o extintor); 4) DESCARGA da garrafa. O fogo apaga cerca de 3 s depois da descarga, se o combustível estiver cortado. Cada motor tem uma garrafa só. O motor fica parado: o avião voa com o outro (corrija a guinada com o leme ou o compensador).">
+          <div class="fogo-mot" data-mot="0"><span class="punho" data-punho="0">FOGO 1<small>PUXAR</small></span><span class="fbtn" data-descarga="0">DESCARGA</span><span class="fbtn corte" data-corte="0">COMB 1</span></div>
+          <div class="fogo-mot" data-mot="1"><span class="punho" data-punho="1">FOGO 2<small>PUXAR</small></span><span class="fbtn" data-descarga="1">DESCARGA</span><span class="fbtn corte" data-corte="1">COMB 2</span></div>
+        </div>
         <div class="gear-flaps">
           <div class="gear" data-tip="<b>Trem de pouso</b> — Três luzes verdes = trem embaixo e travado. Vermelho = em trânsito ou discordância com a alavanca. Apagado = recolhido. A alavanca sobe e desce o trem (clique nela ou tecla G).">
-            <div class="lever" id="gear-lever" title="Clique para subir/baixar o trem (tecla G)"></div>
+            <div class="lever gear-lever" id="gear-lever" title="Clique para subir/baixar o trem (tecla G)"></div>
             <div class="gl-grid">
-              <span></span><div class="gl off" id="gl-n">NARIZ</div><span></span><div class="gl off" id="gl-e">ESQ</div><span></span><div class="gl off" id="gl-d">DIR</div>
+              <span></span><div class="gl off gl-n" id="gl-n">NARIZ</div><span></span><div class="gl off gl-e" id="gl-e">ESQ</div><span></span><div class="gl off gl-d" id="gl-d">DIR</div>
             </div>
           </div>
           <figure class="inst small" id="flaps" data-tip="<b>Flaps</b> — Posição dos flaps em graus. Mais flap = menor velocidade de estol e mais arrasto."><figcaption>Flaps</figcaption></figure>
@@ -346,13 +374,14 @@
           <label>Terreno sob a aeronave<input id="env-terrain" readonly title="Relevo simplificado, interpolado entre pontos conhecidos"></label>
         </div>
         <p id="env-dica"></p></div>
-      <div class="card" data-tip="<b>Tempo</b> — A &quot;verdade&quot; lá fora. O vento muda a trajetória e a velocidade no solo (veja a deriva no mapa e o GS no HSI): o piloto automático corrige sozinho nos modos de navegação, mas em HDG você precisa corrigir. O vento de superfície vale até 2.000 ft acima do terreno; o de altitude, a partir do FL200; entre os dois, ele muda aos poucos. Desvio ISA: ar mais quente = mais velocidade verdadeira para a mesma indicada. As células de chuva aparecem no radar e no mapa; dentro das fortes há turbulência.">
+      <div class="card" data-tip="<b>Tempo</b> — A &quot;verdade&quot; lá fora. O vento muda a trajetória e a velocidade no solo (veja a deriva no mapa e o GS no HSI): o piloto automático corrige sozinho nos modos de navegação, mas em HDG você precisa corrigir. O vento de superfície vale até 2.000 ft acima do terreno; o de altitude, a partir do FL200; entre os dois, ele muda aos poucos. Desvio ISA: ar mais quente = mais velocidade verdadeira para a mesma indicada. As células de chuva aparecem no radar e no mapa; dentro das fortes há turbulência. Tráfego: outros aviões para o TCAS (veja no ND da cabine glass e no mapa); escolher de novo recria os alvos em volta da aeronave — o conflito põe um intruso de frente, a cerca de 1 minuto.">
         <h3>Tempo</h3>
         <div class="grid2">
           <label>Situação<select id="t-preset"></select></label>
           <label>Desvio da ISA (°C)<input type="number" id="t-isa" min="-30" max="30" step="1"></label>
           <label>Vento na superfície (° / kt)<span class="par"><input type="number" id="t-sd" min="0" max="360" step="10"><input type="number" id="t-sv" min="0" max="80" step="1"></span></label>
           <label>Vento em altitude (° / kt)<span class="par"><input type="number" id="t-ad" min="0" max="360" step="10"><input type="number" id="t-av" min="0" max="150" step="5"></span></label>
+          <label>Tráfego (TCAS)<select id="t-trafego"></select></label>
         </div>
         <p id="t-info"></p></div>
       <div class="card" data-tip="<b>Falhas</b> — Provoque panes e observe como os instrumentos, os sensores e o piloto automático reagem. Navegação: veja a fusão na aba Radar e sensores (fonte, ANP) e, no mapa, a diferença entre a posição verdadeira e a do FMS. Pitot/estática: compare com os instrumentos de reserva. AHRS: bandeiras ATT/HDG; voe pela reserva.">
@@ -387,6 +416,8 @@
 <script src="js/tempo.js"></script>
 <script src="js/sensores.js"></script>
 <script src="js/ap.js"></script>
+<script src="js/trafego.js"></script>
+<script src="js/alertas.js"></script>
 <script src="js/gauges.js"></script>
 <script src="js/paineis.js"></script>
 <script src="js/audio.js"></script>
@@ -395,6 +426,7 @@
 <script src="js/mapa.js"></script>
 <script src="js/radar.js"></script>
 <script src="js/aba-sensores.js"></script>
+<script src="js/glass.js"></script>
 <script src="js/controls.js"></script>
 <script src="js/main.js"></script>
 </body>

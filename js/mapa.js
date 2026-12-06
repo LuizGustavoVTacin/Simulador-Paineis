@@ -79,6 +79,13 @@
       el('circle', { cx: x, cy: y, r: c.r * V.k * 0.45, class: 'm-cel', fill: cor, 'fill-opacity': 0.35 }, vivo);
       if (V.k >= 2) t(vivo, x + c.r * V.k * 0.7, y - c.r * V.k * 0.7, `${c.dbz} dBZ · topo FL${Math.round(c.top / 1000) * 10}`, 'm-cel-t');
     });
+    // Tráfego do TCAS: cor da classificação e altitude relativa em centenas de pés.
+    (s.tcas ? s.tcas.alvos : []).forEach(a => {
+      const [x, y] = xy(a.lat, a.lon), cor = a.cls === 'RA' ? '#ff3030' : a.cls === 'TA' ? '#ffb020' : '#e8e8e8';
+      el('path', { d: `M${x} ${y - 6} L${x + 6} ${y} L${x} ${y + 6} L${x - 6} ${y} Z`, fill: cor, stroke: '#000' }, vivo);
+      const d = Math.round((a.dAlt || 0) / 100);
+      t(vivo, x + 8, y - 6, `${d >= 0 ? '+' : '−'}${String(Math.abs(d)).padStart(2, '0')}`, 'm-cel-t').setAttribute('fill', cor);
+    });
     // Alcance (linha de visada) das estações sintonizadas nos NAV 1 e 2.
     [['nav1', 'm-alc1'], ['nav2', 'm-alc2']].forEach(([k, cls]) => {
       const r = s[k]; if (!r || !r.st) return;

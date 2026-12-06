@@ -104,7 +104,15 @@
   $('b-trem').addEventListener('click', toggleGear);
   $('b-freio').addEventListener('click', () => { freioTravado = !freioTravado; });
   $('b-pausa').addEventListener('click', pausar);
-  $('gear-lever').addEventListener('click', toggleGear);
+  document.addEventListener('click', ev => { if (ev.target.closest('.gear-lever')) toggleGear(); });
+  // Painel de fogo (as duas cabines): corte de combustível, punho de fogo e descarga do extintor.
+  document.addEventListener('click', ev => {
+    const e = ev.target.closest('[data-corte],[data-punho],[data-descarga]'); if (!e) return;
+    const i = +(e.dataset.corte ?? e.dataset.punho ?? e.dataset.descarga), m = s.motorCtl[i];
+    if (e.dataset.corte != null) m.corte = !m.corte;
+    else if (e.dataset.punho != null) m.punho = !m.punho;
+    else sim.descarregar(i);
+  });
 
   // ---------- Instrutor ----------
   const cen = $('cenarios');
@@ -159,6 +167,9 @@
   // ---------- Tempo ----------
   const tPreset = $('t-preset'), tIn = { isa: $('t-isa'), sd: $('t-sd'), sv: $('t-sv'), ad: $('t-ad'), av: $('t-av') };
   tPreset.innerHTML = Object.entries(Painel.tempo.PRESETS).map(([k, p]) => `<option value="${k}">${p.nome}</option>`).join('');
+  const tTraf = $('t-trafego');
+  tTraf.innerHTML = Object.entries(Painel.trafego.PRESETS).map(([k, p]) => `<option value="${k}">${p.nome}</option>`).join('');
+  tTraf.addEventListener('change', () => Painel.trafego.aplicar(tTraf.value, s));
   tPreset.addEventListener('change', () => { Painel.tempo.aplicar(tPreset.value); sim.derived(); });
   const num = (e, a, b, def = 0) => clamp(Math.round(+e.value || def), a, b);
   Object.values(tIn).forEach(e => e.addEventListener('change', () => {
@@ -172,6 +183,7 @@
     const T = s.tempo, v = { isa: T.isaDev, sd: T.vento.sup.dir, sv: T.vento.sup.vel, ad: T.vento.alt.dir, av: T.vento.alt.vel };
     for (const k in tIn) if (document.activeElement !== tIn[k] && +tIn[k].value !== v[k]) tIn[k].value = v[k];
     if (tPreset.value !== T.preset) tPreset.value = T.preset;
+    if (s.tcas && tTraf.value !== s.tcas.preset) tTraf.value = s.tcas.preset;
     const n = T.celulas.length, info = n ? `${n} células de chuva (veja o mapa e o radar). Isoterma de 0 °C a ${Math.round(Painel.tempo.isoterma0() / 100) * 100} ft.` : 'Sem células de chuva.';
     if ($('t-info').textContent !== info) $('t-info').textContent = info;
   }
@@ -202,6 +214,7 @@
     Painel.ap.reset(s);
     Painel.nav.update(s);
     Painel.sensores.reset(s, { tNav: sim.PRESETS[nome].solo ? 0 : 2700 });
+    Painel.trafego.aplicar(s.tcas ? s.tcas.preset : 'nenhum', s);
   }
 
   // Mostra na interface o estado atual dos comandos (também quando mudam pelo teclado).

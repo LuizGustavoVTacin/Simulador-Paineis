@@ -35,6 +35,9 @@
     sat: 15, windDir: 0, windSpd: 0, drift: 0,
     // Falhas ativas (card de falhas do instrutor; efeitos em sim.js, nav.js e sensores.js).
     falhas: {},
+    // Controles de cada motor no painel de fogo: corte de combustível, punho de fogo (puxado também corta o
+    // combustível e arma o extintor) e garrafa do extintor (carregada; descarga leva 3 s para apagar o fogo).
+    motorCtl: [0, 1].map(() => ({ corte: false, punho: false, garrafa: true, tDescarga: 0 })),
     eng: [motor(), motor()],
     tanks: { l: 1800, c: 800, r: 1800 }, fuelQty: 4400, fuelFlow: 0,
     flaps: 0, gearPos: 0, aoa: 0, stall: false,
@@ -92,6 +95,12 @@
     return Math.min(K.VMO, K.MMO * speedOfSound(alt) / tasFactor(alt));
   }
 
+  // Velocidade de estol (kt indicados) para a configuração atual: onde o AoA necessário chega ao crítico.
+  function vEstol(flaps, roll = 0) {
+    const cosR = Math.max(0.17, Math.cos(roll * D2R));
+    return K.V_REF * Math.sqrt(K.AOA_REF * (1 - (flaps / 30) * 0.35) / cosR / K.AOA_MAX);
+  }
+
   function aoaRequired(ias, roll, flaps) {
     const v = Math.max(ias, 30);
     const flapFactor = 1 - (flaps / 30) * 0.35;
@@ -131,7 +140,26 @@
   const approachLinear = (cur, target, maxStep) => cur + clamp(target - cur, -maxStep, maxStep);
 
   // Sistemas que se movem em qualquer modo (flaps e trem).
+  // Sem combustível chegando ao motor: falha (apagado), corte ou punho de fogo puxado.
+  const semComb = i => !!state.falhas['motor' + (i + 1)] || state.motorCtl[i].corte || state.motorCtl[i].punho;
+
+  // Extintor: descarregado com o punho puxado, apaga o fogo em 3 s se o combustível estiver cortado.
+  function extintores(dt) {
+    state.motorCtl.forEach((m, i) => {
+      if (m.tDescarga <= 0) return;
+      m.tDescarga -= dt;
+      if (m.tDescarga <= 0 && semComb(i)) delete state.falhas['fogo' + (i + 1)];
+    });
+  }
+  function descarregar(i) {
+    const m = state.motorCtl[i];
+    if (!m.punho || !m.garrafa) return false;
+    m.garrafa = false; m.tDescarga = 3;
+    return true;
+  }
+
   function systems(dt) {
+    extintores(dt);
     state.flaps = approachLinear(state.flaps, controls.flapsCmd, K.FLAPS_RATE * dt);
     state.gearPos = approachLinear(state.gearPos, controls.gearDown ? 1 : 0, dt / K.GEAR_TIME);
   }
@@ -148,7 +176,7 @@
     const empuxos = [];
     s.eng.forEach((e, i) => {
       // Motor apagado (falha do instrutor) = sem combustível: N1 cai até a rotação de "moinho" pelo vento relativo.
-      const tk = feedTank(i), apagado = !!s.falhas['motor' + (i + 1)], fuelOk = s.tanks[tk] > 0 && !apagado;
+      const tk = feedTank(i), fuelOk = s.tanks[tk] > 0 && !semComb(i);
       const n1Cmd = fuelOk ? K.IDLE_N1 + (100 - K.IDLE_N1) * c.throttle + i * 0.2 : Math.min(12, s.ias / 25);
       e.n1 = approach(e.n1, n1Cmd, dt, e.n1 < n1Cmd ? 2.5 : 1.8);
       const et = engineTargets(e.n1, fuelOk, i);
@@ -279,13 +307,13 @@
       const aoa = Math.min(aoaRequired(s.ias, 0, s.flaps), K.AOA_MAX);
       s.pitch = aoa;
       const drag = dragAt(s.ias, aoa, s.flaps, s.gearPos);
-      const bons = s.eng.filter((e, i) => !s.falhas['motor' + (i + 1)]).length || 1; // um motor apagado: o outro faz tudo
+      const bons = s.eng.filter((e, i) => !semComb(i)).length || 1; // um motor apagado: o outro faz tudo
       const r = clamp(Math.pow(drag / (K.THRUST_MAX * lapse(s.altitude) * bons / 2), 2 / 3), 0, 1);
       c.throttle = r;
       n1 = K.IDLE_N1 + (100 - K.IDLE_N1) * r;
     }
     s.eng.forEach((e, i) => {
-      const fuelOk = s.tanks[feedTank(i)] > 0 && !s.falhas['motor' + (i + 1)];
+      const fuelOk = s.tanks[feedTank(i)] > 0 && !semComb(i);
       e.n1 = fuelOk ? n1 + i * 0.2 : Math.min(12, s.ias / 25);
       Object.assign(e, engineTargets(e.n1, fuelOk, i));
       e.running = fuelOk && e.n2 > 50;
@@ -320,6 +348,7 @@
     state.heading = p.heading;
     state.pitch = state.roll = 0;
     state.tanks = { l: 1800, c: 800, r: 1800 };
+    state.motorCtl = [0, 1].map(() => ({ corte: false, punho: false, garrafa: true, tDescarga: 0 }));
     Object.assign(state.sel, { hdg: p.heading, crs1: p.heading, crs2: p.heading, qnh: state.env.qnh, qnhStby: state.env.qnh }, p.sel);
     if (p.radios) for (const k in p.radios) Object.assign(state.radios[k], p.radios[k]);
     if (p.depois) p.depois(state);
@@ -329,5 +358,5 @@
     trim();
   }
 
-  Painel.sim = { K, state, controls, ambiente, step, systems, warnings, trim, applyPreset, vmoAt, speedOfSound, derived, PRESETS };
+  Painel.sim = { vEstol, descarregar, semComb, K, state, controls, ambiente, step, systems, warnings, trim, applyPreset, vmoAt, speedOfSound, derived, PRESETS };
 })();
