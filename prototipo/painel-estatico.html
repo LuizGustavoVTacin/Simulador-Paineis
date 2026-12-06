@@ -1,0 +1,1063 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Protótipo estático – Painel analógico avançado</title>
+<style>
+  :root {
+    --bg: #121417; --metal: #2c3035; --metal2: #24272b; --edge: #0d0e10;
+    --txt: #e6e6e6; --dim: #9aa0a6; --amber: #f0a020; --green: #36d15a; --cyan: #44c8f0;
+    /* Instrumentos escalam com a largura e a altura da tela (monitores grandes incluídos). */
+    --big: clamp(170px, min(16vw, 30vh), 480px);
+    --med: clamp(135px, min(12vw, 22vh), 360px);
+    --small: clamp(115px, min(9.5vw, 17vh), 280px);
+  }
+  /* Textos, botões e painéis de comando crescem junto em telas grandes. */
+  html { font-size: clamp(16px, calc(0.55vw + 6px), 24px); }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--txt); font-family: "Segoe UI", Arial, sans-serif; padding-bottom: 70px; }
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; padding: 10px 18px; background: #0b0c0e; border-bottom: 1px solid #222; }
+  header h1 { font-size: 1.05rem; margin: 0; }
+  .badge { font-size: .72rem; background: #3a2a08; color: #ffcf6a; padding: 3px 8px; border-radius: 4px; }
+  nav { display: flex; gap: 4px; margin-left: auto; }
+  nav button { background: #22262b; color: var(--dim); border: 1px solid #333; border-bottom: none; padding: 8px 14px; border-radius: 6px 6px 0 0; cursor: pointer; font-size: .85rem; }
+  nav button.active { background: var(--metal); color: #fff; }
+  .tab { display: none; padding: 14px; }
+  .tab.active { display: block; }
+  .panel { background: linear-gradient(#33373d, #2a2d32); border-radius: 10px; padding: 14px; box-shadow: inset 0 0 0 2px var(--edge), 0 6px 18px #0008; max-width: 2600px; margin: 0 auto 14px; }
+  .row { display: flex; gap: 12px; justify-content: center; align-items: flex-start; flex-wrap: wrap; }
+  .col { display: flex; flex-direction: column; gap: 12px; align-items: center; }
+  .section-title { font-size: .7rem; letter-spacing: 2px; color: var(--dim); text-align: center; margin: 0 0 8px; }
+
+  figure.inst { margin: 0; display: flex; flex-direction: column; align-items: center; cursor: help; }
+  figure.inst svg { width: 100%; height: auto; display: block; }
+  figure.big { width: var(--big); } figure.med { width: var(--med); } figure.small { width: var(--small); }
+  figcaption { font-size: .68rem; color: var(--dim); margin-top: 4px; text-align: center; }
+  [data-tip]:hover { outline: 1px dashed #f0a02088; outline-offset: 2px; }
+
+  /* SVG */
+  svg text { font-family: Arial, Helvetica, sans-serif; user-select: none; }
+  .plate { fill: #1d2024; stroke: #0c0d0f; }
+  .screw { fill: #4b4f55; stroke: #202225; } .slot { stroke: #202225; stroke-width: 1.2; }
+  .ring { fill: #0e0f10; stroke: #43464b; stroke-width: 3; } .dialface { fill: #0a0a0a; }
+  .tick { stroke: #eee; } .tick-red { stroke: #e33; } .arc { fill: none; }
+  .lbl { fill: #eee; font-weight: 600; } .title { fill: #bbb; font-weight: 600; letter-spacing: .5px; } .unit { fill: #8d8d8d; }
+  .nd { fill: #f2f2f2; stroke: #000; stroke-width: .6; } .nd-red { stroke: #e33; stroke-width: 1.6; }
+  .nd-thin { stroke: #f2f2f2; stroke-width: 1.6; } .nd-tag { fill: #111; stroke: #f2f2f2; stroke-width: 1; } .nd-tag-t { fill: #fff; font-weight: 700; }
+  .hub { fill: #222; stroke: #666; }
+  .win { fill: #000; stroke: #666; } .drum { fill: #fff; font-family: Consolas, "Courier New", monospace; font-weight: 700; }
+  .sky { fill: #2b72b8; } .ground { fill: #7b4d27; } .hline { stroke: #fff; stroke-width: 2; }
+  .ladder { stroke: #fff; stroke-width: 1.6; } .ladder-m { stroke: #fff; stroke-width: 1.1; } .lbl-ai { fill: #fff; }
+  .ai-ptr { fill: #fff; } .ai-idx { fill: var(--amber); }
+  .ai-sym { stroke: var(--amber); stroke-width: 4.5; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+  .ai-dot { fill: var(--amber); }
+  .fd { stroke: #e040e0; stroke-width: 3.5; stroke-linecap: round; }
+  .devdot { fill: none; stroke: #fff; stroke-width: 1.3; } .diamond { fill: var(--green); stroke: #000; stroke-width: .6; }
+  .tube { fill: #d8d8d8; stroke: #555; } .tube-mark { stroke: #000; stroke-width: 1; } .ball { fill: #111; }
+  .bug { fill: var(--amber); } .lubber { fill: #fff; } .crs { fill: #f4d21f; } .cdi { fill: #f4d21f; }
+  .to-flag { fill: #fff; } .plane-top { fill: var(--amber); }
+  .rmi1 { stroke: var(--green); stroke-width: 2.4; fill: none; } .rmi1h { fill: var(--green); }
+  .rmi2 { stroke: #f4d21f; stroke-width: 1.8; fill: none; } .rmi2h { fill: none; stroke: #f4d21f; stroke-width: 1.8; }
+  .barber-w { stroke: #fff; stroke-width: 4; } .barber-r { stroke: #d22; stroke-width: 4; stroke-dasharray: 5 5; }
+  .cwin-t { fill: var(--green); font-family: Consolas, monospace; font-weight: 700; }
+  .cwin-l { fill: #bbb; font-family: Consolas, monospace; }
+  .dh-off { fill: #2a1f05; stroke: #554010; } .dh-off-t { fill: #554010; font-weight: 700; }
+  .compass-bg { fill: #e9e2cf; } .compass-t { fill: #111; font-weight: 700; } .compass-tick { stroke: #111; }
+
+  /* Painel do piloto automático (glareshield) */
+  .fgp { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; background: linear-gradient(#26292d, #1e2124); border-radius: 8px; padding: 10px; margin-bottom: 14px; box-shadow: inset 0 0 0 2px #0b0c0d; }
+  .fgp-sec { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 6px 8px; border-right: 1px solid #3a3d42; cursor: help; }
+  .fgp-sec:last-child { border-right: none; }
+  .fgp-sec .lab { font-size: .62rem; letter-spacing: 1px; color: var(--dim); }
+  .fgp-sec .btns { display: flex; gap: 5px; }
+  .seg { font-family: Consolas, "Courier New", monospace; font-weight: 700; color: #ffb12b; background: #000; border: 1px solid #555; padding: 2px 8px; border-radius: 3px; font-size: 1rem; min-width: 64px; text-align: center; text-shadow: 0 0 6px #ff9a0066; }
+  .seg.green { color: var(--green); text-shadow: 0 0 6px #36d15a66; }
+  .btn { background: linear-gradient(#4a4e55, #33363b); color: #ddd; border: 1px solid #111; border-radius: 3px; font-size: .68rem; font-weight: 700; padding: 5px 7px 3px; min-width: 42px; text-align: center; cursor: help; position: relative; }
+  .btn::before { content: ""; display: block; height: 3px; margin: -2px -3px 3px; background: #1c1c1c; border-radius: 1px; }
+  .btn.on::before { background: var(--green); box-shadow: 0 0 6px var(--green); }
+  .btn.arm::before { background: #fff; box-shadow: 0 0 5px #fff; }
+  .knob { width: 34px; height: 34px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #6a6f76, #2a2d31 70%); border: 2px solid #111; position: relative; cursor: help; flex: none; }
+  .knob::after { content: ""; position: absolute; left: 50%; top: 3px; width: 2px; height: 10px; background: #ddd; transform: translateX(-50%); }
+  .knob.dual::before { content: ""; position: absolute; inset: 7px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #7a7f86, #34373b 70%); border: 1px solid #111; }
+  .knob.sm { width: 24px; height: 24px; }
+  .toggle { font-size: .66rem; color: #ddd; background: #111; border: 1px solid #444; border-radius: 3px; padding: 3px 6px; cursor: help; }
+
+  /* Painel principal: reserva à esquerda, 3×2 instrumentos grandes no centro, RA/relógio à direita.
+     O tamanho base (--big) é o menor entre o que cabe na largura e o que cabe na altura da tela. */
+  #tab-principal { padding: 8px 10px; }
+  #tab-principal .panel { max-width: none; padding: 10px 14px; margin-bottom: 0; }
+  #tab-principal {
+    --big: clamp(110px, min(calc((100vw - var(--edu-w) - 230px) / 5.6), calc((100vh - 21rem) / 2)), 640px);
+    --med: calc(var(--big) * .95);
+    --small: calc(var(--big) * .8);
+  }
+  .main-layout { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 16px; }
+  .center-grid { display: grid; grid-template-columns: repeat(3, var(--big)); gap: 10px 14px; }
+  .side { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  .sb-grid { display: grid; grid-template-columns: repeat(2, var(--small)); gap: 10px; }
+  .side-left .section-title { max-width: calc(var(--small) * 2 + 10px); }
+  @media (max-width: 1100px) { .main-layout { flex-wrap: wrap; justify-content: center; } }
+  .annun { display: flex; gap: 4px; justify-content: center; margin: 0 auto 10px; flex-wrap: wrap; }
+  .alamp { font-size: .7rem; font-weight: 700; letter-spacing: 1px; padding: 4px 10px; border-radius: 3px; background: #1a1c1e; color: #3d4247; border: 1px solid #000; min-width: 56px; text-align: center; cursor: help; }
+  .alamp.g { color: var(--green); text-shadow: 0 0 6px #36d15a88; } .alamp.w { color: #fff; } .alamp.a { color: var(--amber); }
+  .mkr { display: flex; gap: 8px; background: #1b1d20; padding: 8px 10px; border-radius: 6px; border: 1px solid #000; cursor: help; }
+  .mkr div { width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: .7rem; font-weight: 700; color: #333; border: 2px solid #444; }
+  .mkr .om { background: #0b1d33; } .mkr .mm { background: #2e2205; } .mkr .im { background: #262626; }
+  .mkr .om.lit { background: radial-gradient(#7fc6ff, #1f6fc9); color: #001; box-shadow: 0 0 14px #3c9bff; }
+
+  /* Motores */
+  .eng-grid { display: grid; grid-template-columns: auto var(--small) var(--small); gap: 8px 12px; align-items: center; }
+  .eng-grid .rl { font-size: .7rem; color: var(--dim); text-align: right; letter-spacing: 1px; }
+  .eng-grid .hd { text-align: center; font-size: .75rem; font-weight: 700; color: #ccc; }
+  .warn-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; background: #0d0e10; padding: 6px; border-radius: 6px; }
+  .wl { font-size: .62rem; font-weight: 700; text-align: center; padding: 6px 4px; border-radius: 2px; background: #1a1b1d; color: #3a3e43; border: 1px solid #000; cursor: help; }
+  .master { display: flex; gap: 8px; justify-content: center; margin-bottom: 8px; }
+  .master div { font-size: .7rem; font-weight: 800; padding: 10px 12px; border-radius: 4px; border: 2px solid #000; cursor: help; }
+  .master .mw { background: #3a0d0d; color: #6b2a2a; } .master .mc { background: #3a2a05; color: #6b5420; }
+  .gear { display: flex; gap: 10px; align-items: center; background: #1b1d20; padding: 10px; border-radius: 8px; border: 1px solid #000; cursor: help; }
+  .gl { width: 40px; height: 40px; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: .58rem; font-weight: 800; background: radial-gradient(#7dff8f, #18a12f); color: #02310b; box-shadow: 0 0 12px #36d15a88; }
+  .lever { width: 30px; height: 70px; background: #111; border-radius: 4px; position: relative; border: 1px solid #444; }
+  .lever::after { content: ""; position: absolute; left: 3px; right: 3px; bottom: 4px; height: 22px; border-radius: 50%; background: radial-gradient(#fff, #999); }
+
+  /* Pedestal */
+  .ped { display: grid; grid-template-columns: minmax(300px, 380px) 1fr; gap: 16px; align-items: start; }
+  @media (max-width: 900px) { .ped { grid-template-columns: 1fr; } }
+  .cdu { background: linear-gradient(#3a3e44, #2a2d31); border-radius: 10px; padding: 12px; border: 2px solid #111; }
+  .cdu-main { display: grid; grid-template-columns: 26px 1fr 26px; gap: 6px; }
+  .lsk { display: flex; flex-direction: column; justify-content: space-around; padding: 18px 0 6px; }
+  .lsk span { height: 14px; background: linear-gradient(#5a5e65, #33363b); border: 1px solid #111; border-radius: 2px; cursor: help; }
+  .screen { background: #020a04; border: 3px solid #111; border-radius: 4px; font-family: Consolas, "Courier New", monospace; color: var(--green); font-size: 13px; line-height: 1.5; padding: 6px 8px; white-space: pre; min-height: 300px; text-shadow: 0 0 4px #36d15a66; cursor: help; }
+  .screen .c { color: #fff; } .screen .s { color: var(--cyan); font-size: 11px; } .screen .m { color: #e040e0; }
+  .keys { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; margin-top: 10px; }
+  .keys span { background: linear-gradient(#4a4e55, #2f3236); color: #eee; font-size: .62rem; font-weight: 700; text-align: center; padding: 6px 2px; border-radius: 3px; border: 1px solid #111; cursor: help; }
+  .keys span.fn { background: linear-gradient(#55595f, #3a3d41); }
+  .keys span.ex { color: var(--green); }
+  .alpha { display: grid; grid-template-columns: repeat(3, 1fr) 6px repeat(5, 1fr); gap: 4px; margin-top: 10px; }
+  .alpha span { background: #222; color: #ddd; font-size: .7rem; text-align: center; padding: 5px 0; border-radius: 50%; border: 1px solid #000; cursor: help; aspect-ratio: 1; display: flex; align-items: center; justify-content: center; }
+  .alpha i { display: block; }
+  .radios { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 10px; }
+  .radio { background: linear-gradient(#2e3136, #222428); border: 2px solid #0b0c0d; border-radius: 6px; padding: 8px 10px; cursor: help; }
+  .rname { font-size: .68rem; letter-spacing: 2px; color: var(--dim); margin-bottom: 6px; display: flex; justify-content: space-between; }
+  .rbody { display: flex; align-items: center; gap: 8px; }
+  .rwin { background: #000; border: 1px solid #555; border-radius: 3px; padding: 2px 8px; text-align: center; }
+  .rwin small { display: block; font-size: .55rem; color: #888; letter-spacing: 1px; }
+  .rwin b { font-family: Consolas, monospace; font-size: 1.1rem; color: #ffb12b; text-shadow: 0 0 6px #ff9a0066; }
+  .rwin.stby b { color: #d9d9d9; text-shadow: none; }
+  .xfer { background: #444; border: 1px solid #111; color: #fff; border-radius: 3px; padding: 4px 6px; font-size: .8rem; cursor: help; }
+  .rbody .sp { flex: 1; }
+  .acp { grid-column: 1 / -1; }
+  .acp-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; margin: 6px 0; }
+  .acp-row .lab { font-size: .62rem; color: var(--dim); letter-spacing: 1px; width: 100%; }
+  .vk { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: .6rem; color: #ccc; cursor: help; }
+  .vk .knob { width: 28px; height: 28px; }
+  .vk .knob.on { box-shadow: 0 0 0 2px var(--green); }
+
+  /* Instrutor */
+  .ins { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 12px; max-width: 2600px; margin: 0 auto; }
+  .card { background: #1c1f23; border: 1px solid #2c3036; border-radius: 8px; padding: 12px 14px; }
+  .card h3 { margin: 0 0 8px; font-size: .9rem; }
+  .card p, .card li { font-size: .8rem; color: #bbb; }
+  .card table { width: 100%; border-collapse: collapse; font-size: .78rem; }
+  .card td, .card th { border-bottom: 1px solid #2c3036; padding: 4px; text-align: left; }
+  .card input, .card select, .card textarea { background: #0f1113; color: #ddd; border: 1px solid #333; border-radius: 4px; padding: 4px 6px; width: 100%; font-size: .8rem; }
+  .fake-map { height: 230px; border-radius: 6px; background: repeating-linear-gradient(0deg, #16202a 0 39px, #1d2a36 39px 40px), repeating-linear-gradient(90deg, #16202a 0 39px, #1d2a36 39px 40px); background-blend-mode: lighten; display: flex; align-items: center; justify-content: center; color: #6c7d8c; font-size: .8rem; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; }
+  .grid2 label { font-size: .72rem; color: var(--dim); }
+
+  #tip { position: fixed; left: 0; right: 0; bottom: 0; background: #0b0c0e; border-top: 1px solid #333; padding: 10px 18px; font-size: .85rem; color: #ddd; min-height: 54px; }
+  #tip b { color: var(--amber); }
+
+  /* ---- Motores: 3 colunas de borda a borda; tamanho (--small) limitado pela altura da tela ---- */
+  #tab-motores { padding: 8px 10px; }
+  #tab-motores .panel { max-width: none; padding: 10px 18px; margin-bottom: 0; }
+  #tab-motores { --small: clamp(115px, min(calc((100vh - 15rem) / 4), calc((100vw - var(--edu-w) - 320px) / 8.4)), 360px); }
+  .eng-layout { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 20px; }
+  .eng-layout > div { display: flex; flex-direction: column; align-items: center; }
+  .oil-grid { display: grid; grid-template-columns: repeat(2, var(--small)); gap: 8px 12px; }
+  #tab-motores .eng-layout > div:nth-child(2) > .row { flex-wrap: nowrap; }
+  #tab-motores .col { width: calc(var(--small) * 3 + 24px); }
+  #tab-motores .master div { font-size: .9rem; padding: 14px 18px; }
+  #tab-motores .warn-grid { width: 100%; gap: 6px; padding: 8px; }
+  #tab-motores .wl { font-size: .8rem; padding: calc(var(--small) * .07) 4px; }
+  .gear-flaps { display: flex; justify-content: space-around; align-items: center; gap: 14px; width: 100%; margin-top: 14px; }
+  .gl-grid { display: grid; grid-template-columns: repeat(3, calc(var(--small) * .24)); gap: 8px; }
+  #tab-motores .gl { width: auto; height: auto; aspect-ratio: 1; font-size: .72rem; }
+  #tab-motores .lever { width: calc(var(--small) * .18); height: calc(var(--small) * .45); }
+  #tab-motores .lever::after { height: 30%; }
+  @media (max-width: 1100px) { .eng-layout { flex-wrap: wrap; justify-content: center; } }
+
+  /* ---- Pedestal: FMS mais largo (limitado pela altura), rádios em pares preenchendo a altura ---- */
+  #tab-pedestal { padding: 8px 10px; }
+  #tab-pedestal .panel { max-width: none; padding: 12px 18px; margin-bottom: 0; }
+  .ped { grid-template-columns: clamp(300px, min(calc((100vw - var(--edu-w)) * .4), calc((100vh - 10rem) * .5)), 900px) 1fr; align-items: stretch; gap: 20px; }
+  .cdu { align-self: start; }
+  .cdu-main { container-type: inline-size; grid-template-columns: 2.2rem 1fr 2.2rem; }
+  .screen { font-size: clamp(13px, calc((100cqi - 4.4rem - 36px) / 15), 40px); min-height: 0; padding: .4em .6em; }
+  .screen .s { font-size: .85em; }
+  .lsk { padding: 2.3em 0 .6em; }
+  .lsk span { height: 1.4rem; }
+  .keys { gap: 8px; margin-top: 14px; }
+  .keys span { font-size: .8rem; padding: .7em 2px; }
+  .alpha { gap: 8px; margin-top: 14px; grid-template-columns: repeat(3, 1fr) 14px repeat(5, 1fr); }
+  .alpha span { font-size: .95rem; }
+  .radios { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(5, 1fr) auto; gap: 14px; }
+  /* Cada card de rádio é um "container": displays, knobs e botões escalam com a largura do próprio card
+     (cqi = 1% da largura do card), então nada vaza quando a janela fica estreita. */
+  .radio { display: flex; flex-direction: column; justify-content: center; padding: 10px 12px; container-type: inline-size; min-width: 0; }
+  #tab-pedestal .rname { font-size: clamp(.6rem, 2.6cqi, .8rem); margin-bottom: clamp(4px, 2.5cqi, 12px); gap: 8px; }
+  #tab-pedestal .rname span:last-child { text-align: right; }
+  #tab-pedestal .rbody { gap: clamp(5px, 2.4cqi, 14px); flex-wrap: wrap; }
+  #tab-pedestal .rwin { padding: 3px clamp(5px, 2.4cqi, 14px); }
+  #tab-pedestal .rwin small { font-size: clamp(.5rem, 2cqi, .65rem); }
+  #tab-pedestal .rwin b { font-size: clamp(.95rem, 5.8cqi, 1.8rem); white-space: nowrap; }
+  #tab-pedestal .xfer { font-size: clamp(.8rem, 3.4cqi, 1.1rem); padding: 4px clamp(5px, 2cqi, 10px); }
+  #tab-pedestal .radio .knob { width: clamp(28px, 9cqi, 52px); height: clamp(28px, 9cqi, 52px); }
+  #tab-pedestal .radio .knob.sm, #tab-pedestal .vk .knob { width: clamp(24px, 6.5cqi, 40px); height: clamp(24px, 6.5cqi, 40px); }
+  #tab-pedestal .knob.dual::before { inset: 22%; }
+  #tab-pedestal .btn, #tab-pedestal .toggle { font-size: clamp(.6rem, 2.5cqi, .8rem); padding: clamp(3px, 1.2cqi, 7px) clamp(4px, 1.8cqi, 10px); white-space: nowrap; }
+  #tab-pedestal .alamp { font-size: clamp(.58rem, 2.3cqi, .7rem); padding: 4px clamp(4px, 1.8cqi, 10px); }
+  #tab-pedestal .acp-row { gap: 16px; margin: 10px 0; }
+  #tab-pedestal .acp-row .lab, #tab-pedestal .vk { font-size: .72rem; }
+  @media (max-width: 900px) { .ped { grid-template-columns: 1fr; } .radios { grid-template-columns: 1fr; grid-template-rows: none; } }
+
+  /* ---- Instrutor: tela dividida em 2 espaços — mapa à esquerda, opções de simulação à direita ---- */
+  #tab-instrutor { padding: 8px 10px; }
+  .ins { grid-template-columns: 1fr 1fr; max-width: none; height: calc(100vh - var(--hdr-h, 3.5rem) - 6rem); gap: 14px; }
+  .map-card { display: flex; flex-direction: column; min-height: 0; }
+  .map-card .fake-map { flex: 1; height: auto; }
+  .ins-opts { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; align-content: start; overflow-y: auto; min-height: 0; }
+  #tab-instrutor .card h3 { font-size: 1.05rem; }
+  #tab-instrutor .card p, #tab-instrutor .card table, #tab-instrutor .card input, #tab-instrutor .card select, #tab-instrutor .card textarea { font-size: .9rem; }
+  #tab-instrutor .grid2 label { font-size: .82rem; }
+  @media (max-width: 1100px) { .ins { grid-template-columns: 1fr; height: auto; } .map-card .fake-map { height: 50vh; } .ins-opts { grid-template-columns: 1fr; } }
+
+  /* ---- Modo educativo avançado: barra lateral direita ---- */
+  :root { --edu-w: 0px; }
+  body.edu-on { --edu-w: clamp(360px, 26vw, 620px); padding-right: var(--edu-w); }
+  body.edu-on #tip { right: var(--edu-w); }
+  .edu-btn { background: #1d2a1f; color: #9fe0ad; border: 1px solid #2f5a37; border-radius: 6px; padding: 6px 12px; font-size: .8rem; cursor: pointer; }
+  .edu-btn[aria-pressed="true"] { background: #2f7a3e; color: #fff; border-color: #6fd384; box-shadow: 0 0 10px #36d15a66; }
+  #edu { display: none; position: fixed; top: 0; right: 0; bottom: 0; width: var(--edu-w); background: #101215; border-left: 2px solid #2f5a37; z-index: 20; flex-direction: column; }
+  body.edu-on #edu { display: flex; }
+  .edu-top { display: flex; gap: 8px; align-items: center; padding: 10px 14px; border-bottom: 1px solid #23272c; }
+  #edu-index { flex: 1; background: #0b0c0e; color: #ddd; border: 1px solid #333; border-radius: 4px; padding: 6px; font-size: .82rem; }
+  .edu-pin { font-size: .68rem; font-weight: 700; color: #111; background: var(--amber); padding: 3px 7px; border-radius: 3px; white-space: nowrap; }
+  #edu-body { flex: 1; overflow-y: auto; padding: 14px 18px 20px; font-size: .86rem; line-height: 1.5; color: #d6d6d6; }
+  #edu-body h2 { font-size: 1.2rem; margin: 0 0 4px; color: #fff; }
+  #edu-body .cat { display: inline-block; font-size: .66rem; letter-spacing: 1.5px; text-transform: uppercase; color: #9fe0ad; border: 1px solid #2f5a37; border-radius: 3px; padding: 1px 6px; margin-bottom: 10px; }
+  #edu-body h3 { font-size: .74rem; letter-spacing: 1.5px; text-transform: uppercase; color: var(--amber); margin: 18px 0 6px; border-bottom: 1px solid #2a2d31; padding-bottom: 3px; }
+  #edu-body p { margin: 0 0 8px; }
+  #edu-body .lead { font-size: .95rem; color: #fff; }
+  #edu-body table { width: 100%; border-collapse: collapse; font-size: .8rem; }
+  #edu-body td { border-bottom: 1px solid #22262b; padding: 5px 4px; vertical-align: top; }
+  #edu-body td:first-child { color: var(--dim); width: 38%; }
+  #edu-body code { color: #ffb12b; font-size: .78rem; word-break: break-all; }
+  .flow { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .flow div { background: #15181c; border: 1px solid #262a30; border-radius: 6px; padding: 8px 10px; font-size: .8rem; }
+  .flow b { display: block; font-size: .68rem; letter-spacing: 1px; margin-bottom: 4px; }
+  .flow .tx b { color: #ffb12b; } .flow .rx b { color: var(--cyan); }
+  .flow ul, #edu-body ul { margin: 0; padding-left: 18px; }
+  .timeline { list-style: none; padding: 0 !important; margin: 0; border-left: 2px solid #2f5a37; }
+  .timeline li { position: relative; padding: 0 0 8px 14px; }
+  .timeline li::before { content: ""; position: absolute; left: -6px; top: 6px; width: 10px; height: 10px; border-radius: 50%; background: #2f7a3e; }
+  .timeline .yr { color: #9fe0ad; font-weight: 700; margin-right: 6px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chips button { background: #1b2a33; color: #9fd8f0; border: 1px solid #2c4a5a; border-radius: 12px; padding: 3px 10px; font-size: .76rem; cursor: pointer; }
+  .chips button:hover { background: #264050; }
+  .edu-foot { margin: 0; padding: 8px 14px; font-size: .68rem; color: #777; border-top: 1px solid #23272c; }
+  body.edu-on [data-edu] { cursor: help; }
+  body.edu-on .edu-hl { outline: 2px solid #6fd384 !important; outline-offset: 2px; }
+  body.edu-on g.edu-hl rect { stroke: #6fd384; stroke-width: 1.5; }
+
+  /* ---- Radar e sensores ---- */
+  #tab-sensores { padding: 8px 10px; }
+  .sens-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 16px; max-width: none; margin: 0;
+    height: calc(100vh - var(--hdr-h, 3.5rem) - 6rem); padding: 12px 16px; }
+  .wx { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+  .wx-screen { position: relative; flex: 3; min-height: 0; background: radial-gradient(#06140b, #020604 75%); border: 4px solid #0b0c0d; border-radius: 14px; box-shadow: inset 0 0 30px #000, 0 0 0 2px #3a3e44; }
+  .wx-screen #wx-ovl { cursor: crosshair; }
+  .wx-screen canvas, .wx-prof canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .wx-prof { position: relative; flex: 1; min-height: 70px; background: #05080a; border: 2px solid #0b0c0d; border-radius: 6px; }
+  .wx-ctl { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: flex-end; background: #1b1d20; border: 1px solid #000; border-radius: 8px; padding: 8px 12px; }
+  .wx-grp { display: flex; flex-direction: column; gap: 4px; }
+  .wx-grp .lab { font-size: .62rem; letter-spacing: 1px; color: var(--dim); }
+  .wx-grp .lab b { color: #ffb12b; margin-left: 6px; }
+  .wx-grp .btns { display: flex; gap: 5px; align-items: center; }
+  .wx-grp .btn { cursor: pointer; }
+  .wx-slide { flex: 1; min-width: 140px; }
+  .wx-slide input { width: 100%; accent-color: var(--amber); }
+  .sens { display: flex; flex-direction: column; gap: 12px; min-height: 0; container-type: inline-size; }
+  .sens-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: 1fr; gap: 12px; }
+  @container (max-width: 760px) { .sens-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .unit { background: linear-gradient(#2e3136, #222428); border: 2px solid #0b0c0d; border-radius: 6px; padding: 8px 10px; min-height: 0; overflow: hidden; container-type: inline-size; display: flex; flex-direction: column; }
+  .uname { display: flex; justify-content: space-between; gap: 6px; font-size: clamp(.58rem, 4cqi, .8rem); letter-spacing: 1.5px; color: var(--dim); margin-bottom: 6px; }
+  .uname span:first-child { color: #ddd; font-weight: 700; }
+  .ubody { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px; align-items: center; justify-content: center; }
+  .ubody .sky { width: min(100%, 46cqi); flex: 0 1 auto; min-height: 0; }
+  .uf { width: 100%; display: flex; flex-direction: column; gap: 5px; }
+  .uf small { display: block; font-size: clamp(.5rem, 3.4cqi, .66rem); color: #888; letter-spacing: 1px; }
+  .uf b { font-family: Consolas, monospace; font-size: clamp(.78rem, 6.2cqi, 1.25rem); color: #ffb12b; text-shadow: 0 0 6px #ff9a0055; line-height: 1.15; }
+  .uf > div > b, .row2 > div { background: #000; border: 1px solid #444; border-radius: 3px; padding: 2px 6px; }
+  .uf > div:not(.row2) { background: #000; border: 1px solid #444; border-radius: 3px; padding: 2px 6px; }
+  .uf > div > b { background: none; border: 0; padding: 0; }
+  .row2 { display: flex; gap: 5px; flex-wrap: wrap; }
+  .row2 > div { flex: 1; }
+  .row2 > .alamp, .row2 > .btn { flex: 1; font-size: clamp(.5rem, 3.4cqi, .7rem); padding: 4px 2px; min-width: 0; }
+  .msu { display: flex; gap: 4px; width: 100%; }
+  .msu span { flex: 1; text-align: center; font-size: clamp(.5rem, 3.4cqi, .7rem); font-weight: 700; padding: 4px 2px; border-radius: 3px; background: #111; color: #777; border: 1px solid #333; }
+  .msu span.sel { background: #2b3a2e; color: #fff; border-color: #6fd384; }
+  .sky .sk-ring { fill: none; stroke: #2f4a3a; stroke-width: .8; } .sky .sk-lbl { fill: #6c8; font-size: 7px; }
+  .sky .sat { fill: var(--green); } .sky .sat-x { fill: #555; } .sky .sat-t { fill: #000; font-size: 4.5px; font-weight: 700; }
+  .sky .st { fill: #4cc8f0; } .sky .ac { fill: #ffb12b; } .sky .ln { stroke: #4cc8f0; stroke-width: .8; fill: none; } .sky .ln2 { stroke: #ffb12b; stroke-width: .8; stroke-dasharray: 2 2; fill: none; }
+  .fusion { flex: 0 0 auto; }
+  .fus-row { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; }
+  .fchip { font-size: clamp(.55rem, 1.6cqi, .76rem); font-weight: 700; padding: 4px 8px; border-radius: 3px; background: #15171a; color: #777; border: 1px solid #333; }
+  .fchip i { font-weight: 400; font-style: normal; color: #888; margin-left: 4px; }
+  .fchip.use { color: var(--green); border-color: #2f6a3c; } .fchip.ok { color: #ddd; }
+  .fus-row small { display: block; font-size: .62rem; color: #888; }
+  .fus-row b { font-family: Consolas, monospace; color: #ffb12b; }
+  .anp { flex: 1; min-width: 160px; }
+  .anp-bar { height: 8px; background: #111; border: 1px solid #444; border-radius: 4px; overflow: hidden; }
+  .anp-bar i { display: block; height: 100%; background: var(--green); }
+  @media (max-width: 1100px) { .sens-layout { grid-template-columns: 1fr; height: auto; } .wx { height: 80vh; } .sens-grid { grid-auto-rows: minmax(240px, auto); } }
+
+  /* ---- Botões do cabeçalho ---- */
+  .hdr-btn { background: #1b2630; color: #9fd8f0; border: 1px solid #2c4a5a; border-radius: 6px; padding: 6px 12px; font-size: .8rem; cursor: pointer; }
+  .hdr-btn[aria-pressed="true"] { background: #1f5f7a; color: #fff; border-color: #44c8f0; box-shadow: 0 0 10px #44c8f066; }
+
+  /* ---- Glass cockpit ---- */
+  body:not(.glass) .glass-only { display: none !important; }
+  body.glass .analog-only { display: none !important; }
+  #tab-principal { --gh: clamp(260px, min(calc(100vh - var(--hdr-h, 3.5rem) - 19rem), calc((100vw - var(--edu-w) - 170px) / 3.45 * 1.25)), 1000px); }
+  #tab-motores { --gh: clamp(260px, min(calc(100vh - var(--hdr-h, 3.5rem) - 10rem), calc((100vw - var(--edu-w) - 420px) / 2 * 1.25)), 1000px); }
+  .glass-main, .glass-eng { display: flex; justify-content: center; align-items: flex-start; gap: 14px; }
+  .gcol { display: flex; flex-direction: column; align-items: center; }
+  .gdisp { position: relative; height: var(--gh); aspect-ratio: 4 / 5; background: #000; border: 10px solid #17191c; border-radius: 10px; box-shadow: 0 0 0 2px #3a3e44, inset 0 0 24px #000; }
+  .gdisp.sm { height: calc(var(--gh) * .5); }
+  .gdisp svg, .gdisp canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .gdisp text { font-family: Arial, Helvetica, sans-serif; user-select: none; }
+  .bezel { display: flex; gap: 6px; justify-content: center; align-items: center; margin-top: 6px; flex-wrap: wrap; }
+  .bezel button { background: #2a2d32; color: #ccc; border: 1px solid #111; border-radius: 3px; font-size: .72rem; font-weight: 700; padding: 5px 9px; cursor: pointer; }
+  .bezel button.on { color: var(--cyan); border-color: #2c6f86; box-shadow: inset 0 -2px 0 #44c8f0; }
+  .blab { font-size: .66rem; letter-spacing: 1.5px; color: var(--dim); }
+  .gphys { gap: 14px; padding-top: 10px; }
+  .gphys .gear { flex-direction: column; }
+  .g-w { fill: #fff; } .g-c { fill: #44d4f4; } .g-g { fill: #3fe05a; } .g-m { fill: #f050f0; } .g-a { fill: #ffb020; } .g-r { fill: #ff3030; } .g-d { fill: #8a8f96; }
+  .gs-w { stroke: #fff; fill: none; } .gs-c { stroke: #44d4f4; fill: none; } .gs-g { stroke: #3fe05a; fill: none; } .gs-m { stroke: #f050f0; fill: none; } .gs-a { stroke: #ffb020; fill: none; } .gs-r { stroke: #ff3030; fill: none; } .gs-d { stroke: #555a60; fill: none; }
+
+  /* ---- Tutorial ---- */
+  #tut { position: fixed; right: calc(var(--edu-w) + 18px); bottom: 84px; width: min(460px, 42vw); background: #0f1a22; border: 2px solid #2c6f86; border-radius: 10px; z-index: 30; box-shadow: 0 10px 30px #000c; display: flex; flex-direction: column; max-height: 70vh; }
+  #tut[hidden] { display: none; }
+  .tut-head { display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: #15303e; border-radius: 8px 8px 0 0; cursor: move; user-select: none; }
+  .tut-head b { flex: 1; color: #fff; font-size: .9rem; }
+  .tut-head span { font-size: .72rem; color: #9fd8f0; }
+  .tut-head button { background: none; border: 0; color: #9fd8f0; font-size: 1rem; cursor: pointer; }
+  #tut-body { padding: 12px 14px; font-size: .88rem; line-height: 1.5; color: #dde; overflow-y: auto; }
+  #tut-body .wait { color: var(--amber); font-size: .78rem; margin-top: 8px; }
+  #tut-body .done { color: var(--green); font-weight: 700; margin-top: 8px; }
+  #tut-body kbd { background: #2a2d32; border: 1px solid #555; border-radius: 3px; padding: 0 5px; font-family: Consolas, monospace; color: #fff; }
+  .tut-foot { display: flex; gap: 8px; justify-content: flex-end; padding: 8px 12px 12px; }
+  .tut-foot button, .tut-lesson { background: #22303a; color: #dde; border: 1px solid #2c4a5a; border-radius: 5px; padding: 6px 12px; font-size: .8rem; cursor: pointer; }
+  .tut-foot button.pri { background: #1f6f8a; color: #fff; border-color: #44c8f0; }
+  .tut-foot button:disabled { opacity: .4; cursor: default; }
+  .tut-list { display: flex; flex-direction: column; gap: 6px; }
+  .tut-lesson { display: flex; justify-content: space-between; align-items: center; text-align: left; }
+  .tut-lesson small { color: #8ab; } .tut-lesson.soon { opacity: .45; cursor: default; } .tut-lesson .ok { color: var(--green); font-weight: 700; }
+  .tut-hl { outline: 3px solid #44c8f0 !important; outline-offset: 3px; animation: tutpulse 1.2s ease-in-out infinite; }
+  @keyframes tutpulse { 50% { outline-color: #44c8f033; } }
+  .keys span.ex.lit { background: linear-gradient(#2f7a3e, #1f5a2c); color: #fff; box-shadow: 0 0 10px #36d15a88; }
+  .knob.dual, .xfer, .keys span, .alpha span, .lsk span { cursor: pointer; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Painel analógico avançado — protótipo estático</h1>
+  <span class="badge">SEM SIMULAÇÃO · valores ilustrativos (aproximação ILS, 2.000 ft)</span>
+  <button id="glass-toggle" class="hdr-btn" aria-pressed="false" title="Alterna entre a cabine analógica e a cabine glass (telas)">Cabine: analógica</button>
+  <button id="tut-toggle" class="hdr-btn" aria-pressed="false" title="Atividades guiadas para se familiarizar com os sistemas">Tutorial</button>
+  <button id="edu-toggle" class="edu-btn" aria-pressed="false" title="Mostra uma barra lateral com explicações detalhadas do que estiver sob o mouse">Modo educativo avançado</button>
+  <nav>
+    <button class="active" data-tab="principal">Painel principal</button>
+    <button data-tab="motores">Motores e sistemas</button>
+    <button data-tab="pedestal">Pedestal</button>
+    <button data-tab="sensores">Radar e sensores</button>
+    <button data-tab="instrutor">Instrutor</button>
+  </nav>
+</header>
+
+<!-- ===================== PAINEL PRINCIPAL ===================== -->
+<section class="tab active" id="tab-principal">
+  <div class="panel">
+    <div class="fgp">
+      <div class="fgp-sec" data-tip="<b>CRS 1</b> — Seleciona o curso do NAV 1 (radial do VOR ou rumo do localizador). Gira a seta amarela do HSI do lado do comandante.">
+        <span class="lab">CRS 1</span><span class="seg">095</span><span class="knob"></span></div>
+      <div class="fgp-sec" data-tip="<b>FD</b> — Liga/desliga o diretor de voo (barras magenta no ADI). Com FD ligado e AP desligado, você pilota seguindo as barras.">
+        <span class="lab">FD</span><span class="toggle">ON</span></div>
+      <div class="fgp-sec" data-tip="<b>HDG</b> — Janela e botão do rumo selecionado (move o 'bug' laranja do HSI). O botão HDG ativa o modo de manter esse rumo.">
+        <span class="lab">HDG</span><span class="seg">095</span><span class="knob"></span></div>
+      <div class="fgp-sec" data-tip="<b>Modos laterais</b> — HDG: segue o rumo selecionado. NAV: intercepta e segue a radial do VOR. APP: aproximação (localizador + rampa de planeio). BC: rumo reverso do localizador. Luz verde = modo ativo.">
+        <span class="lab">MODOS LATERAIS</span>
+        <div class="btns"><span class="btn">HDG</span><span class="btn">NAV</span><span class="btn on">APP</span><span class="btn">BC</span></div></div>
+      <div class="fgp-sec" data-tip="<b>IAS</b> — Velocidade indicada a manter (modo IAS: o piloto automático controla a velocidade pela arfagem, em subida/descida).">
+        <span class="lab">IAS</span><span class="seg">160</span><div class="btns"><span class="knob sm"></span><span class="btn">IAS</span></div></div>
+      <div class="fgp-sec" data-tip="<b>ALT</b> — Altitude pré-selecionada (alvo). Na aproximação, coloca-se a altitude de arremetida. O botão ALT mantém a altitude atual.">
+        <span class="lab">ALT</span><span class="seg">3000</span><div class="btns"><span class="knob sm"></span><span class="btn">ALT</span></div></div>
+      <div class="fgp-sec" data-tip="<b>VS</b> — Razão vertical a manter, ajustada pela roda. Em APP a rampa do ILS comanda a descida, então a janela fica em branco.">
+        <span class="lab">VS</span><span class="seg">----</span><div class="btns"><span class="knob sm"></span><span class="btn">VS</span></div></div>
+      <div class="fgp-sec" data-tip="<b>LNAV</b> — Navegação lateral pelo FMS: o piloto automático segue a rota programada no CDU (aba Pedestal).">
+        <span class="lab">FMS</span><span class="btn">LNAV</span></div>
+      <div class="fgp-sec" data-tip="<b>AP / YD</b> — AP liga o piloto automático (que passa a seguir os modos). YD é o amortecedor de guinada, que coordena as curvas e reduz o 'balanço' da cauda.">
+        <span class="lab">AP / YD</span><div class="btns"><span class="btn on">AP</span><span class="btn on">YD</span></div></div>
+      <div class="fgp-sec" data-tip="<b>CRS 2</b> — Curso do NAV 2, usado no HSI do lado do copiloto.">
+        <span class="lab">CRS 2</span><span class="seg">095</span><span class="knob"></span></div>
+    </div>
+
+    <div class="annun analog-only" data-tip="<b>Anunciador de modos do diretor de voo</b> — Mostra o que o FD/AP está fazendo agora: modo lateral (LOC), vertical (GS) e estado do AP. Verde = capturado/ativo; branco = armado (aguardando captura).">
+      <span class="alamp g">AP</span><span class="alamp g">YD</span><span class="alamp g">LOC</span><span class="alamp g">GS</span><span class="alamp">ALT</span><span class="alamp">VS</span><span class="alamp">IAS</span><span class="alamp">LNAV</span>
+    </div>
+
+    <div class="glass-main glass-only">
+      <div class="gcol"><div class="gdisp sm" data-edu="standby"><svg id="g-isi" viewBox="0 0 200 250"></svg></div><div class="bezel"><span class="blab">RESERVA INTEGRADA</span></div></div>
+      <div class="gcol"><div class="gdisp" data-edu="pfd"><svg id="g-pfd" viewBox="0 0 400 500"></svg></div>
+        <div class="bezel" id="pfd-bezel"><span class="blab">FONTE NAV</span><button data-src="NAV1" class="on">NAV 1</button><button data-src="NAV2">NAV 2</button><button data-src="FMS">FMS</button></div></div>
+      <div class="gcol"><div class="gdisp" data-edu="nd"><canvas id="g-nd-wx"></canvas><svg id="g-nd" viewBox="0 0 400 500"></svg></div>
+        <div class="bezel" id="nd-bezel"><button data-p="map" class="on">MAPA</button><button data-p="sens">SENSORES</button><button data-t="wx" class="on">WX</button><button data-t="tfc" class="on">TFC</button><button data-r="-1">RNG −</button><button data-r="1">RNG +</button></div></div>
+      <div class="gcol"><div class="gdisp" data-edu="eicas"><svg id="g-eicas" viewBox="0 0 400 500"></svg></div><div class="bezel"><span class="blab">EICAS</span></div></div>
+    </div>
+    <div class="main-layout analog-only">
+      <div class="side side-left">
+        <p class="section-title">INSTRUMENTOS DE RESERVA (independentes dos sistemas principais)</p>
+        <div class="sb-grid">
+          <figure class="inst small" id="sb-asi" data-tip="<b>Velocímetro de reserva</b> — Pneumático, ligado direto ao pitot/estática. Usado para comparação ou se os instrumentos principais falharem."><figcaption>Velocidade</figcaption></figure>
+          <figure class="inst small" id="sb-adi" data-tip="<b>Horizonte de reserva</b> — Giroscópio independente com bateria própria."><figcaption>Atitude</figcaption></figure>
+          <figure class="inst small" id="sb-alt" data-tip="<b>Altímetro de reserva</b> — Pneumático, com ajuste de QNH próprio."><figcaption>Altitude</figcaption></figure>
+          <figure class="inst small" id="compass" data-tip="<b>Bússola magnética</b> — Não depende de eletricidade. Sofre erros em curvas e acelerações, por isso só é lida em voo reto e nivelado."><figcaption>Bússola</figcaption></figure>
+        </div>
+      </div>
+      <div class="center-grid">
+        <figure class="inst big" id="asi" data-tip="<b>Velocímetro com Mach</b> — Ponteiro: velocidade indicada (kt). Janela: número Mach. Ponteiro listrado vermelho/branco: velocidade máxima (Vmo/Mmo), que recua com a altitude. Triângulos laranja na borda: marcadores de velocidades de referência (ex.: Vref)."><figcaption>Velocímetro / Mach</figcaption></figure>
+        <figure class="inst big" id="adi" data-tip="<b>ADI</b> — Horizonte artificial com diretor de voo. Barras magenta: comando do FD (coloque o símbolo laranja nelas). Escala inferior: desvio do localizador; escala direita: desvio da rampa de planeio (diamante verde). Bola: derrapagem. Luz DH acende ao atingir a altura de decisão."><figcaption>ADI (atitude + diretor de voo)</figcaption></figure>
+        <figure class="inst big" id="alt" data-tip="<b>Altímetro servo</b> — Contador de tambor mostra a altitude (milhares grandes, centenas menores); o ponteiro dá uma volta a cada 1.000 ft. Janela inferior: ajuste do altímetro (QNH), alternável entre hPa e inHg pelo botão."><figcaption>Altímetro (servo)</figcaption></figure>
+        <figure class="inst big" id="rmi" data-tip="<b>RMI</b> — Rosa dos ventos segue o rumo (como o HSI). Ponteiro 1 (verde, fino) e ponteiro 2 (amarelo, duplo) apontam para as estações sintonizadas; cada um pode ser comutado entre VOR e ADF. A ponta indica a marcação magnética PARA a estação; a cauda indica a radial em que você está."><figcaption>RMI (indicador radiomagnético)</figcaption></figure>
+        <figure class="inst big" id="hsi" data-tip="<b>HSI</b> — Rosa giratória mostra o rumo. Seta amarela: curso selecionado; barra central: desvio lateral do curso (cada ponto = 2° no VOR, ~0,5° no LOC). Triângulo branco: TO/FROM. Bug laranja: rumo selecionado. Escala direita: rampa de planeio. Janelas: distância DME, curso, fonte (NAV1/NAV2/FMS) e velocidade no solo."><figcaption>HSI (situação horizontal)</figcaption></figure>
+        <figure class="inst big" id="ivsi" data-tip="<b>IVSI</b> — Variômetro instantâneo: razão de subida/descida em milhares de ft/min. Escala não linear (mais precisão perto de zero). 'Instantâneo' porque usa acelerômetros e não tem o atraso do variômetro comum."><figcaption>IVSI (velocidade vertical)</figcaption></figure>
+      </div>
+      <div class="side side-right">
+        <div class="mkr" data-tip="<b>Marcadores (MB)</b> — Acendem ao sobrevoar os rádio-faróis do ILS: O (azul, externo, ~4–7 NM), M (âmbar, médio), I (branco, interno). Cada um tem um tom de áudio próprio, ouvido via painel de áudio (MKR)."><div class="om lit">O</div><div class="mm">M</div><div class="im">I</div></div>
+        <figure class="inst med" id="ra" data-tip="<b>Rádio-altímetro</b> — Altura real sobre o terreno (não sobre o nível do mar), de 0 a 2.500 ft. O marcador laranja é a altura de decisão (DH) ajustada pelo piloto."><figcaption>Rádio-altímetro</figcaption></figure>
+        <figure class="inst med" id="clock" data-tip="<b>Relógio</b> — Hora UTC. Em aviões dessa geração inclui cronômetro (ponteiro de segundos) para cronometrar procedimentos e esperas."><figcaption>Relógio (UTC)</figcaption></figure>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== MOTORES E SISTEMAS ===================== -->
+<section class="tab" id="tab-motores">
+  <div class="panel">
+    <div class="glass-eng glass-only">
+      <div class="gcol"><div class="gdisp" data-edu="eicas"><svg id="g-eicas2" viewBox="0 0 400 500"></svg></div><div class="bezel"><span class="blab">EICAS — MOTORES</span></div></div>
+      <div class="gcol"><div class="gdisp" data-edu="sinoticos"><svg id="g-syn" viewBox="0 0 400 500"></svg></div>
+        <div class="bezel" id="syn-bezel"><button data-s="fuel" class="on">COMB</button><button data-s="elec">ELÉTR</button><button data-s="hyd">HIDR</button><button data-s="stat">STATUS</button></div></div>
+      <div class="gcol gphys">
+        <p class="section-title">CONTROLES FÍSICOS</p>
+        <div class="master"><div class="mw">ALERTA GERAL</div><div class="mc">ATENÇÃO GERAL</div></div>
+        <div class="gear" data-tip="<b>Trem de pouso</b> — Mesmo em cabines glass, a alavanca e as luzes do trem continuam físicas."><div class="lever"></div>
+          <div class="gl-grid"><span></span><div class="gl">NARIZ</div><span></span><div class="gl">ESQ</div><span></span><div class="gl">DIR</div></div></div>
+      </div>
+    </div>
+    <div class="eng-layout analog-only">
+      <div>
+        <p class="section-title">MOTORES</p>
+        <div class="eng-grid">
+          <span></span><span class="hd">MOTOR 1</span><span class="hd">MOTOR 2</span>
+          <span class="rl">N1</span>
+          <figure class="inst small" id="n1-1" data-tip="<b>N1</b> — Rotação do fan/compressor de baixa (% do máximo). É o principal indicador de empuxo do motor a jato."></figure>
+          <figure class="inst small" id="n1-2" data-tip="<b>N1</b> — Rotação do fan/compressor de baixa do motor 2."></figure>
+          <span class="rl">EGT</span>
+          <figure class="inst small" id="egt-1" data-tip="<b>EGT</b> — Temperatura dos gases de escape (°C). Limite de linha vermelha protege a turbina."></figure>
+          <figure class="inst small" id="egt-2" data-tip="<b>EGT</b> — Temperatura dos gases de escape do motor 2."></figure>
+          <span class="rl">N2</span>
+          <figure class="inst small" id="n2-1" data-tip="<b>N2</b> — Rotação do compressor de alta (%). Importante na partida e para verificar o motor."></figure>
+          <figure class="inst small" id="n2-2" data-tip="<b>N2</b> — Rotação do compressor de alta do motor 2."></figure>
+          <span class="rl">FLUXO</span>
+          <figure class="inst small" id="ff-1" data-tip="<b>Fluxo de combustível</b> — Consumo instantâneo do motor em kg/h."></figure>
+          <figure class="inst small" id="ff-2" data-tip="<b>Fluxo de combustível</b> — Consumo instantâneo do motor 2 em kg/h."></figure>
+        </div>
+      </div>
+      <div>
+        <p class="section-title">ÓLEO E VIBRAÇÃO (ponteiros 1 e 2)</p>
+        <div class="oil-grid">
+          <figure class="inst small" id="oilp" data-tip="<b>Pressão do óleo</b> — Dois ponteiros, um por motor (marcados 1 e 2). Pressão baixa aciona alerta."><figcaption>Pressão óleo</figcaption></figure>
+          <figure class="inst small" id="oilt" data-tip="<b>Temperatura do óleo</b> — Um ponteiro por motor."><figcaption>Temp. óleo</figcaption></figure>
+          <figure class="inst small" id="oilq" data-tip="<b>Quantidade de óleo</b> — Em quartos (qt). Queda contínua em voo indica vazamento."><figcaption>Qtd. óleo</figcaption></figure>
+          <figure class="inst small" id="vib" data-tip="<b>Vibração</b> — Nível de vibração de cada motor (unidades relativas). Valores altos indicam dano ou desbalanceamento."><figcaption>Vibração</figcaption></figure>
+        </div>
+        <p class="section-title" style="margin-top:14px">COMBUSTÍVEL</p>
+        <div class="row">
+          <figure class="inst small" id="fq-l" data-tip="<b>Tanque esquerdo</b> — Quantidade em kg."><figcaption>Esquerdo</figcaption></figure>
+          <figure class="inst small" id="fq-c" data-tip="<b>Tanque central</b> — Quantidade em kg. Normalmente consumido primeiro."><figcaption>Central</figcaption></figure>
+          <figure class="inst small" id="fq-r" data-tip="<b>Tanque direito</b> — Quantidade em kg."><figcaption>Direito</figcaption></figure>
+        </div>
+      </div>
+      <div class="col">
+        <p class="section-title">ALERTAS</p>
+        <div class="master">
+          <div class="mw" data-tip="<b>MASTER WARNING</b> — Pisca vermelho em situações que exigem ação imediata (fogo, estol, sobrevelocidade). Pressionar para silenciar.">ALERTA GERAL</div>
+          <div class="mc" data-tip="<b>MASTER CAUTION</b> — Âmbar: algo exige atenção, mas não ação imediata. A causa aparece no painel abaixo.">ATENÇÃO GERAL</div>
+        </div>
+        <div class="warn-grid" data-tip="<b>Painel de alertas</b> — Cada lâmpada identifica a causa de um alerta. Apagadas = tudo normal.">
+          <span class="wl">FOGO MOT 1</span><span class="wl">FOGO MOT 2</span><span class="wl">ESTOL</span><span class="wl">SOBREVELOC</span>
+          <span class="wl">P ÓLEO 1</span><span class="wl">P ÓLEO 2</span><span class="wl">COMB BAIXO</span><span class="wl">TREM</span>
+          <span class="wl">GERADOR 1</span><span class="wl">GERADOR 2</span><span class="wl">HIDRÁULICO</span><span class="wl">ALT CABINE</span>
+        </div>
+        <div class="gear-flaps">
+          <div class="gear" data-tip="<b>Trem de pouso</b> — Três luzes verdes = trem embaixo e travado. Vermelho = em trânsito ou discordância com a alavanca. Apagado = recolhido.">
+            <div class="lever"></div>
+            <div class="gl-grid">
+              <span></span><div class="gl">NARIZ</div><span></span><div class="gl">ESQ</div><span></span><div class="gl">DIR</div>
+            </div>
+          </div>
+          <figure class="inst small" id="flaps" data-tip="<b>Flaps</b> — Posição dos flaps em graus. Mais flap = menor velocidade de estol e mais arrasto."><figcaption>Flaps</figcaption></figure>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== PEDESTAL ===================== -->
+<section class="tab" id="tab-pedestal">
+  <div class="panel ped">
+    <div class="cdu" data-tip="<b>CDU do FMS</b> — Unidade de controle e display do sistema de gerenciamento de voo. Você digita no 'bloco de rascunho' (última linha) e insere o dado na linha desejada com as teclas laterais (LSK). EXEC confirma alterações de rota.">
+      <div class="cdu-main">
+        <div class="lsk"><span data-tip="<b>LSK esquerda</b> — Insere o conteúdo do bloco de rascunho na linha ao lado, ou copia a linha para o rascunho."></span><span></span><span></span><span></span><span></span><span></span></div>
+<div class="screen">      <span class="c">PROGRESSO</span>       1/2
+<span class="s"> ÚLTIMO  ALT    HORA  COMB</span>
+ -----   -----  ----z ----
+<span class="s"> PRÓXIMO DIST   ETA   COMB</span>
+ <span class="m">-----</span>   ---    ----z ----
+<span class="s"> DESTINO DIST   ETA   COMB</span>
+ ----    ---    ----z ----
+<span class="s"> VENTO          VEL SOLO</span>
+ ---°/--KT        152KT
+<span class="s"> NAV 1           NAV 2</span>
+ ---.--          ---.--
+------------------------
+<span class="s">  dados reais: fase 5</span>
+</div>
+        <div class="lsk"><span data-tip="<b>LSK direita</b> — Mesma função, para os campos do lado direito."></span><span></span><span></span><span></span><span></span><span></span></div>
+      </div>
+      <div class="keys">
+        <span class="fn" data-tip="<b>INIT</b> — Inicialização: identificação, posição inicial, combustível e pesos.">INIT</span>
+        <span class="fn" data-tip="<b>RTE</b> — Rota: origem, destino, aerovias e fixos.">RTE</span>
+        <span class="fn" data-tip="<b>LEGS</b> — Lista de pernas da rota, com rumos e distâncias; permite alterar a sequência.">LEGS</span>
+        <span class="fn" data-tip="<b>PROG</b> — Progresso: próximo fixo, distância, hora estimada e combustível previsto.">PROG</span>
+        <span class="fn" data-tip="<b>DIR</b> — Direto: voar direto para qualquer fixo da rota ou digitado.">DIR</span>
+        <span class="fn" data-tip="<b>NAV RAD</b> — Rádios de navegação: mostra/ajusta as frequências e a sintonia automática pelo FMS.">NAV RAD</span>
+        <span class="fn" data-tip="<b>PERF</b> — Performance: velocidades e altitudes de cruzeiro.">PERF</span>
+        <span class="fn" data-tip="<b>MENU</b> — Menu geral do FMS.">MENU</span>
+        <span data-tip="<b>PREV / NEXT</b> — Troca entre as páginas de uma mesma função (1/2, 2/2…).">PREV</span>
+        <span data-tip="<b>PREV / NEXT</b> — Troca entre as páginas de uma mesma função.">NEXT</span>
+        <span data-tip="<b>CLR</b> — Apaga o bloco de rascunho, um caractere por vez.">CLR</span>
+        <span class="ex" data-tip="<b>EXEC</b> — Confirma (executa) uma alteração de rota. Até lá ela fica 'provisória'.">EXEC</span>
+      </div>
+      <div class="alpha" data-tip="<b>Teclado</b> — Números e letras para digitar fixos, frequências, altitudes etc. no bloco de rascunho.">
+        <span>1</span><span>2</span><span>3</span><i></i><span>A</span><span>B</span><span>C</span><span>D</span><span>E</span>
+        <span>4</span><span>5</span><span>6</span><i></i><span>F</span><span>G</span><span>H</span><span>I</span><span>J</span>
+        <span>7</span><span>8</span><span>9</span><i></i><span>K</span><span>L</span><span>M</span><span>N</span><span>O</span>
+        <span>.</span><span>0</span><span>±</span><i></i><span>P</span><span>Q</span><span>R</span><span>S</span><span>T</span>
+        <span></span><span></span><span></span><i></i><span>U</span><span>V</span><span>W</span><span>X</span><span>Y</span>
+      </div>
+    </div>
+
+    <div class="radios">
+      <div class="radio" data-tip="<b>VHF COM 1</b> — É AQUI que se ajusta a frequência de comunicação. O botão duplo (externo = MHz, interno = kHz) altera a janela STBY (reserva); a tecla ⇄ troca STBY com ATIVA. Só a ATIVA transmite e recebe.">
+        <div class="rname"><span>VHF COM 1</span><span>118.000–136.975</span></div>
+        <div class="rbody"><div class="rwin"><small>ATIVA</small><b>121.500</b></div><span class="xfer">⇄</span><div class="rwin stby"><small>STBY</small><b>118.700</b></div><span class="sp"></span><span class="knob dual"></span></div></div>
+      <div class="radio" data-tip="<b>VHF COM 2</b> — Segundo rádio de comunicação, normalmente usado para ouvir o ATIS ou falar com a companhia enquanto o COM 1 fica no controle.">
+        <div class="rname"><span>VHF COM 2</span><span>118.000–136.975</span></div>
+        <div class="rbody"><div class="rwin"><small>ATIVA</small><b>127.800</b></div><span class="xfer">⇄</span><div class="rwin stby"><small>STBY</small><b>132.450</b></div><span class="sp"></span><span class="knob dual"></span></div></div>
+      <div class="radio" data-tip="<b>VHF NAV 1</b> — Sintoniza VOR ou ILS (108.00–117.95). O DME é sintonizado junto. A estação sintonizada alimenta o HSI 1 e o ponteiro do RMI. Para conferir a estação, ouve-se a identificação em Morse pelo painel de áudio (NAV 1).">
+        <div class="rname"><span>VHF NAV 1</span><span>VOR / ILS / DME</span></div>
+        <div class="rbody"><div class="rwin"><small>ATIVA</small><b>110.30</b></div><span class="xfer">⇄</span><div class="rwin stby"><small>STBY</small><b>113.50</b></div><span class="sp"></span><span class="knob dual"></span></div></div>
+      <div class="radio" data-tip="<b>VHF NAV 2</b> — Segundo receptor VOR/ILS, normalmente para o HSI do copiloto e o ponteiro 2 do RMI.">
+        <div class="rname"><span>VHF NAV 2</span><span>VOR / ILS / DME</span></div>
+        <div class="rbody"><div class="rwin"><small>ATIVA</small><b>116.10</b></div><span class="xfer">⇄</span><div class="rwin stby"><small>STBY</small><b>108.90</b></div><span class="sp"></span><span class="knob dual"></span></div></div>
+      <div class="radio" data-tip="<b>ADF 1</b> — Sintoniza um NDB (190–1750 kHz); o ponteiro do RMI comutado em ADF aponta para ele. Modos: ANT (só áudio, melhor recepção), ADF (aponta a estação), BFO (para ouvir identificações em onda contínua).">
+        <div class="rname"><span>ADF 1</span><span>190–1750 kHz</span></div>
+        <div class="rbody"><div class="rwin"><small>ATIVA</small><b>0380</b></div><span class="xfer">⇄</span><div class="rwin stby"><small>STBY</small><b>0290</b></div><span class="sp"></span><span class="toggle">ANT · <b>ADF</b> · BFO</span><span class="knob dual"></span></div></div>
+      <div class="radio" data-tip="<b>ADF 2</b> — Segundo receptor ADF.">
+        <div class="rname"><span>ADF 2</span><span>190–1750 kHz</span></div>
+        <div class="rbody"><div class="rwin"><small>ATIVA</small><b>0260</b></div><span class="xfer">⇄</span><div class="rwin stby"><small>STBY</small><b>0415</b></div><span class="sp"></span><span class="toggle">ANT · <b>ADF</b> · BFO</span><span class="knob dual"></span></div></div>
+      <div class="radio" data-tip="<b>HF</b> — Comunicação de longa distância (2–30 MHz), usada sobre oceano e regiões remotas onde o VHF não alcança. Modos USB/LSB/AM; RF SENS ajusta a sensibilidade. A luz SELCAL acende quando o controle 'chama' a aeronave pelo código dela.">
+        <div class="rname"><span>HF 1</span><span>2.000–29.999 MHz</span></div>
+        <div class="rbody"><div class="rwin"><small>FREQ</small><b>08.855</b></div><span class="toggle"><b>USB</b> · LSB · AM</span><span class="sp"></span><span class="vk"><span class="knob sm"></span>RF SENS</span><span class="alamp" style="min-width:auto">SELCAL</span><span class="knob dual"></span></div></div>
+      <div class="radio" data-tip="<b>Transponder</b> — Responde ao radar do controle com o código de 4 dígitos (0–7 cada) e, em ALT, com a altitude-pressão. IDENT destaca a aeronave na tela do controlador quando solicitado.">
+        <div class="rname"><span>TRANSPONDER</span><span>CÓDIGO / MODO</span></div>
+        <div class="rbody"><div class="rwin"><small>CÓDIGO</small><b>2000</b></div><span class="toggle">STBY · ON · <b>ALT</b></span><span class="btn">IDENT</span><span class="sp"></span><span class="alamp g" style="min-width:auto">RPLY</span></div></div>
+      <div class="radio" data-tip="<b>SATCOM</b> — Comunicação por satélite (voz e dados) onde o VHF não alcança. A rede pode ser geoestacionária (GEO) ou de órbita baixa (LEO). Ative o modo educativo avançado para detalhes.">
+        <div class="rname"><span>SATCOM</span><span>VOZ / DADOS · BANDA L</span></div>
+        <div class="rbody"><div class="rwin"><small>REDE</small><b>LEO</b></div><span class="toggle">GEO · <b>LEO</b> · AUTO</span><span class="sp"></span><span class="alamp g" style="min-width:auto">LOG ON</span><span class="btn">CALL</span></div></div>
+      <div class="radio" data-tip="<b>DATALINK / CPDLC</b> — Mensagens de texto com o controle de tráfego (autorizações, pedidos) e relatórios automáticos de posição (ADS-C). Ative o modo educativo avançado para detalhes.">
+        <div class="rname"><span>DATALINK</span><span>CPDLC · ADS-C</span></div>
+        <div class="rbody"><div class="rwin"><small>ATC</small><b>OCEÂNICO</b></div><span class="sp"></span><span class="alamp g" style="min-width:auto">ADS-C</span><span class="alamp a" style="min-width:auto">MSG ATC</span><span class="btn">WILCO</span></div></div>
+
+      <div class="radio acp" data-tip="<b>Painel de áudio (ACP)</b> — NÃO ajusta frequências. Ele escolhe ONDE você fala (linha TRANSMITIR — só um por vez) e O QUE você ouve (linha OUVIR — vários ao mesmo tempo, cada um com seu volume).">
+        <div class="rname"><span>PAINEL DE ÁUDIO</span><span>ACP</span></div>
+        <div class="acp-row"><span class="lab">TRANSMITIR (seleciona o microfone — um por vez)</span>
+          <span class="btn on" data-tip="<b>MIC VHF 1</b> — Selecionado: ao apertar o PTT você fala no COM 1 (frequência ATIVA do COM 1). Selecionar o microfone também liga a escuta desse rádio.">VHF 1</span>
+          <span class="btn" data-tip="<b>MIC VHF 2</b> — Transmite pelo COM 2.">VHF 2</span>
+          <span class="btn" data-tip="<b>MIC HF</b> — Transmite pelo HF.">HF</span>
+          <span class="btn" data-tip="<b>INT</b> — Interfone entre tripulantes (não sai pelo rádio).">INT</span>
+          <span class="btn" data-tip="<b>PA</b> — Fonia para a cabine de passageiros.">PA</span>
+        </div>
+        <div class="acp-row"><span class="lab">OUVIR (puxar = liga · girar = volume)</span>
+          <span class="vk" data-tip="<b>Escuta VHF 1</b> — Ligada."><span class="knob on"></span>VHF 1</span>
+          <span class="vk" data-tip="<b>Escuta VHF 2</b> — Ligada (ex.: ouvindo o ATIS)."><span class="knob on"></span>VHF 2</span>
+          <span class="vk" data-tip="<b>Escuta HF</b> — Desligada."><span class="knob"></span>HF</span>
+          <span class="vk" data-tip="<b>Escuta NAV 1</b> — Ligada para ouvir a identificação Morse do ILS/VOR sintonizado."><span class="knob on"></span>NAV 1</span>
+          <span class="vk" data-tip="<b>Escuta NAV 2</b>"><span class="knob"></span>NAV 2</span>
+          <span class="vk" data-tip="<b>Escuta ADF 1</b> — Identificação do NDB."><span class="knob"></span>ADF 1</span>
+          <span class="vk" data-tip="<b>Escuta ADF 2</b>"><span class="knob"></span>ADF 2</span>
+          <span class="vk" data-tip="<b>Escuta MKR</b> — Tons dos marcadores do ILS."><span class="knob on"></span>MKR</span>
+          <span class="sp" style="flex:1"></span>
+          <span class="vk" data-tip="<b>Filtro</b> — VOZ: filtra os tons de identificação; IDENT: só a identificação; AMBOS: tudo."><span class="toggle">VOZ · <b>AMBOS</b> · IDENT</span>FILTRO</span>
+          <span class="vk" data-tip="<b>RT / IC</b> — Chave do microfone: RT transmite pelo rádio selecionado; IC fala no interfone."><span class="toggle"><b>RT</b> · IC</span>PTT</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== RADAR E SENSORES ===================== -->
+<section class="tab" id="tab-sensores">
+  <div class="panel sens-layout">
+    <!-- Radar meteorológico (interativo, dados de exemplo) -->
+    <div class="wx" data-edu="radar-meteo" data-tip="<b>Radar meteorológico</b> — Mostra a chuva à frente (setor de 120°). Cores: verde fraca, amarelo moderada, vermelho forte, magenta muito forte. Ajuste ALCANCE, TILT (inclinação da antena) e GANHO. Dados de exemplo.">
+      <div class="wx-screen"><canvas id="wx-img"></canvas><canvas id="wx-ovl"></canvas></div>
+      <div class="wx-prof"><canvas id="wx-prof"></canvas></div>
+      <div class="wx-ctl">
+        <div class="wx-grp"><span class="lab">MODO</span><div class="btns" id="wx-mode">
+          <span class="btn" data-v="STBY">STBY</span><span class="btn on" data-v="WX">WX</span><span class="btn" data-v="TURB">TURB</span><span class="btn" data-v="MAP">MAP</span><span class="btn" data-v="TEST">TEST</span></div></div>
+        <div class="wx-grp"><span class="lab">ALCANCE (NM)</span><div class="btns"><span class="btn" id="wx-rng-dn">▼</span><span class="seg" id="wx-rng">40</span><span class="btn" id="wx-rng-up">▲</span></div></div>
+        <div class="wx-grp wx-slide"><span class="lab">TILT <b id="wx-tilt-v">+2,0° ↑</b></span><input type="range" id="wx-tilt" min="-15" max="15" step="0.5" value="2"></div>
+        <div class="wx-grp wx-slide"><span class="lab">GANHO <b id="wx-gain-v">CAL</b></span><input type="range" id="wx-gain" min="-10" max="10" step="1" value="0"></div>
+      </div>
+    </div>
+
+    <!-- Sensores de navegação -->
+    <div class="sens">
+      <div class="sens-grid">
+        <div class="unit" data-edu="gnss" data-tip="<b>GPS</b> — Posição por satélites. Mostra quantos satélites estão em uso, a qualidade da geometria (HDOP) e se a integridade está garantida (RAIM).">
+          <div class="uname"><span>GPS</span><span>GNSS · L1</span></div>
+          <div class="ubody"><svg class="sky" id="gps-sky" viewBox="0 0 100 100"></svg>
+            <div class="uf"><div><small>POSIÇÃO</small><b>S 15°47,2′<br>W 047°55,8′</b></div>
+              <div class="row2"><div><small>SATS</small><b>9 / 8</b></div><div><small>HDOP</small><b>0,9</b></div></div>
+              <div class="row2"><span class="alamp g">RAIM</span><span class="alamp">SBAS</span></div></div></div>
+        </div>
+        <div class="unit" data-edu="irs" data-tip="<b>Inercial (IRS)</b> — Calcula posição, velocidade e atitude só com giroscópios e acelerômetros, sem sinais externos. Precisa de ~10 min parado para alinhar; o erro cresce com o tempo.">
+          <div class="uname"><span>INERCIAL</span><span>IRS 1</span></div>
+          <div class="ubody"><div class="msu"><span>OFF</span><span>ALIGN</span><span class="sel">NAV</span><span>ATT</span></div>
+            <div class="uf"><div><small>POSIÇÃO</small><b>S 15°47,5′<br>W 047°55,3′</b></div>
+              <div class="row2"><div><small>RUMO VERD.</small><b>074°</b></div><div><small>EM NAV</small><b>1 h 12</b></div></div>
+              <div class="row2"><div><small>DERIVA</small><b>≈ 0,4 NM</b></div><div><small>VENTO</small><b>120°/12</b></div></div>
+              <div class="row2"><span class="alamp">ALIGN</span><span class="alamp">ON BAT</span><span class="alamp">FAULT</span></div></div></div>
+        </div>
+        <div class="unit" data-edu="ahrs" data-tip="<b>AHRS</b> — Atitude e rumo a partir de sensores de estado sólido e de um magnetômetro. Não fornece posição.">
+          <div class="uname"><span>AHRS</span><span>ATITUDE / RUMO</span></div>
+          <div class="ubody"><div class="msu"><span class="sel">ESCRAV.</span><span>LIVRE</span></div>
+            <div class="uf"><div class="row2"><div><small>RUMO MAG.</small><b>095°</b></div><div><small>ARFAGEM</small><b>+2,0°</b></div></div>
+              <div class="row2"><div><small>INCLINAÇÃO</small><b>0,0°</b></div><div><small>GIRO</small><b>0,0 °/s</b></div></div>
+              <div class="row2"><span class="alamp g">MAG OK</span><span class="alamp">ALIGN</span></div>
+              <div class="row2"><span class="btn">◄ SLEW</span><span class="btn">SLEW ►</span></div></div></div>
+        </div>
+        <div class="unit" data-edu="tacan" data-tip="<b>TACAN</b> — Sistema militar que dá marcação e distância de uma estação UHF. Esta é a mesma estação VORTAC do NAV 2.">
+          <div class="uname"><span>TACAN</span><span>UHF · VORTAC</span></div>
+          <div class="ubody"><svg class="sky" id="tacan-brg" viewBox="0 0 100 100"></svg>
+            <div class="uf"><div class="row2"><div><small>CANAL</small><b>108X</b></div><div><small>ESTAÇÃO</small><b>VRD</b></div></div>
+              <div class="row2"><div><small>MARCAÇÃO</small><b>140°</b></div><div><small>DIST.</small><b>18,6 NM</b></div></div>
+              <div class="msu"><span>REC</span><span class="sel">T/R</span><span>A/A</span></div></div></div>
+        </div>
+        <div class="unit" data-edu="vordme" data-tip="<b>VOR/DME</b> — Posição a partir de uma única estação: radial (direção) + distância. Simples, mas o erro do VOR cresce com a distância.">
+          <div class="uname"><span>VOR/DME</span><span>RHO-THETA · NAV 2</span></div>
+          <div class="ubody"><svg class="sky" id="vordme-fig" viewBox="0 0 100 100"></svg>
+            <div class="uf"><div class="row2"><div><small>ESTAÇÃO</small><b>VRD 116,10</b></div></div>
+              <div class="row2"><div><small>RADIAL</small><b>320°</b></div><div><small>DME</small><b>18,6 NM</b></div></div>
+              <div class="row2"><div><small>ERRO EST.</small><b>± 0,3 NM</b></div></div></div></div>
+        </div>
+        <div class="unit" data-edu="dmedme" data-tip="<b>DME/DME</b> — Posição pela interseção de distâncias a duas ou mais estações DME. Boa precisão quando o ângulo entre as estações fica entre 30° e 150°.">
+          <div class="uname"><span>DME/DME</span><span>RHO-RHO · VARREDURA</span></div>
+          <div class="ubody"><svg class="sky" id="dmedme-fig" viewBox="0 0 100 100"></svg>
+            <div class="uf"><div class="row2"><div><small>VRD</small><b>18,6</b></div><div><small>PQS</small><b>24,3</b></div><div><small>LMT</small><b>31,0</b></div></div>
+              <div class="row2"><div><small>ÂNGULO</small><b>84° ✓</b></div><div><small>ERRO EST.</small><b>± 0,2 NM</b></div></div></div></div>
+        </div>
+      </div>
+      <div class="unit fusion" data-edu="fusao" data-tip="<b>Fusão de sensores</b> — O FMS combina todos os sensores disponíveis numa única posição e calcula a incerteza (ANP), comparando-a com o RNP exigido.">
+        <div class="uname"><span>FUSÃO DE SENSORES DO FMS</span><span>POSIÇÃO ESTIMADA · ANP × RNP</span></div>
+        <div class="fus-row">
+          <span class="fchip use">GPS <i>primário</i></span><span class="fchip use">IRS <i>suavização</i></span>
+          <span class="fchip ok">DME/DME <i>reserva</i></span><span class="fchip ok">VOR/DME <i>reserva</i></span>
+          <span class="fchip">TACAN <i>não usado (militar)</i></span><span class="fchip use">AHRS <i>atitude/rumo</i></span>
+          <div class="anp"><small>ANP 0,05 NM · RNP 0,30 NM (APCH)</small><div class="anp-bar"><i style="width:17%"></i></div></div>
+          <div><small>GPS × IRS</small><b>0,4 NM</b></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== INSTRUTOR ===================== -->
+<section class="tab" id="tab-instrutor">
+  <div class="ins">
+    <div class="card map-card" data-tip="<b>Mapa</b> — Mostrará a aeronave, aeroportos e estações reais do Brasil, alcance de cada rádio e a rota do FMS. Clique para posicionar a aeronave.">
+      <h3>Mapa</h3><div class="fake-map">mapa com aeroportos e estações reais — fase 2</div></div>
+    <div class="ins-opts">
+    <div class="card" data-tip="<b>Posicionamento</b> — Coloque a aeronave num ponto exato e observe os instrumentos de navegação.">
+      <h3>Posicionamento</h3>
+      <div class="grid2">
+        <label>Referência<select><option>Estação (VOR/NDB)</option><option>Aeroporto / cabeceira</option><option>Coordenada</option></select></label>
+        <label>Identificador<input placeholder="ex.: ident da estação"></label>
+        <label>Radial (°)<input value="090"></label>
+        <label>Distância (NM)<input value="30"></label>
+        <label>Altitude (ft)<input value="6000"></label>
+        <label>Rumo (°)<input value="270"></label>
+        <label>Movimento<select><option>Congelado</option><option>Reta, velocidade constante</option><option>Seguir rota do FMS</option></select></label>
+        <label>Velocidade (kt)<input value="220"></label>
+      </div></div>
+    <div class="card" data-tip="<b>Roteiros</b> — Linha do tempo de segmentos. O motor de coerência calcula os parâmetros derivados (ex.: razão vertical a partir da variação de altitude).">
+      <h3>Roteiro: subida inicial</h3>
+      <table>
+        <tr><th>#</th><th>Parâmetro</th><th>De → Para</th><th>Duração</th></tr>
+        <tr><td>1</td><td>Altitude</td><td>0 → 4.000 ft</td><td>2:00</td></tr>
+        <tr><td>2</td><td>Rumo</td><td>095 → 180° (curva padrão)</td><td>0:28</td></tr>
+        <tr><td>3</td><td>Velocidade</td><td>160 → 250 kt</td><td>1:00</td></tr>
+      </table>
+      <p>Derivado no segmento 1: IVSI ≈ +2.000 ft/min · altímetro 2 voltas em 2 min · N1 de subida.</p></div>
+    <div class="card" data-tip="<b>Modo manual</b> — Ajuste direto de qualquer parâmetro.">
+      <h3>Manual</h3>
+      <div class="grid2">
+        <label>Velocidade indicada<input type="range" min="0" max="400" value="160" disabled></label>
+        <label>Altitude<input type="range" min="0" max="45000" value="2000" disabled></label>
+        <label>Arfagem<input type="range" min="-30" max="30" value="2" disabled></label>
+        <label>Inclinação<input type="range" min="-60" max="60" value="0" disabled></label>
+      </div></div>
+    <div class="card" data-tip="<b>Clima</b> — METAR real sob demanda (NOAA) ou digitado; alimenta QNH, vento, temperatura e o ATIS falado.">
+      <h3>Clima</h3>
+      <textarea rows="3" placeholder="Cole ou busque um METAR real…"></textarea>
+      <p><button disabled>Buscar METAR</button> &nbsp; QNH · vento · temperatura · ATIS</p></div>
+    <div class="card" data-tip="<b>Controle da sessão</b>">
+      <h3>Sessão</h3>
+      <p><button disabled>Pausar</button> <button disabled>×0,5</button> <button disabled>×1</button> <button disabled>×2</button> <button disabled>×4</button></p>
+      <p>Modo explicação: clique num instrumento para ver de onde vem cada indicação.</p></div>
+    </div>
+  </div>
+</section>
+
+<div id="tut" hidden>
+  <div class="tut-head" id="tut-head"><b id="tut-title">Tutorial</b><span id="tut-step"></span><button id="tut-close" title="Fechar">✕</button></div>
+  <div id="tut-body"></div>
+  <div class="tut-foot" id="tut-foot"></div>
+</div>
+<aside id="edu" aria-live="polite">
+  <div class="edu-top">
+    <select id="edu-index" aria-label="Escolher conceito"></select>
+    <span id="edu-pin" class="edu-pin" hidden>FIXADO · Esc solta</span>
+  </div>
+  <div id="edu-body"></div>
+  <p class="edu-foot">Conteúdo didático e simplificado, com valores típicos. Não usar para operação real.</p>
+</aside>
+<div id="tip">Passe o mouse sobre qualquer instrumento ou controle para ver a explicação.</div>
+
+<script>
+// ---------- Valores ilustrativos (fotografia de uma aproximação ILS) ----------
+const V = {
+  ias: 160, mach: 0.25, vmo: 340, bugs: [140, 160], alt: 2000, qnh: 1013, vs: -800, ra: 1850, dh: 200,
+  pitch: 2, roll: 0, fd: { p: 1, r: 1 }, loc: 0.2, gsAbove: 0.3,
+  hdg: 95, crs: 95, hdgBug: 95, dev: 0.2, dme: '5.8', gspd: 152, b1: 93, b2: 140,
+  eng: [ { n1: 58.2, egt: 562, n2: 78.5, ff: 720 }, { n1: 58.4, egt: 568, n2: 78.9, ff: 730 } ],
+  oilP: [52, 54], oilT: [82, 84], oilQ: [16, 17], vib: [0.6, 0.5], fuel: { l: 1850, c: 0, r: 1830 }, flaps: 20,
+  clock: [14, 32, 5],
+};
+
+// ---------- Utilitários SVG ----------
+const NS = 'http://www.w3.org/2000/svg';
+let uid = 0;
+function el(tag, attrs, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+function polar(r, deg) { const a = (deg - 90) * Math.PI / 180; return [100 + r * Math.cos(a), 100 + r * Math.sin(a)]; }
+function arcPath(r, a0, a1) { if (a1 < a0) [a0, a1] = [a1, a0]; const [x0, y0] = polar(r, a0), [x1, y1] = polar(r, a1); return `M${x0} ${y0} A${r} ${r} 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${x1} ${y1}`; }
+function interp(p, v) { if (v <= p[0][0]) return p[0][1]; for (let i = 1; i < p.length; i++) if (v <= p[i][0]) { const [v0, a0] = p[i - 1], [v1, a1] = p[i]; return a0 + (a1 - a0) * (v - v0) / (v1 - v0); } return p[p.length - 1][1]; }
+function range(a, b, s) { const o = []; for (let v = a; v <= b + 1e-9; v += s) o.push(+v.toFixed(4)); return o; }
+function txt(p, x, y, s, size, cls) { const t = el('text', { x, y, 'font-size': size, class: cls || 'lbl', 'text-anchor': 'middle', 'dominant-baseline': 'central' }, p); t.textContent = s; return t; }
+function tick(p, a, r0, r1, w, cls) { const [x0, y0] = polar(r0, a), [x1, y1] = polar(r1, a); el('line', { x1: x0, y1: y0, x2: x1, y2: y1, 'stroke-width': w, class: cls || 'tick' }, p); }
+const rot = (a) => `rotate(${a} 100 100)`;
+
+function face(id, opt = {}) {
+  const host = document.getElementById(id);
+  const svg = el('svg', { viewBox: '0 0 200 200' }); host.prepend(svg);
+  el('rect', { x: 1, y: 1, width: 198, height: 198, rx: 12, class: 'plate' }, svg);
+  if (!opt.noScrews) [[12, 12], [188, 12], [12, 188], [188, 188]].forEach(([x, y], i) => {
+    el('circle', { cx: x, cy: y, r: 4.5, class: 'screw' }, svg);
+    el('line', { x1: x - 3, y1: y, x2: x + 3, y2: y, class: 'slot', transform: `rotate(${i * 50 + 20} ${x} ${y})` }, svg);
+  });
+  el('circle', { cx: 100, cy: 100, r: 95, class: 'ring' }, svg);
+  el('circle', { cx: 100, cy: 100, r: 89, class: 'dialface' }, svg);
+  return svg;
+}
+function needle(p, type, label) {
+  const g = el('g', {}, p);
+  if (type === 'short') el('path', { d: 'M100 42 L106 56 L104.5 114 L95.5 114 L94 56 Z', class: 'nd' }, g);
+  else if (type === 'sec') el('line', { x1: 100, y1: 118, x2: 100, y2: 16, class: 'nd-red' }, g);
+  else el('path', { d: 'M100 17 L103.5 30 L103 114 L97 114 L96.5 30 Z', class: 'nd' }, g);
+  if (label) { el('circle', { cx: 100, cy: 50, r: 7, class: 'nd-tag' }, g); txt(g, 100, 50, label, 9, 'nd-tag-t'); }
+  return g;
+}
+const hub = (p) => el('circle', { cx: 100, cy: 100, r: 7, class: 'hub' }, p);
+function win(p, x, y, w, h, s, size) { el('rect', { x, y, width: w, height: h, rx: 2, class: 'win' }, p); return txt(p, x + w / 2, y + h / 2 + .5, s, size || 11, 'drum'); }
+
+// Mostrador genérico de ponteiro
+function dial(id, o) {
+  const svg = face(id, o); const map = v => interp(o.scale, v);
+  (o.arcs || []).forEach(a => el('path', { d: arcPath(a.r || 83, map(a.from), map(a.to)), class: 'arc', stroke: a.c, 'stroke-width': a.w || 6 }, svg));
+  (o.minor || []).forEach(v => tick(svg, map(v), 87, 80, 1.2));
+  (o.major || []).forEach(v => tick(svg, map(v), 87, 73, 2.6));
+  (o.red || []).forEach(v => tick(svg, map(v), 89, 70, 4, 'tick-red'));
+  (o.labels || []).forEach(([v, t]) => { const [x, y] = polar(o.labelR || 60, map(v)); txt(svg, x, y, t, o.fs || 16); });
+  if (o.title) txt(svg, 100, o.titleY || 148, o.title, o.titleFs || 10, 'title');
+  if (o.unit) txt(svg, 100, o.unitY || 161, o.unit, 8, 'unit');
+  if (o.win) win(svg, 100 - (o.winW || 44) / 2, o.winY || 116, o.winW || 44, 17, o.win, 11);
+  if (o.extra) o.extra(svg, map);
+  (o.needles || [{ v: o.value }]).forEach(n => { const g = needle(svg, n.type || o.needle, n.label); g.setAttribute('transform', rot(map(n.v))); });
+  hub(svg);
+}
+const eng = (min, max) => [[min, -135], [max, 135]];
+
+// ---------- Instrumentos de voo ----------
+function asi(id, v, small) {
+  dial(id, {
+    scale: [[0, 0], [40, 12], [200, 200], [400, 345]],
+    minor: range(40, 400, 10), major: range(40, 400, 20),
+    labels: (small ? [40, 80, 120, 160, 200, 300, 400] : [40, 60, 80, 100, 120, 140, 160, 180, 200, 250, 300, 350, 400]).map(x => [x, String(x)]),
+    fs: small ? 15 : 13, labelR: 62,
+    arcs: [{ from: 90, to: 200, c: '#f4f4f4', r: 76, w: 5 }, { from: 120, to: 300, c: '#2fb344' }, { from: 300, to: 340, c: '#e8b10e' }],
+    red: [340], title: small ? 'KT' : 'NÓS', titleY: 72, titleFs: 9, value: v.ias,
+    extra(svg, map) {
+      if (small) return;
+      const g = el('g', { transform: rot(map(v.vmo)) }, svg);
+      el('line', { x1: 100, y1: 100, x2: 100, y2: 20, class: 'barber-w' }, g);
+      el('line', { x1: 100, y1: 100, x2: 100, y2: 20, class: 'barber-r' }, g);
+      v.bugs.forEach(b => el('path', { d: 'M100 11 L95 3 L105 3 Z', class: 'bug', transform: rot(map(b)) }, svg));
+      win(svg, 80, 120, 40, 17, '.' + String(Math.round(v.mach * 1000)).padStart(3, '0'), 12);
+      txt(svg, 100, 145, 'MACH', 7, 'unit');
+    },
+  });
+}
+
+function adi(id, v, opt = {}) {
+  const svg = face(id); const cid = 'c' + (uid++);
+  const cp = el('clipPath', { id: cid }, el('defs', {}, svg)); el('circle', { cx: 100, cy: 100, r: 86 }, cp);
+  const clip = el('g', { 'clip-path': `url(#${cid})` }, svg);
+  const P = 2.6;
+  const hz = el('g', { transform: `rotate(${-v.roll} 100 100) translate(0 ${v.pitch * P})` }, clip);
+  el('rect', { x: -300, y: -700, width: 800, height: 800, class: 'sky' }, hz);
+  el('rect', { x: -300, y: 100, width: 800, height: 800, class: 'ground' }, hz);
+  el('line', { x1: -300, y1: 100, x2: 500, y2: 100, class: 'hline' }, hz);
+  for (let p = -40; p <= 40; p += 5) {
+    if (!p) continue; const y = 100 - p * P, major = p % 10 === 0, h = major ? 22 : 10;
+    el('line', { x1: 100 - h, y1: y, x2: 100 + h, y2: y, class: major ? 'ladder' : 'ladder-m' }, hz);
+    if (major && !opt.std) { txt(hz, 100 - h - 10, y, String(Math.abs(p)), 9, 'lbl-ai'); txt(hz, 100 + h + 10, y, String(Math.abs(p)), 9, 'lbl-ai'); }
+  }
+  const bk = el('g', { transform: rot(-v.roll) }, clip);
+  el('path', { d: 'M100 24 L94.5 35 L105.5 35 Z', class: 'ai-ptr' }, bk);
+  [-60, -45, -30, -20, -10, 10, 20, 30, 45, 60].forEach(a => { const l = Math.abs(a) % 30 === 0; tick(svg, a, 88, l ? 76 : 81, l ? 2.6 : 1.8); });
+  el('path', { d: 'M100 21 L94 11 L106 11 Z', class: 'ai-idx' }, svg);
+  el('path', { d: 'M46 100 L80 100 L88 108 M154 100 L120 100 L112 108', class: 'ai-sym' }, svg);
+  el('circle', { cx: 100, cy: 100, r: 3.5, class: 'ai-dot' }, svg);
+  if (opt.std) return;
+  // Diretor de voo
+  el('line', { x1: 62, y1: 100 - v.fd.p * P, x2: 138, y2: 100 - v.fd.p * P, class: 'fd' }, svg);
+  el('line', { x1: 100 + v.fd.r * 2, y1: 62, x2: 100 + v.fd.r * 2, y2: 138, class: 'fd' }, svg);
+  // Localizador (inferior) e rampa (direita)
+  [-36, -18, 18, 36].forEach(d => { el('circle', { cx: 100 + d, cy: 158, r: 3, class: 'devdot' }, svg); el('circle', { cx: 172, cy: 100 + d, r: 3, class: 'devdot' }, svg); });
+  const lx = 100 + v.loc * 18; el('path', { d: `M${lx} 151 L${lx + 6} 158 L${lx} 165 L${lx - 6} 158 Z`, class: 'diamond' }, svg);
+  const gy = 100 - v.gsAbove * 18; el('path', { d: `M172 ${gy - 7} L178 ${gy} L172 ${gy + 7} L166 ${gy} Z`, class: 'diamond' }, svg);
+  // Bola de derrapagem
+  el('rect', { x: 80, y: 171, width: 40, height: 11, rx: 5.5, class: 'tube' }, svg);
+  el('line', { x1: 94.5, y1: 171, x2: 94.5, y2: 182, class: 'tube-mark' }, svg);
+  el('line', { x1: 105.5, y1: 171, x2: 105.5, y2: 182, class: 'tube-mark' }, svg);
+  el('circle', { cx: 100, cy: 176.5, r: 4.5, class: 'ball' }, svg);
+  // Luz DH
+  el('rect', { x: 26, y: 36, width: 20, height: 12, rx: 2, class: 'dh-off' }, svg); txt(svg, 36, 42.5, 'DH', 8, 'dh-off-t');
+}
+
+function card(svg, hdg, labelR) {
+  const g = el('g', { transform: rot(-hdg) }, svg);
+  for (let a = 0; a < 360; a += 5) tick(g, a, 87, a % 10 ? 81 : 76, a % 10 ? 1.2 : 2);
+  const names = { 0: 'N', 90: 'E', 180: 'S', 270: 'W' };
+  for (let a = 0; a < 360; a += 30) {
+    const t = txt(g, 100, 100 - labelR, names[a] || String(a / 10), names[a] ? 16 : 13, 'lbl');
+    t.setAttribute('transform', rot(a));
+  }
+  return g;
+}
+function cornerWin(svg, x, y, label, value, edu) {
+  const g = el('g', edu ? { 'data-edu': edu } : {}, svg);
+  el('rect', { x, y, width: 46, height: 22, rx: 3, class: 'win' }, g);
+  txt(g, x + 23, y + 7, label, 6.5, 'cwin-l'); txt(g, x + 23, y + 16, value, 9, 'cwin-t');
+}
+function topPlane(svg, s) {
+  el('path', { d: 'M100 70 L103 78 L103 94 L130 105 L130 109 L103 104 L102 120 L111 126 L111 129 L100 127 L89 129 L89 126 L98 120 L97 104 L70 109 L70 105 L97 94 L97 78 Z',
+    class: 'plane-top', transform: `translate(100 100) scale(${s}) translate(-100 -100)` }, svg);
+}
+
+function hsi(id, v) {
+  const svg = face(id, { noScrews: true });
+  const c = card(svg, v.hdg, 66);
+  el('path', { d: 'M93 10 L93 14 L97 14 L100 18 L103 14 L107 14 L107 10 Z', class: 'bug', transform: rot(v.hdgBug) }, c);
+  [45, 135, 225, 315].forEach(a => el('path', { d: 'M100 10 L96 4 L104 4 Z', class: 'lubber', transform: rot(a) }, svg));
+  el('path', { d: 'M100 20 L96.5 6 L103.5 6 Z', class: 'lubber' }, svg);
+  const cg = el('g', { transform: rot(v.crs - v.hdg) }, svg);
+  [-32, -16, 16, 32].forEach(d => el('circle', { cx: 100 + d, cy: 100, r: 3, class: 'devdot' }, cg));
+  el('path', { d: 'M100 28 L94 42 L98 42 L98 60 L102 60 L102 42 L106 42 Z', class: 'crs' }, cg);
+  el('rect', { x: 98, y: 140, width: 4, height: 32, class: 'crs' }, cg);
+  el('rect', { x: 100 + v.dev * 16 - 2, y: 63, width: 4, height: 74, class: 'cdi' }, cg);
+  el('path', { d: 'M100 70 L94 79 L106 79 Z', class: 'to-flag' }, cg);
+  topPlane(svg, 0.5);
+  [-32, -16, 16, 32].forEach(d => el('circle', { cx: 176, cy: 100 + d, r: 2.6, class: 'devdot' }, svg));
+  const gy = 100 - v.gsAbove * 16; el('path', { d: `M176 ${gy - 6} L181 ${gy} L176 ${gy + 6} L171 ${gy} Z`, class: 'diamond' }, svg);
+  cornerWin(svg, 2, 2, 'DME NM', v.dme, 'dme');
+  cornerWin(svg, 152, 2, 'CRS', String(v.crs).padStart(3, '0'));
+  cornerWin(svg, 2, 176, 'FONTE', 'NAV1');
+  cornerWin(svg, 152, 176, 'GS KT', String(v.gspd));
+}
+
+function rmi(id, v) {
+  const svg = face(id, { noScrews: true });
+  card(svg, v.hdg, 66);
+  el('path', { d: 'M100 20 L96.5 6 L103.5 6 Z', class: 'lubber' }, svg);
+  const g2 = el('g', { transform: rot(v.b2 - v.hdg) }, svg);
+  el('line', { x1: 96.5, y1: 40, x2: 96.5, y2: 172, class: 'rmi2' }, g2);
+  el('line', { x1: 103.5, y1: 40, x2: 103.5, y2: 172, class: 'rmi2' }, g2);
+  el('path', { d: 'M100 22 L109 40 L91 40 Z', class: 'rmi2h' }, g2);
+  const g1 = el('g', { transform: rot(v.b1 - v.hdg) }, svg);
+  el('line', { x1: 100, y1: 32, x2: 100, y2: 172, class: 'rmi1' }, g1);
+  el('path', { d: 'M100 18 L106 34 L94 34 Z', class: 'rmi1h' }, g1);
+  topPlane(svg, 0.4); hub(svg);
+  cornerWin(svg, 2, 176, 'PONT. 1', 'ADF');
+  cornerWin(svg, 152, 176, 'PONT. 2', 'VOR');
+}
+
+function servoAlt(id, v, small) {
+  const svg = face(id);
+  for (let i = 0; i < 50; i++) tick(svg, i * 7.2, 87, i % 5 ? 80 : 73, i % 5 ? 1.2 : 2.6);
+  for (let d = 0; d < 10; d++) { const [x, y] = polar(61, d * 36); txt(svg, x, y, String(d), 19); }
+  const th = String(Math.floor(v.alt / 1000)).padStart(2, '0'), hu = String(Math.round(v.alt % 1000)).padStart(3, '0');
+  el('rect', { x: 62, y: 64, width: 76, height: 26, rx: 2, class: 'win' }, svg);
+  txt(svg, 84, 77.5, th, 19, 'drum'); txt(svg, 116, 78.5, hu, 13, 'drum');
+  win(svg, 68, 124, 64, 17, `${v.qnh} HPA`, 10);
+  if (!small) txt(svg, 100, 150, 'ALT  FT', 7, 'unit');
+  needle(svg, 'long').setAttribute('transform', rot((v.alt % 1000) / 1000 * 360));
+  hub(svg);
+}
+
+function ivsi(id, v) {
+  const lbl = [[0, '0'], [500, '.5'], [1000, '1'], [1500, '1.5'], [2000, '2'], [4000, '4'], [6000, '6']];
+  dial(id, {
+    scale: [[-6000, -260], [-2000, -210], [-1000, -180], [0, -90], [1000, 0], [2000, 30], [6000, 80]],
+    minor: [...range(-2000, 2000, 100), ...range(-6000, -2500, 500), ...range(2500, 6000, 500)],
+    major: [0, 500, 1000, 1500, 2000, 4000, 6000, -500, -1000, -1500, -2000, -4000, -6000],
+    labels: [...lbl, ...lbl.filter(([x]) => x).map(([x, t]) => [-x, t])], fs: 14, labelR: 62,
+    title: 'IVSI', titleY: 122, titleFs: 9, unit: '×1000 FT/MIN', unitY: 133, value: v.vs,
+    extra(svg) { txt(svg, 130, 70, 'SOBE', 7, 'unit'); txt(svg, 130, 152, 'DESCE', 7, 'unit'); },
+  });
+}
+
+function radAlt(id, v) {
+  dial(id, {
+    scale: [[0, -150], [500, -10], [1000, 60], [2500, 150]],
+    minor: [...range(0, 500, 50), ...range(600, 1000, 100), ...range(1250, 2500, 250)],
+    major: [...range(0, 500, 100), 1000, 1500, 2000, 2500],
+    labels: [[0, '0'], [100, '1'], [200, '2'], [300, '3'], [400, '4'], [500, '5'], [1000, '10'], [1500, '15'], [2000, '20'], [2500, '25']],
+    fs: 13, labelR: 62, title: 'RAD ALT', titleY: 128, titleFs: 9, unit: 'FT ×100', unitY: 140, value: v.ra,
+    extra(svg, map) { el('path', { d: 'M100 11 L95 3 L105 3 Z', class: 'bug', transform: rot(map(v.dh)) }, svg); },
+  });
+}
+
+function clock(id, v) {
+  const svg = face(id);
+  for (let i = 0; i < 60; i++) tick(svg, i * 6, 87, i % 5 ? 81 : 74, i % 5 ? 1.2 : 2.6);
+  for (let h = 1; h <= 12; h++) { const [x, y] = polar(62, h * 30); txt(svg, x, y, String(h), 15); }
+  txt(svg, 100, 135, 'UTC', 9, 'title');
+  const [h, m, s] = v.clock;
+  needle(svg, 'short').setAttribute('transform', rot(((h % 12) + m / 60) * 30));
+  needle(svg, 'long').setAttribute('transform', rot((m + s / 60) * 6));
+  needle(svg, 'sec').setAttribute('transform', rot(s * 6));
+  hub(svg);
+}
+
+function compass(id, v) {
+  const svg = face(id);
+  el('rect', { x: 28, y: 70, width: 144, height: 60, rx: 6, class: 'compass-bg' }, svg);
+  const cpid = 'cp' + (uid++);
+  const cp = el('clipPath', { id: cpid }, el('defs', {}, svg)); el('rect', { x: 28, y: 70, width: 144, height: 60, rx: 6 }, cp);
+  const g = el('g', { 'clip-path': `url(#${cpid})` }, svg);
+  const names = { 0: 'N', 90: 'E', 180: 'S', 270: 'W' };
+  for (let d = Math.ceil((v.hdg - 30) / 5) * 5; d <= v.hdg + 30; d += 5) {
+    const x = 100 + (d - v.hdg) * 2.6, dd = ((d % 360) + 360) % 360;
+    el('line', { x1: x, y1: 112, x2: x, y2: dd % 10 ? 118 : 122, class: 'compass-tick', 'stroke-width': 1.4 }, g);
+    if (dd % 30 === 0) txt(g, x, 92, names[dd] || String(dd / 10), 18, 'compass-t');
+  }
+  el('line', { x1: 100, y1: 72, x2: 100, y2: 128, stroke: '#e33', 'stroke-width': 2 }, svg);
+}
+
+// ---------- Motores ----------
+function engGauge(id, o) { dial(id, Object.assign({ scale: eng(o.min, o.max), titleY: 150, unitY: 162, winY: 112 }, o)); }
+
+function buildEngines() {
+  V.eng.forEach((e, i) => {
+    const n = i + 1;
+    engGauge(`n1-${n}`, { min: 0, max: 110, minor: range(0, 110, 5), major: range(0, 110, 10), labels: [0, 20, 40, 60, 80, 100].map(x => [x, String(x / 10)]), arcs: [{ from: 20, to: 100, c: '#2fb344' }], red: [104], title: 'N1 %', win: e.n1.toFixed(1), value: e.n1 });
+    engGauge(`egt-${n}`, { min: 0, max: 1000, minor: range(0, 1000, 50), major: range(0, 1000, 100), labels: [0, 200, 400, 600, 800, 1000].map(x => [x, String(x / 100)]), arcs: [{ from: 300, to: 850, c: '#2fb344' }, { from: 850, to: 900, c: '#e8b10e' }], red: [900], title: 'EGT °C', win: String(e.egt), value: e.egt });
+    engGauge(`n2-${n}`, { min: 0, max: 110, minor: range(0, 110, 5), major: range(0, 110, 10), labels: [0, 20, 40, 60, 80, 100].map(x => [x, String(x / 10)]), arcs: [{ from: 50, to: 102, c: '#2fb344' }], red: [105], title: 'N2 %', win: e.n2.toFixed(1), value: e.n2 });
+    engGauge(`ff-${n}`, { min: 0, max: 3000, minor: range(0, 3000, 100), major: range(0, 3000, 500), labels: [0, 1000, 2000, 3000].map(x => [x, String(x / 1000)]), title: 'FF KG/H', win: String(e.ff), value: e.ff });
+  });
+  const dual = (vals) => vals.map((x, i) => ({ v: x, label: String(i + 1) }));
+  engGauge('oilp', { min: 0, max: 100, minor: range(0, 100, 5), major: range(0, 100, 10), labels: [0, 20, 40, 60, 80, 100].map(x => [x, String(x)]), fs: 13, arcs: [{ from: 15, to: 25, c: '#e8b10e' }, { from: 25, to: 90, c: '#2fb344' }], red: [15, 95], unit: 'PSI', needles: dual(V.oilP) });
+  engGauge('oilt', { min: 0, max: 160, minor: range(0, 160, 10), major: range(0, 160, 20), labels: [0, 40, 80, 120, 160].map(x => [x, String(x)]), fs: 13, arcs: [{ from: 50, to: 130, c: '#2fb344' }, { from: 130, to: 150, c: '#e8b10e' }], red: [150], unit: '°C', needles: dual(V.oilT) });
+  engGauge('oilq', { min: 0, max: 24, minor: range(0, 24, 1), major: range(0, 24, 4), labels: [0, 8, 16, 24].map(x => [x, String(x)]), arcs: [{ from: 0, to: 6, c: '#e8b10e' }], unit: 'QT', needles: dual(V.oilQ) });
+  engGauge('vib', { min: 0, max: 5, minor: range(0, 5, 0.25), major: range(0, 5, 1), labels: range(0, 5, 1).map(x => [x, String(x)]), arcs: [{ from: 4, to: 5, c: '#e8b10e' }], unit: 'UNID', needles: dual(V.vib) });
+  const fuel = (id, q) => engGauge(id, { min: 0, max: 6000, minor: range(0, 6000, 250), major: range(0, 6000, 1000), labels: range(0, 6000, 1000).map(x => [x, String(x / 1000)]), arcs: [{ from: 0, to: 500, c: '#e8b10e' }], title: 'KG ×1000', win: String(q), value: q });
+  fuel('fq-l', V.fuel.l); fuel('fq-c', V.fuel.c); fuel('fq-r', V.fuel.r);
+  dial('flaps', { scale: [[0, -110], [30, 110]], minor: range(0, 30, 5), major: range(0, 30, 10), labels: [[0, 'UP'], [10, '10'], [20, '20'], [30, '30']], fs: 14, title: 'FLAPS', titleFs: 12, unit: 'GRAUS', value: V.flaps });
+}
+
+// ---------- Montagem ----------
+asi('asi', V); adi('adi', V); servoAlt('alt', V); hsi('hsi', V); ivsi('ivsi', V); rmi('rmi', V);
+radAlt('ra', V); clock('clock', V);
+asi('sb-asi', V, true); adi('sb-adi', V, { std: true }); servoAlt('sb-alt', V, true); compass('compass', V);
+buildEngines();
+
+// Abas
+document.querySelectorAll('nav button').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('nav button').forEach(x => x.classList.toggle('active', x === b));
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.id === 'tab-' + b.dataset.tab));
+}));
+
+// Altura real do cabeçalho (ele quebra em 2 linhas em janelas estreitas)
+const hdr = document.querySelector('header');
+const setHdr = () => document.documentElement.style.setProperty('--hdr-h', hdr.offsetHeight + 'px');
+setHdr(); new ResizeObserver(setHdr).observe(hdr);
+
+// Explicações ao passar o mouse
+const tip = document.getElementById('tip');
+document.addEventListener('mouseover', e => {
+  const t = e.target.closest('[data-tip]');
+  if (t) tip.innerHTML = t.dataset.tip;
+});
+</script>
+<script src="conteudo-educativo.js"></script>
+<script src="radar-sensores.js"></script>
+<script src="glass.js"></script>
+<script src="tutorial.js"></script>
+<script src="modo-educativo.js"></script>
+</body>
+</html>
