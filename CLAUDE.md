@@ -27,11 +27,16 @@ altitude, velocidade, atitude, motor etc. devem refletir de forma coerente nos i
 
 ## Estrutura
 
+- `index.html` – o simulador (casca com as abas; cada fase do `PLANO.md` preenche uma parte).
+- `css/painel.css` – estilos do painel (extraídos do protótipo).
 - `js/svg.js` – utilitários SVG e matemáticos (`Painel.svg`, `Painel.util`).
 - `js/sim.js` – estado da aeronave, comandos e modelo de voo simplificado (`Painel.sim`).
 - `js/gauges.js` – instrumentos; cada um expõe `update(state, dt)` e lê apenas `state`.
-- `js/controls.js` – interface de comandos, modo manual e teclado (`Painel.ui`).
-- `js/main.js` – montagem do painel e laço de animação.
+- `js/controls.js` – interface de comandos, modo manual e teclado (`Painel.ui`). *(fase 1)*
+- `js/main.js` – abas, medidas da tela e laço de animação.
+- `testes.html` + `testes/` – testes sem dependências (também `node testes/rodar-node.js`). Rodar após mudar o modelo.
+- `prototipo/` – protótipo estático: referência visual e de conteúdo, congelado. Não é carregado pelo app.
+- `PLANO.md` – fases de execução e estado de cada uma.
 
 ## Convenções
 

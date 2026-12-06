@@ -1,0 +1,117 @@
+// Testes do modelo de voo (js/sim.js): coerência física básica, sistemas e avisos.
+(function () {
+  const { teste } = MiniTeste;
+  const sim = Painel.sim, s = sim.state, c = sim.controls;
+
+  // Avança a simulação "seg" segundos em passos de 1/60 s, como o laço de animação fará.
+  function voar(seg, dt = 1 / 60) {
+    for (let t = 0; t < seg - 1e-9; t += dt) { sim.step(dt); sim.warnings(); }
+  }
+  // Ponto de partida conhecido: zera falhas de testes anteriores e aplica um cenário.
+  function cenario(nome) {
+    Object.assign(c, { throttle: 0, elevator: 0, aileron: 0, rudder: 0, flapsCmd: 0, gearDown: false, brakes: false });
+    Object.assign(s, { pitch: 0, roll: 0, vs: 0, fuelQty: 4000 });
+    sim.applyPreset(nome);
+  }
+
+  teste('Cruzeiro compensado mantém altitude e velocidade por 60 s', v => {
+    cenario('cruzeiro');
+    const alt0 = s.altitude, ias0 = s.ias;
+    voar(60);
+    v.perto(s.altitude, alt0, 50, 'altitude');
+    v.perto(s.ias, ias0, 2, 'velocidade');
+    v.perto(s.vs, 0, 100, 'razão vertical');
+  });
+
+  teste('Reduzir a potência: velocidade cai, avião desce e EGT baixa', v => {
+    cenario('cruzeiro');
+    const alt0 = s.altitude, ias0 = s.ias, egt0 = s.egt;
+    c.throttle = 0;
+    voar(60);
+    v.menor(s.ias, ias0, 'velocidade');
+    v.menor(s.altitude, alt0, 'altitude');
+    v.menor(s.egt, egt0, 'EGT');
+    v.menor(s.vs, 0, 'razão vertical deveria ser negativa');
+  });
+
+  teste('Consumo de combustível coerente com o fluxo', v => {
+    cenario('cruzeiro');
+    const q0 = s.fuelQty, ff = s.fuelFlow;
+    voar(360); // 6 min
+    v.perto(q0 - s.fuelQty, ff / 10, ff / 10 * 0.05, 'kg consumidos em 6 min');
+  });
+
+  teste('Flaps se movem a 3°/s até o comando', v => {
+    cenario('cruzeiro');
+    c.flapsCmd = 20;
+    voar(2);
+    v.perto(s.flaps, 6, 0.2, 'flaps após 2 s');
+    voar(8);
+    v.igual(s.flaps, 20, 'flaps após 10 s');
+  });
+
+  teste('Trem de pouso leva 6 s para baixar', v => {
+    cenario('cruzeiro');
+    c.gearDown = true;
+    voar(3);
+    v.perto(s.gearPos, 0.5, 0.02, 'trem na metade');
+    voar(3.1);
+    v.igual(s.gearPos, 1, 'trem embaixo');
+  });
+
+  teste('Inclinar à direita faz o rumo aumentar', v => {
+    cenario('cruzeiro');
+    const h0 = s.heading;
+    s.roll = 25;
+    voar(10);
+    v.maior(s.turnRate, 0, 'razão de curva');
+    v.maior(Painel.util.angDiff(h0, s.heading), 5, 'variação de rumo em 10 s');
+  });
+
+  teste('Aviso de estol em baixa velocidade com flaps', v => {
+    cenario('aproximacao');
+    sim.warnings();
+    v.ok(!s.warn.stall, 'não deveria avisar a 150 kt');
+    s.ias = 90;
+    sim.warnings();
+    v.ok(s.warn.stall, 'deveria avisar a 90 kt');
+  });
+
+  teste('Aviso de sobrevelocidade acima da Vmo e com flaps', v => {
+    cenario('cruzeiro');
+    s.ias = sim.vmoAt(s.altitude) + 10;
+    sim.warnings();
+    v.ok(s.warn.overspeed, 'acima da Vmo');
+    cenario('aproximacao');
+    s.ias = 230;
+    sim.warnings();
+    v.ok(s.warn.overspeed, 'flaps estendidos acima de 200 kt');
+  });
+
+  teste('Vmo/Mmo: limite indicado cai com a altitude', v => {
+    v.igual(sim.vmoAt(0), sim.K.VMO, 'ao nível do mar vale a Vmo');
+    v.menor(sim.vmoAt(35000), sim.K.VMO, 'em altitude a Mmo limita');
+  });
+
+  teste('Aviso de combustível baixo abaixo de 500 kg', v => {
+    cenario('cruzeiro');
+    s.fuelQty = 400;
+    sim.warnings();
+    v.ok(s.warn.lowFuel);
+  });
+
+  teste('No solo, parado, a aeronave não afunda nem decola', v => {
+    cenario('solo');
+    voar(10);
+    v.igual(s.altitude, 0, 'altitude');
+    v.igual(s.vs, 0, 'razão vertical');
+  });
+
+  teste('Sem combustível o motor para', v => {
+    cenario('cruzeiro');
+    s.fuelQty = 0;
+    voar(30);
+    v.menor(s.n1, 5, 'N1');
+    v.igual(s.fuelFlow, 0, 'fluxo');
+  });
+})();

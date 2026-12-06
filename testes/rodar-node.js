@@ -1,0 +1,12 @@
+// Roda os testes no terminal: node testes/rodar-node.js (opcional; testes.html faz o mesmo no navegador).
+// Carrega os mesmos scripts clássicos do navegador, na mesma ordem.
+const fs = require('fs'), path = require('path'), vm = require('vm');
+globalThis.window = globalThis;
+const raiz = path.join(__dirname, '..');
+for (const f of ['js/svg.js', 'js/sim.js', 'testes/mini-teste.js', 'testes/testes-sim.js']) {
+  vm.runInThisContext(fs.readFileSync(path.join(raiz, f), 'utf8'), { filename: f });
+}
+const { res, aprovados, total } = MiniTeste.rodar();
+for (const r of res) console.log(`${r.ok ? '✓' : '✗'} ${r.nome}${r.ok ? '' : '\n    ' + r.erro}`);
+console.log(`\n${aprovados}/${total} aprovados`);
+process.exitCode = aprovados === total ? 0 : 1;
