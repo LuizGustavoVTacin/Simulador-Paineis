@@ -184,7 +184,7 @@ Pendências registradas:
 1. Modo educativo avançado (`conteudo-educativo.js` + `educativo.js`): as 57 fichas do protótipo, revisadas para a
    base real (sem o VOR fictício), ligadas a 44 elementos do app (instrumentos, rádios, CDU, telas glass, unidades
    de sensores, radar, cards do instrutor). Fichas ligadas a algo simulado têm o quadro "Agora no simulador", com
-   valores ao vivo (40 fichas).
+   valores ao vivo (42 fichas).
 2. Tutorial (`atividades.js` + `tutorial.js`): 9 atividades, cada passo verificado lendo o estado:
    VHF, plano de voo (SBGR → PAI → SBRJ), QNH, transponder, ILS com Morse, alinhamento do IRS, tilt do radar,
    aproximação acoplada (HDG/ALT → APP → LOC → GS) e leitura do PFD.
