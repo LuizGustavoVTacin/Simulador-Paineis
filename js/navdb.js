@@ -1,4 +1,6 @@
-// Base de navegação da região (terminais São Paulo e Rio de Janeiro), SIMPLIFICADA e para fins didáticos.
+// Base de navegação do Brasil, SIMPLIFICADA e para fins didáticos. As terminais de São Paulo e Rio de Janeiro foram
+// montadas à mão (abaixo, com ILS e marcadores conferidos no AISWEB); o resto do país vem de js/navdb-brasil.js,
+// gerado por ferramentas/gerar-navdb.py a partir do OurAirports, com relevo ETOPO1 e declinação WMM2025.
 // NÃO USAR PARA NAVEGAÇÃO REAL: confira sempre as publicações vigentes do DECEA (https://aisweb.decea.mil.br).
 //
 // Fontes (todas públicas e gratuitas):
@@ -116,9 +118,35 @@
     return [f2 / D2R, l2 / D2R];
   }
 
-  // Variação magnética atual (oeste = negativa), aproximada para a região: cerca de −21,7° em São Paulo e −23° no
-  // Rio de Janeiro. O valor exato vem do modelo magnético mundial e das cartas; aqui é uma aproximação linear.
-  const varMag = (lat, lon) => -21.7 - 0.38 * (lon + 46.6);
+  // ---------- Grades do Brasil (relevo e declinação), quando js/navdb-brasil.js foi carregado ----------
+  const BR = typeof Painel.navdbBrasil === 'object' ? Painel.navdbBrasil : null;
+  // Interpolação bilinear numa grade regular (fora dela, vale a borda).
+  function bilinear(G, val, lat, lon) {
+    const fi = Math.min(G.nla - 1.0001, Math.max(0, (lat - G.la0) / G.passo));
+    const fj = Math.min(G.nlo - 1.0001, Math.max(0, (lon - G.lo0) / G.passo));
+    const i = Math.floor(fi), j = Math.floor(fj), a = fi - i, b = fj - j, k = i * G.nlo + j;
+    return (val(k) * (1 - b) + val(k + 1) * b) * (1 - a) + (val(k + G.nlo) * (1 - b) + val(k + G.nlo + 1) * b) * a;
+  }
+  let relevoBytes = null;
+  if (BR) {
+    const bin = atob(BR.relevo.b64);
+    relevoBytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) relevoBytes[i] = bin.charCodeAt(i);
+  }
+  const PES_M = 3.28084;
+  const relevoGrade = (lat, lon) => bilinear(BR.relevo, k => relevoBytes[k] ? (relevoBytes[k] - 1) * 25 * PES_M : 0, lat, lon);
+  // Mar: o ponto da grade mais próximo é mar (resolução de 0,1°, ≈ 6 NM; suficiente para o eco do radar).
+  function mar(lat, lon) {
+    if (!BR) return null;
+    const G = BR.relevo, i = Math.round((lat - G.la0) / G.passo), j = Math.round((lon - G.lo0) / G.passo);
+    if (i < 0 || j < 0 || i >= G.nla || j >= G.nlo) return true;
+    return relevoBytes[i * G.nlo + j] === 0;
+  }
+
+  // Variação magnética (oeste = negativa): grade de 1° calculada com o modelo magnético mundial (WMM2025) para
+  // a época indicada na base. Sem a base: aproximação linear da região de São Paulo e Rio (−21,7° em SP).
+  const varMag = BR ? (lat, lon) => bilinear(BR.decl, k => BR.decl.v[k], lat, lon)
+    : (lat, lon) => -21.7 - 0.38 * (lon + 46.6);
 
   // ---------- Montagem dos registros ----------
   const aeroportos = AEROPORTOS.map(a => Object.assign({ tipo: 'APT', fonte: 'OA' }, a));
@@ -135,6 +163,19 @@
   const dmeSo = DME_SO.map(([id, nome, freq, lat, lon, elev, cls, fonte]) =>
     ({ tipo: 'DME', id, nome, freq, lat, lon, elev, alcance: cls === 'H' ? 130 : 25, dme: true, fonte }));
   const ndb = NDB.map(([id, nome, khz, lat, lon, cls]) => ({ tipo: 'NDB', id, nome, khz, lat, lon, elev: 0, alcance: cls === 'M' ? 50 : 25, fonte: 'OA' }));
+
+  // Resto do Brasil (OurAirports): entra o que ainda não existe nas terminais montadas à mão (mesmo tipo e
+  // identificador a menos de 10 NM = a mesma estação).
+  if (BR) {
+    const existe = (lista, id, lat, lon) => lista.some(x => x.id === id && distRumo(lat, lon, x.lat, x.lon).d < 10);
+    for (const [id, nome, lat, lon, elev, pistas] of BR.aeroportos)
+      if (!aeroportos.some(a => a.id === id)) aeroportos.push({ tipo: 'APT', fonte: 'OA', id, nome, lat, lon, elev, pistas });
+    for (const [id, nome, freq, lat, lon, elev, cls, decl, temDme] of BR.vor)
+      if (!existe(vor, id, lat, lon) && !existe(dmeSo, id, lat, lon))
+        vor.push({ tipo: 'VOR', id, nome, freq, lat, lon, elev, alcance: cls === 'H' ? 130 : 40, decl, dme: temDme, fonte: 'OA' });
+    for (const [id, nome, khz, lat, lon, cls] of BR.ndb)
+      if (!existe(ndb, id, lat, lon)) ndb.push({ tipo: 'NDB', id, nome, khz, lat, lon, elev: 0, alcance: { H: 75, M: 50, L: 25 }[cls] || 50, fonte: 'OA' });
+  }
   const marcadores = MARCADORES.map(([m, ils, p]) => { const [lat, lon] = pos(p); return { tipo: 'MKR', m, ils, lat, lon }; });
 
   // Busca por identificador (rota do FMS): aeroportos primeiro, depois VOR, DME e NDB.
@@ -143,7 +184,25 @@
     return aeroportos.find(a => a.id === id) || vor.find(v => v.id === id) || dmeSo.find(v => v.id === id) || ndb.find(n => n.id === id) || null;
   }
 
-  // ---------- Relevo simplificado ----------
+  // ---------- Relevo ----------
+  // Com a base do Brasil: grade ETOPO1 de 0,1° e, perto dos aeródromos, a elevação publicada deles (até 1,5 NM
+  // vale a do aeródromo; até 5 NM, mistura), para o solo da pista bater com a carta.
+  const indiceApt = new Map(); // células de 1° → aeroportos
+  aeroportos.forEach(a => { const k = Math.floor(a.lat) * 1000 + Math.floor(a.lon); if (!indiceApt.has(k)) indiceApt.set(k, []); indiceApt.get(k).push(a); });
+  function terrenoBrasil(lat, lon) {
+    let e = Math.max(0, relevoGrade(lat, lon)), melhor = null, dm = 5;
+    const fi = Math.floor(lat), fj = Math.floor(lon);
+    for (let i = fi - 1; i <= fi + 1; i++) for (let j = fj - 1; j <= fj + 1; j++) {
+      for (const a of indiceApt.get(i * 1000 + j) || []) {
+        if (Math.abs(a.lat - lat) > 0.1) continue;
+        const d = distRumo(lat, lon, a.lat, a.lon).d;
+        if (d < dm) { dm = d; melhor = a; }
+      }
+    }
+    if (melhor) { const w = Math.min(1, Math.max(0, (5 - dm) / 3.5)); e = e * (1 - w) + melhor.elev * w; }
+    return e;
+  }
+  // Sem a base do Brasil: interpolação simples entre pontos conhecidos (planalto paulista, Serra do Mar, litoral).
   // Interpolação pelo inverso da distância entre pontos de elevação conhecida (aeroportos e estações com elevação).
   // Representa o planalto paulista (~2.400 ft), a Serra do Mar e o litoral de forma grosseira.
   const PONTOS_RELEVO = [
@@ -153,6 +212,7 @@
     [-23.85, -46.40, 1800], [-23.70, -45.60, 2500], [-22.95, -43.25, 800],
   ];
   function terreno(lat, lon) {
+    if (BR) return terrenoBrasil(lat, lon);
     let num = 0, den = 0;
     for (const [la, lo, e] of PONTOS_RELEVO) {
       const d = distRumo(lat, lon, la, lo).d;
@@ -163,7 +223,8 @@
     return Math.max(0, num / den);
   }
 
-  Painel.navdb = { aeroportos, ils, vor, dmeSo, ndb, marcadores, buscar, apt, distRumo, destino, varMag, terreno, R_NM };
+  Painel.navdb = { aeroportos, ils, vor, dmeSo, ndb, marcadores, buscar, apt, distRumo, destino, varMag, terreno, mar, R_NM,
+    brasil: !!BR };
   // O modelo de voo passa a conhecer o relevo e a variação magnética da região.
   if (Painel.sim) Object.assign(Painel.sim.ambiente, { varMag, terreno });
 })();

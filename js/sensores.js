@@ -38,7 +38,8 @@
     DR_TAXA: 4, DR_ANP_H: 8, // estima (sem IRS nem atualização): erro e incerteza crescem rápido
     AHRS_DERIVA: 0.5,      // giroscópio livre: deriva do rumo (°/min)
     AHRS_ESCRAV: 6,        // correção pelo magnetômetro (°/min)
-    DME_SIGMA: 0.1,        // erro típico de um DME (NM)
+    DME_SIGMA: 0.1,        // erro típico de um DME (NM), usado pelo VOR/DME
+    DMEDME_ALC: 160,       // alcance usado pela varredura DME/DME do FMS (NM)
     VOR_ERRO: 1.0,         // erro típico de radial (°)
   };
 
@@ -60,7 +61,7 @@
       gps: { valid: true, sats: [], nUsados: 0, hdop: 1, raim: true, err: vet(), anp: 0.05 },
       irs: { knob: 'NAV', estado: 'NAV', alinh: 1, tNav: opt.tNav != null ? opt.tNav : 2700, dir: r() * 360, err: vet(), valid: true },
       ahrs: { modo: 'ESCRAV', erro: 0, ok: true, magOk: true },
-      dmedme: { valid: false, est: [], ang: null, anp: null, err: vet(), tScan: 99 },
+      dmedme: { valid: false, est: [], perto: [], motivo: '', ang: null, anp: null, err: vet(), tScan: 99 },
       vordme: { valid: false },
       tacan: { canal: null },
       fusao: { fonte: 'GPS', err: vet(), anp: 0.05, rnp: 2, fase: 'ROTA', unable: false, drDir: r() * 360, irsAnt: null, gpsIrs: null },
@@ -134,20 +135,36 @@
   function slew(s, dir) { s.sens.ahrs.erro += dir; }
 
   // ---------- DME/DME (varredura automática do FMS, 1 vez por segundo) ----------
+  // O FMS escuta os DME até 160 NM (limitados pela linha de visada) e escolhe o PAR com a menor incerteza.
+  // Erro de cada distância (modelo usado em PBN): σ = √(0,05² + máx(0,085; 0,125 % da distância)²) NM; o erro da
+  // posição é √(σ1² + σ2²) / sen(ângulo entre as estações). Estações perto e cruzando a 90° dão a melhor posição.
+  // D.est: estações ouvidas (as mais próximas primeiro); D.perto: as mais próximas da base, ouvidas ou não, com o
+  // motivo (fora de 160 NM ou abaixo do horizonte), para mostrar por que o DME/DME está indisponível.
+  const sigmaDme = d => Math.hypot(0.05, Math.max(0.085, 0.00125 * d));
   function dmedme(s, D) {
-    const cands = [...db.vor, ...db.dmeSo].map(x => {
-      const r = db.distRumo(s.lat, s.lon, x.lat, x.lon);
-      return { x, d: r.d, b: r.b, alc: Math.min(x.alcance, Painel.nav.linhaDeVisada(s.altitude - (x.elev || 0))) };
-    }).filter(c => c.d <= c.alc && c.d > 0.5).sort((a, b) => a.d - b.d).slice(0, 6);
+    const todas = [...db.vor, ...db.dmeSo].filter(x => x.dme !== false).map(x => {
+      const r = db.distRumo(s.lat, s.lon, x.lat, x.lon), los = Painel.nav.linhaDeVisada(s.altitude - (x.elev || 0));
+      const ouvida = r.d <= Math.min(K.DMEDME_ALC, los) && r.d > 0.5;
+      const motivo = ouvida ? '' : r.d <= 0.5 ? 'sobre a estação' : r.d > K.DMEDME_ALC ? `além de ${K.DMEDME_ALC} NM` : 'abaixo do horizonte';
+      return { x, d: r.d, b: r.b, ouvida, motivo };
+    }).sort((a, b) => a.d - b.d);
+    const cands = todas.filter(c => c.ouvida).slice(0, 8);
     let melhor = null;
     for (let i = 0; i < cands.length; i++) for (let j = i + 1; j < cands.length; j++) {
       const ang = Math.abs(angDiff(cands[i].b, cands[j].b)), sq = Math.sin(ang * D2R);
-      if (ang >= 30 && ang <= 150 && (!melhor || sq > melhor.sq)) melhor = { a: cands[i], b: cands[j], ang, sq };
+      if (ang < 30 || ang > 150) continue;
+      const anp = 2 * Math.hypot(sigmaDme(cands[i].d), sigmaDme(cands[j].d)) / sq;
+      if (!melhor || anp < melhor.anp) melhor = { a: cands[i], b: cands[j], ang, anp };
     }
-    D.est = cands.slice(0, 3).map(c => ({ id: c.x.id, dist: Math.hypot(c.d, (s.altitude - (c.x.elev || 0)) / 6076.1), brg: c.b }));
+    const item = c => ({ id: c.x.id, nome: c.x.nome, dist: Math.hypot(c.d, (s.altitude - (c.x.elev || 0)) / 6076.1), brg: c.b,
+      ouvida: c.ouvida, motivo: c.motivo });
+    D.est = cands.map(item);
+    D.perto = todas.slice(0, 8).map(item);
+    D.motivo = melhor ? '' : !cands.length ? 'nenhuma estação ao alcance' : cands.length === 1 ? `só 1 estação (${cands[0].x.id}): precisa de 2`
+      : 'estações alinhadas (ângulo fora de 30–150°)';
     if (!melhor) { Object.assign(D, { valid: false, ang: null, anp: null, par: null }); return; }
     D.valid = true; D.ang = melhor.ang; D.par = [melhor.a.x.id, melhor.b.x.id];
-    D.anp = clamp(2 * K.DME_SIGMA / melhor.sq, 0.1, 2);
+    D.anp = clamp(melhor.anp, 0.05, 2);
     // Erro: cada par de estações tem um pequeno erro próprio (direção e tamanho fixos).
     const h = hash(D.par.join('')), dir = mod(h, 360), m = D.anp * (0.2 + (Math.abs(h >> 9) % 100) / 400);
     D.err = vet(m * Math.sin(dir * D2R), m * Math.cos(dir * D2R));

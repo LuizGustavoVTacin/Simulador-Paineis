@@ -77,7 +77,7 @@
   function desenharDmeDme(D) {
     limpar(gDd);
     if (!D.est.length) { t(gDd, 50, 54, 'SEM DME AO ALCANCE', 'sk-lbl', 'middle'); return; }
-    const k = 40 / Math.max(...D.est.map(e => e.dist));
+    const k = 40 / Math.max(...D.est.map(e => e.dist));  // só as estações ouvidas
     D.est.forEach(e => {
       const usado = D.par && D.par.includes(e.id), [x, y] = pol(50, 50, e.dist * k, e.brg);
       el('circle', { cx: x, cy: y, r: e.dist * k, class: 'ln2', opacity: usado ? 0.9 : 0.3 }, gDd);
@@ -134,7 +134,13 @@
     desenharVorDme(V, s);
     // DME/DME
     const D = S.dmedme;
-    setHtml($('dd-est'), D.est.length ? D.est.map(e => `<div><small>${e.id}</small><b>${nf(e.dist, 1)}</b></div>`).join('') : '<div><small>—</small><b>—</b></div>');
+    const lista = (D.perto || []).slice(0, 6);
+    setHtml($('dd-est'), lista.length ? lista.map(e => {
+      const usado = D.par && D.par.includes(e.id), cls = usado ? 'par' : e.ouvida ? '' : 'fora';
+      return `<div class="${cls}"><b>${e.id}</b><span>${nf(e.dist, 1)} NM</span><span>${pad3(e.brg)}°V</span><i>${usado ? 'PAR' : e.ouvida ? 'OUVE' : e.motivo}</i></div>`;
+    }).join('') : '<div class="fora"><b>—</b></div>');
+    setText($('dd-msg'), D.valid ? `${D.est.length} estação(ões) ao alcance · par ${D.par.join(' + ')}` : `Indisponível: ${D.motivo || '—'}`);
+    setCls($('dd-msg'), 'ruim', !D.valid);
     setText($('dd-ang'), D.valid ? `${Math.round(D.ang)}° ✓` : D.est.length > 1 ? 'RUIM ✗' : '—');
     setText($('dd-anp'), D.valid ? `± ${nf(D.anp / 2, 2)} NM` : '—');
     desenharDmeDme(D);

@@ -31,7 +31,7 @@
       r.id = x.id; r.st = x; r.tipo = x.tipo; r.dist = d;
       // DME: distância inclinada (em linha reta até a antena), não a distância no solo.
       const dz = (s.altitude - (x.elev || 0)) / 6076.1;
-      r.dme = Math.sqrt(d * d + dz * dz); r.dmeValid = true;
+      if (x.dme !== false) { r.dme = Math.sqrt(d * d + dz * dz); r.dmeValid = true; } // há VOR sem DME
       if (x.tipo === 'VOR') {
         // Radial = rumo magnético DA estação até a aeronave, medido com a declinação da própria estação.
         const radial = mod(b + 180 - x.decl, 360);

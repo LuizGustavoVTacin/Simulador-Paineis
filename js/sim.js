@@ -361,5 +361,17 @@
     trim();
   }
 
-  Painel.sim = { vEstol, descarregar, semComb, K, state, controls, ambiente, step, systems, warnings, trim, applyPreset, vmoAt, speedOfSound, derived, PRESETS };
+  // Manete (0..1) que dá um empuxo total "T" (kt/s) na altitude, com os motores que estão funcionando.
+  // Usada pelo autoacelerador (ap.js); ignora o atraso do motor (o N1 chega ao valor em alguns segundos).
+  function manetePara(T, alt) {
+    const bons = state.eng.filter((e, i) => !semComb(i)).length;
+    if (!bons) return 0;
+    return clamp(Math.pow(Math.max(0, T) / (K.THRUST_MAX * lapse(alt) * bons / 2), 2 / 3), 0, 1);
+  }
+  // Velocidade indicada que corresponde a um Mach na altitude (perfil de velocidade do modo guiado).
+  const iasParaMach = (m, alt) => m * speedOfSound(alt, isaDev()) / tasFactor(alt, isaDev());
+  // Arrasto (kt/s) na configuração atual, para o autoacelerador estimar o empuxo necessário.
+  const arrastoAtual = () => dragAt(state.ias, state.aoa, state.flaps, state.gearPos);
+
+  Painel.sim = { manetePara, iasParaMach, arrastoAtual, vEstol, descarregar, semComb, K, state, controls, ambiente, step, systems, warnings, trim, applyPreset, vmoAt, speedOfSound, derived, PRESETS };
 })();

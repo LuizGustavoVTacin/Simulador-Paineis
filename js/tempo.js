@@ -28,7 +28,8 @@
     }
     return LITORAL[LITORAL.length - 1][1];
   }
-  const agua = (lat, lon) => lat < latLitoral(lon);
+  // Com a base do Brasil, o litoral vem da grade de relevo (o país inteiro); sem ela, da linha acima.
+  const agua = (lat, lon) => { const m = db.mar && db.mar(lat, lon); return m == null ? lat < latLitoral(lon) : m; };
 
   // ---------- Relevo em cache (grade de 0,05°): o radar consulta o terreno milhares de vezes por varredura ----------
   const cacheRelevo = new Map();

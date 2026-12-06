@@ -32,6 +32,9 @@
   const posCruz = db.destino(pai.lat, pai.lon, 250 + pai.decl, 60);
   const rumoCruz = mag(db.distRumo(...posCruz, pai.lat, pai.lon).b, posCruz);
   const posApp = naFinal(iuc, 12), posAppSP = naFinal(isp, 10);
+  // Brasília → Manaus (base do Brasil): 60 NM a noroeste de Brasília, na rota, voando para Manaus.
+  const sbbr = db.buscar('SBBR'), sbmn = db.buscar('SBMN');
+  const posBsb = sbbr && sbmn ? db.destino(sbbr.lat, sbbr.lon, db.distRumo(sbbr.lat, sbbr.lon, sbmn.lat, sbmn.lon).b, 60) : null;
 
   sim.PRESETS = {
     solo: { nome: 'No solo em Guarulhos (SBGR), cabeceira 10L', pos: posSolo, solo: true, altitude: 0, ias: 0,
@@ -57,4 +60,9 @@
       radios: { nav1: { a: 109.3, s: 116.9 }, nav2: { a: 116.9, s: 110.7 }, adf1: { a: 250, s: 330 }, adf2: { a: 330, s: 200 } },
       depois: semRota },
   };
+  if (posBsb) sim.PRESETS.brasilia = { nome: 'Cruzeiro de Brasília para Manaus, 33.000 ft (rota longa)', pos: posBsb, altitude: 33000, ias: 245,
+    heading: mag(db.distRumo(...posBsb, sbmn.lat, sbmn.lon).b, posBsb), flapsCmd: 0, gearDown: false,
+    sel: { crs1: 0, crs2: 0, ias: 245, alt: 33000, vs: 0, hsiSrc: 'FMS', rmi: ['VOR', 'VOR'] },
+    radios: { nav1: { a: 115.9, s: 115.8 }, nav2: { a: 115.8, s: 115.9 }, adf1: { a: 270, s: 330 }, adf2: { a: 330, s: 270 } },
+    depois: comRota(['SBBR', 'SBMN'], 'SBMN') };
 })();

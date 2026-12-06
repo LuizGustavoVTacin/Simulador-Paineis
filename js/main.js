@@ -89,7 +89,9 @@
         // Navegação a cada passo: o piloto automático segue os receptores mesmo com o tempo acelerado.
         Painel.fms.update(sim.state.fms, sim.state);
         Painel.nav.update(sim.state);
-        Painel.ap.step(sim.state, sim.controls, DT, Painel.ui.aplicar(DT));
+        const manual = Painel.ui.aplicar(DT);
+        Painel.guiado.step(sim.state, sim.controls, DT, manual);
+        Painel.ap.step(sim.state, sim.controls, DT, manual);
         sim.step(DT);
         sim.warnings();
         Painel.sensores.update(sim.state, DT);

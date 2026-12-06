@@ -4,7 +4,7 @@ const fs = require('fs'), path = require('path'), vm = require('vm');
 globalThis.window = globalThis;
 const raiz = path.join(__dirname, '..');
 for (const f of ['js/svg.js', 'js/sim.js', 'testes/mini-teste.js', 'testes/testes-sim.js',
-  'js/navdb.js', 'js/nav.js', 'js/fms.js', 'testes/testes-nav.js', 'js/cenarios.js', 'js/tempo.js', 'js/sensores.js', 'js/ap.js', 'testes/testes-ap.js',
+  'js/navdb-brasil.js', 'js/navdb.js', 'js/nav.js', 'js/fms.js', 'testes/testes-nav.js', 'testes/testes-brasil.js', 'js/cenarios.js', 'js/tempo.js', 'js/sensores.js', 'js/ap.js', 'js/guiado.js', 'testes/testes-ap.js', 'testes/testes-guiado.js',
   'js/radar.js', 'testes/testes-sensores.js', 'js/trafego.js', 'js/alertas.js', 'testes/testes-glass.js', 'js/salvos.js', 'testes/testes-salvos.js',
   'js/conteudo-educativo.js', 'js/educativo.js', 'js/atividades.js', 'testes/testes-educativo.js']) {
   vm.runInThisContext(fs.readFileSync(path.join(raiz, f), 'utf8'), { filename: f });

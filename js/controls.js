@@ -40,7 +40,8 @@
 
   // ---------- Comandos de voo ----------
   const FLAPS = [0, 10, 20, 30];
-  const setThrottle = v => { c.throttle = clamp(Math.round(v * 100) / 100, 0, 1); };
+  // Mexer na manete desliga o autoacelerador (e, com ele, o modo guiado).
+  const setThrottle = v => { if (s.ap.at) { s.ap.at = false; s.ap.atModo = ''; s.ap.atTO = false; } c.throttle = clamp(Math.round(v * 100) / 100, 0, 1); };
   const flapStep = dir => {
     const i = FLAPS.findIndex(f => f >= c.flapsCmd);
     c.flapsCmd = FLAPS[clamp((i < 0 ? FLAPS.length - 1 : i) + dir, 0, FLAPS.length - 1)];
@@ -72,6 +73,7 @@
       case 't': if (!ev.repeat) compensar(); break;
       case 'p': if (!ev.repeat) pausar(); break;
       case 'a': if (!ev.repeat) Painel.ap.botao(s, 'AP'); break;
+      case 'm': if (!ev.repeat) Painel.guiado.alternar(s, c); break;
       default: return;
     }
     ev.preventDefault();
@@ -104,6 +106,37 @@
   $('b-trem').addEventListener('click', toggleGear);
   $('b-freio').addEventListener('click', () => { freioTravado = !freioTravado; });
   $('b-pausa').addEventListener('click', pausar);
+
+  // ---------- Voo guiado: rumo, altitude e velocidade digitados ----------
+  const gIn = { hdg: $('g-hdg'), alt: $('g-alt'), ias: $('g-ias') };
+  $('b-guiado').addEventListener('click', () => Painel.guiado.alternar(s, c));
+  $('b-velauto').addEventListener('click', () => { s.guiado.velAuto = !s.guiado.velAuto; });
+  Object.entries(gIn).forEach(([k, e]) => e.addEventListener('change', () => {
+    const v = +e.value; if (e.value === '' || !isFinite(v)) return;
+    const kn = KNOBS[k];
+    s.sel[k] = k === 'hdg' ? mod(Math.round(v), 360) : clamp(Math.round(v / (k === 'alt' ? 100 : 1)) * (k === 'alt' ? 100 : 1), kn.min, kn.max);
+    if (k === 'ias') s.guiado.velAuto = false;
+    e.blur();
+  }));
+  Object.values(gIn).forEach(e => e.addEventListener('keydown', ev => { if (ev.key === 'Enter') e.dispatchEvent(new Event('change')); ev.stopPropagation(); }));
+  const nomesAT = { SPD: 'SPD', 'THR CLB': 'SUBIDA', 'THR DES': 'DESCIDA', 'THR TO': 'DECOLAGEM', IDLE: 'LENTA' };
+  function sincronizarGuiado() {
+    const G = s.guiado, a = s.ap;
+    for (const k in gIn) {
+      const v = k === 'hdg' ? String(Math.round(s.sel.hdg) || 360).padStart(3, '0') : String(Math.round(s.sel[k]));
+      if (document.activeElement !== gIn[k] && gIn[k].value !== v) gIn[k].value = v;
+    }
+    setCls($('b-guiado'), 'on', G.on);
+    setCls($('b-velauto'), 'on', G.velAuto);
+    let st = '';
+    if (G.on) {
+      const dAlt = s.sel.alt - s.altInd;
+      st = G.fase === 'SOLO' ? (s.sel.alt > s.altInd + 500 ? 'decolando…' : 'no solo: escolha uma altitude acima para decolar')
+        : G.fase === 'DECOLAGEM' ? 'decolagem' : `${Math.abs(dAlt) < 100 ? 'nivelado' : dAlt > 0 ? '↑ subindo' : '↓ descendo'} · ${Math.abs(Painel.util.angDiff(s.heading, s.sel.hdg)) < 2 || a.lat !== 'HDG' ? (a.lat === 'HDG' ? 'no rumo' : a.lat) : 'em curva'}`;
+      if (a.atModo) st += ` · A/T ${nomesAT[a.atModo] || a.atModo}`;
+    }
+    if ($('g-status').textContent !== st) $('g-status').textContent = st;
+  }
   document.addEventListener('click', ev => { if (ev.target.closest('.gear-lever')) toggleGear(); });
   // Painel de fogo (as duas cabines): corte de combustível, punho de fogo e descarga do extintor.
   document.addEventListener('click', ev => {
@@ -189,10 +222,13 @@
     if (hdg != null) s.heading = mod(hdg, 360);
     if (s.altitude < s.env.terrain) s.altitude = s.env.terrain;
     if (s.altitude > s.env.terrain + 50 && s.ias < 120) s.ias = 160;
+    const guiado = s.guiado.on;
     Painel.ap.reset(s); // altitude e rumo mudaram de repente: os modos não valem mais
+    Painel.guiado.reset(s);
     sim.trim();
     Painel.sensores.reset(s, { tNav: s.sens.irs.tNav }); // sensores "reposicionados" junto (o IRS mantém o tempo em NAV)
     Painel.nav.update(s);
+    if (guiado) Painel.guiado.ligar(s, c);
   }
   $('p-ok').addEventListener('click', () => {
     const db = Painel.navdb, id = $('p-id').value.trim().toUpperCase(), st = db.buscar(id), msg = $('p-msg');
@@ -265,11 +301,14 @@
 
   function aplicarCenario(nome) {
     freioTravado = false;
+    const guiado = s.guiado.on;
     sim.applyPreset(nome);
     Painel.ap.reset(s);
     Painel.nav.update(s);
     Painel.sensores.reset(s, { tNav: sim.PRESETS[nome].solo ? 0 : 2700 });
     Painel.trafego.aplicar(s.tcas ? s.tcas.preset : 'nenhum', s);
+    Painel.guiado.reset(s);
+    if (guiado) Painel.guiado.ligar(s, c); // o voo guiado continua ligado no novo cenário
   }
 
   // Mostra na interface o estado atual dos comandos (também quando mudam pelo teclado).
@@ -287,6 +326,7 @@
     if (sp.textContent !== tp) sp.textContent = tp;
     if (document.activeElement !== envQnh) envQnh.value = s.env.qnh;
     const ter = Math.round(s.env.terrain) + ' ft'; if (envTer.value !== ter) envTer.value = ter;
+    sincronizarGuiado();
     if (document.getElementById('tab-instrutor').classList.contains('active')) { sincronizarTempo(); sincronizarFalhas(); }
   }
 

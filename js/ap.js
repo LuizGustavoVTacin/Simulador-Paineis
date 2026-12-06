@@ -2,8 +2,9 @@
 //
 // O diretor de voo (FD) calcula uma arfagem e uma inclinação comandadas a partir dos modos escolhidos;
 // as barras do ADI mostram a diferença entre o comando e a atitude atual. Com o piloto automático (AP) ligado,
-// os mesmos comandos movem o profundor e os ailerons (Painel.sim.controls). A potência continua com o piloto
-// (não há autoacelerador): no modo IAS a velocidade é mantida pela arfagem.
+// os mesmos comandos movem o profundor e os ailerons (Painel.sim.controls). A potência é do piloto, a não ser que o
+// autoacelerador (A/T) esteja ligado: ele move a manete para manter a velocidade selecionada (SPD) ou, no modo IAS
+// (troca de nível), fixa a potência de subida (THR CLB) ou de descida (THR DES) enquanto a arfagem cuida da velocidade.
 //
 // s.ap = {
 //   ap, fd, yd:   piloto automático, diretor de voo e amortecedor de guinada ligados
@@ -12,6 +13,8 @@
 //   vert:         modo vertical ativo: 'PIT' | 'ALT' | 'ALTS' (capturando a altitude selecionada) | 'VS' | 'IAS' | 'GS' | ''
 //   altsArm:      captura da altitude selecionada armada; gsArm: rampa armada (modo APP)
 //   cmdPitch, cmdRoll: comandos do FD (°); aviso: segundos restantes do aviso de desligamento do AP
+//   at, atModo:   autoacelerador ligado e o modo dele: 'SPD' | 'THR CLB' | 'THR DES' | 'THR TO' | 'IDLE'
+//   atTO:         potência de decolagem pedida (modo guiado, no solo)
 // }
 // Saída para os instrumentos: s.fd = { on, pitch, roll } (diferenças comando − atitude, lidas pelo ADI).
 (function () {
@@ -29,7 +32,8 @@
 
   function novo() {
     return { ap: false, fd: false, yd: false, lat: '', latArm: '', vert: '', altsArm: false, gsArm: false,
-      rollHold: 0, pitchHold: 0, altHold: 0, hdgHold: 0, cmdPitch: 0, cmdRoll: 0, acel: 0, iasAnt: null, aviso: 0 };
+      rollHold: 0, pitchHold: 0, altHold: 0, hdgHold: 0, cmdPitch: 0, cmdRoll: 0, acel: 0, iasAnt: null, aviso: 0,
+      at: false, atModo: '', atTO: false, atInt: 0, gcAnt: null };
   }
   sim.state.ap = novo();
   sim.state.fd = { on: false, pitch: 0, roll: 0 };
@@ -132,6 +136,9 @@
         a.yd = !a.yd;
         if (!a.yd) desligarAP(a, true); // o AP precisa do amortecedor de guinada
         return;
+      case 'AT':
+        a.at = !a.at; a.atInt = 0; if (!a.at) { a.atModo = ''; a.atTO = false; }
+        return;
     }
     // Os demais botões ligam o FD se estiver desligado.
     const tinhaFD = a.fd || a.ap;
@@ -230,12 +237,50 @@
         let gc = Math.asin(clamp((excesso - desejada) / g, -0.3, 0.3)) * R2D;
         // Sobe ou desce sempre em direção à altitude selecionada (nunca o contrário).
         gc = erroAlt >= 0 ? Math.max(0, gc) : Math.min(0, gc);
+        // Trajetória comandada muda no máximo 0,5°/s: entradas e trocas de velocidade suaves, sem "mergulho".
+        const ant = a.gcAnt != null ? a.gcAnt : s.pitch - s.aoa;
+        gc = ant + clamp(gc - ant, -0.5 * dt, 0.5 * dt);
+        a.gcAnt = gc;
         pitch = gc + s.aoa;
         break;
       }
     }
+    if (a.vert !== 'IAS') a.gcAnt = null;
     a.cmdPitch = clamp(pitch, LIM.PITCH_MIN, LIM.PITCH_MAX);
     if (a.vert !== 'PIT') a.pitchHold = s.pitch;
+  }
+
+  // ---------- Autoacelerador ----------
+  // Empuxo necessário = arrasto + componente do peso na trajetória + a aceleração desejada; a manete vai até lá
+  // devagar (20 %/s), como um servo de verdade. Um termo integral pequeno corrige o que o modelo não prevê.
+  const DES_VS = -2000; // razão de descida pretendida no THR DES (ft/min); a arfagem cuida da velocidade
+  function velocidadeAlvo(s) {
+    return clamp(s.sel.ias, sim.vEstol(s.flaps, s.roll) * 1.25, sim.vmoAt(s.altitude) - 5);
+  }
+  function autoacelerador(s, c, dt) {
+    const a = s.ap, g = sim.K.G_KTS;
+    const erroAlt = s.sel.alt - s.altInd;
+    let alvo;
+    if (a.atTO) { a.atModo = 'THR TO'; alvo = 1; }
+    else if (noSolo(s)) { a.atModo = 'IDLE'; alvo = 0; }
+    else if ((a.fd || a.ap) && a.vert === 'IAS') {
+      if (erroAlt >= 0) { a.atModo = 'THR CLB'; alvo = 1; }
+      else {
+        a.atModo = 'THR DES';
+        const vs = Math.max(DES_VS, -Math.abs(erroAlt) * 2); // perto da altitude, desce mais devagar
+        const gamma = Math.asin(clamp(vs / (Math.max(s.tas, 60) * 101.27), -0.5, 0)); // rad
+        alvo = sim.manetePara(sim.arrastoAtual() + g * Math.sin(gamma), s.altitude);
+      }
+      a.atInt = 0;
+    } else {
+      a.atModo = 'SPD';
+      const erro = velocidadeAlvo(s) - iasInd(s);
+      a.atInt = clamp(a.atInt + erro * 0.02 * dt, -1, 1);
+      const desejada = clamp(erro / 6, -1.5, 1.5);
+      const T = sim.arrastoAtual() + g * Math.sin((s.pitch - s.aoa) * D2R) + desejada + a.atInt;
+      alvo = sim.manetePara(T, s.altitude);
+    }
+    c.throttle = clamp(c.throttle + clamp(alvo - c.throttle, -0.2 * dt, 0.2 * dt), 0, 1);
   }
 
   // Chamado a cada passo da física, antes de sim.step. "manual": o piloto está mexendo no manche/pedais.
@@ -250,6 +295,7 @@
       c.elevator = clamp((a.cmdPitch - s.pitch) * 0.6, -0.5, 0.5);
       c.aileron = clamp((a.cmdRoll - s.roll) * 0.1, -0.25, 0.25);
     }
+    if (a.at) autoacelerador(s, c, dt); else a.atModo = '';
     c.yd = a.yd;
     const fd = s.fd;
     fd.on = a.fd && !!a.lat;
@@ -259,5 +305,5 @@
 
   function reset(s) { s.ap = novo(); s.fd.on = false; }
 
-  Painel.ap = { LIM, novo, botao, step, reset, guia, podeCapturar };
+  Painel.ap = { LIM, novo, botao, step, reset, guia, podeCapturar, velocidadeAlvo };
 })();

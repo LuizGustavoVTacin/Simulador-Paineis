@@ -25,6 +25,7 @@
     switch (k) {
       case 'AP': return a.ap ? 'on' : '';
       case 'YD': return a.yd ? 'on' : '';
+      case 'AT': return a.at ? 'on' : '';
       case 'HDG': return a.lat === 'HDG' ? 'on' : '';
       case 'NAV': return a.gsArm || a.vert === 'GS' ? '' : (a.lat === 'VOR' || a.lat === 'LOC') ? 'on' : (a.latArm === 'VOR' || a.latArm === 'LOC') ? 'arm' : '';
       case 'APP': return a.vert === 'GS' ? 'on' : a.gsArm ? 'arm' : '';
@@ -38,6 +39,7 @@
   function estadoAnuncio(a, k) {
     if (k === 'AP') return a.ap ? 'g' : a.aviso > 0 ? 'a' : '';
     if (k === 'YD') return a.yd ? 'g' : '';
+    if (k === 'AT') return a.at ? 'g' : '';
     if (!a.fd && !a.ap) return '';
     if (k === 'ROL' || k === 'HDG' || NAVS.includes(k)) return a.lat === k ? 'g' : a.latArm === k ? 'w' : '';
     if (k === 'ALT') return a.vert === 'ALT' || a.vert === 'ALTS' ? 'g' : a.altsArm ? 'w' : '';

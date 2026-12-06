@@ -225,3 +225,18 @@ Pendências registradas:
   Exportar/Importar arquivo.
 - O encaixe usa CSS `zoom` (navegadores atuais); em telas muito baixas o texto do Pedestal fica pequeno.
 
+## Depois da fase 7: pedidos do uso (2026-12-06)
+
+- **Voo guiado** (`js/guiado.js`, botão GUIADO / tecla M): o usuário só escolhe rumo, altitude e velocidade (campos na
+  barra inferior ou janelas do painel do AP). Autoacelerador (A/T) no `ap.js`: SPD, THR CLB, THR DES, THR TO.
+  Subida em IAS com potência de subida; descida em VS −2.000 ft/min com o A/T na velocidade; decolagem automática;
+  flaps pela velocidade e trem pela altura; perfil 250 kt abaixo de 10.000 ft, acima 280 kt até Mach 0,70.
+- **DME/DME**: varredura até 160 NM (com linha de visada); erro de cada distância cresce com ela (modelo de PBN) e o
+  FMS escolhe o par de menor erro; a aba Radar e sensores lista as estações mais próximas (em uso, ouvidas e as não
+  ouvidas com o motivo), e o motivo da indisponibilidade (ex.: "só 1 estação").
+- **Base do Brasil inteiro** (decisão do usuário: país todo): `ferramentas/gerar-navdb.py` gera `js/navdb-brasil.js`
+  com ~320 aeroportos (grandes, médios e os pequenos com voo regular ou pista pavimentada ≥ 1.500 m, com indicador
+  ICAO), 80 VOR e 240 NDB do OurAirports; relevo ETOPO1 (0,1°, com o mar) e declinação WMM2025 (1°, época 2027,0).
+  As terminais SP/RJ conferidas no AISWEB têm prioridade. ILS e marcadores continuam só em SP/RJ (o OurAirports não
+  os tem). Regra 1: SBSJ, SBGP, SDBK e a estação SCP fora. Mapa com fundo de relevo e escala até o país inteiro;
+  cenário novo "Cruzeiro de Brasília para Manaus".
