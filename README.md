@@ -34,6 +34,7 @@
 - [Arquitetura](#arquitetura)
 - [Testes](#testes)
 - [Fontes](#fontes)
+- [Licença](#licenca)
 
 ---
 
@@ -338,3 +339,16 @@ Conteúdo técnico baseado em publicações **públicas e gratuitas**:
 - OACI — Manuais PBN (Doc 9613) e GOLD (Doc 10037), como referência
 
 A base de navegação é **simplificada** e pode estar desatualizada; cada item indica a sua fonte em `js/navdb.js`.
+
+---
+
+<a id="licenca"></a>
+
+## ⚖️ Licença
+
+Distribuído sob a **licença MIT** — veja o arquivo [`LICENSE`](LICENSE). Você pode usar, copiar, modificar e
+redistribuir o código livremente, inclusive em projetos comerciais, desde que mantenha o aviso de copyright.
+
+Os dados de terceiros mantêm as suas próprias condições: OurAirports é de domínio público, e as informações do
+DECEA/AISWEB e das publicações da FAA e da OACI pertencem aos seus órgãos (aqui usadas apenas como referência).
+
