@@ -39,7 +39,7 @@ altitude, velocidade, atitude, motor etc. devem refletir de forma coerente nos i
 - `js/nav.js` – receptores VOR/ILS/DME/ADF/marcadores pela geometria; preenche `state.nav1/nav2/adf1/adf2/hsi/rmi/markers` (`Painel.nav`).
 - `js/fms.js` – lógica do FMS: plano, MOD/EXEC, direto-para, sequenciamento, DTK/desvio (`Painel.fms`, em `state.fms`).
 - `js/tempo.js` – tempo "verdade" do instrutor: modos manual, clima da região e real (METAR); vento em camadas, ISA, células de chuva (também estimadas do METAR), litoral e relevo em cache (`Painel.tempo`, em `state.tempo`).
-- `js/tempo-real.js` – GERADO por `ferramentas/baixar-tempo.py` (METAR do Aviation Weather Center, domínio público). Rodar o script para atualizar.
+- `js/tempo-real.js` – GERADO por `ferramentas/baixar-tempo.py` (METAR do Aviation Weather Center e, opcionalmente, células do satélite GOES-19 por `ferramentas/goes.py`; ambos NOAA, domínio público). Rodar o script para atualizar. Só `goes.py` precisa de h5py e numpy (gratuitas, BSD); o simulador segue sem dependências.
 - `js/sensores.js` – GPS, IRS, AHRS, DME/DME, VOR/DME, TACAN, fusão/ANP×RNP, falhas e valores indicados (`Painel.sensores`; `state.sens`, `state.ind`, `state.posFms`, `state.falhas`).
 - `js/ap.js` – diretor de voo, piloto automático e autoacelerador (A/T): modos laterais/verticais, armados/capturados (`Painel.ap`, em `state.ap`; barras em `state.fd`).
 - `js/guiado.js` – voo guiado: o usuário escolhe rumo, altitude e velocidade; AP + autoacelerador, decolagem, flaps/trem e perfil de velocidade automáticos (`Painel.guiado`, em `state.guiado`).

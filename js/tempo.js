@@ -96,13 +96,17 @@
   // sem dizer para que lado), não a forma nem o tamanho da chuva. Topo pela latitude (convecção mais alta nos
   // trópicos). As posições "nas vizinhanças" saem do indicador da estação, para serem sempre as mesmas.
   const hash = str => { let h = 7; for (const ch of String(str)) h = (h * 31 + ch.charCodeAt(0)) | 0; return Math.abs(h); };
-  function celulasMetar() {
+  // Com as células do satélite: o METAR só acrescenta o que o satélite não vê (chuva de nuvens baixas) ou o que
+  // ele não pegou (trovoada ou pancada sem célula do satélite a menos de 20 NM).
+  function celulasMetar(satelite = []) {
     const out = [];
+    const coberta = (la, lo) => satelite.some(c => db.distRumo(la, lo, c.lat, c.lon).d < 20);
     for (const m of metars) {
       const corpo = m.texto.split(/ (TEMPO|BECMG|NOSIG|RMK) /)[0], wx = ' ' + m.wx + ' ', h = hash(m.id);
       const topo = (m.lat > -15 ? 45000 : m.lat > -25 ? 40000 : 36000) + (h % 5 - 2) * 1000;
       const em = (r, dbz, top, lado) => {
         const [la, lo] = lado ? db.destino(m.lat, m.lon, (h * 37 + lado * 120) % 360, 8) : [m.lat, m.lon];
+        if (top > 20000 && coberta(la, lo)) return; // convectiva já vista pelo satélite
         out.push({ id: m.id + (lado ? '-VC' : ''), lat: la, lon: lo, r, dbz, top, metar: true });
       };
       if (/ \+TS/.test(wx)) em(7, 55, topo + 2000);
@@ -119,6 +123,10 @@
     }
     return out;
   }
+
+  // Células convectivas estimadas pelo satélite GOES-19 (ferramentas/goes.py), quando a fotografia as tem.
+  const GOES = REAL && REAL.goes ? REAL.goes : null;
+  const celulasSatelite = () => GOES ? GOES.celulas.map(([lat, lon, r, dbz, top], i) => ({ id: 'G' + (i + 1), lat, lon, r, dbz, top, sat: true })) : [];
 
   // Gerador repetível para espalhar células nas situações regionais.
   const sorteio = semente => () => { semente = (semente * 1103515245 + 12345) & 0x7fffffff; return semente / 0x7fffffff; };
@@ -170,8 +178,9 @@
       celulas: () => linha(apt('SBPA'), apt('SBCT'), 9, 40, 55, 34000, 42000, 23) },
     nordeste: { nome: 'Zona de convergência no Norte/Nordeste (São Luís – Fortaleza)', modo: 'clima',
       celulas: () => linha(apt('SBSL'), apt('SBFZ'), 8, 38, 52, 40000, 48000, 31) },
-    ...(REAL ? { real: { nome: `Tempo real: METAR de ${REAL.obtido.slice(8, 10)}/${REAL.obtido.slice(11, 16).replace(':', '')}Z (${metars.length} estações)`, modo: 'real',
-      celulas: () => celulasMetar() } } : {}),
+    ...(REAL ? { real: { nome: `Tempo real: METAR de ${REAL.obtido.slice(8, 10)}/${REAL.obtido.slice(11, 16).replace(':', '')}Z (${metars.length} estações)` +
+        (GOES ? ` + satélite ${GOES.hora.slice(11, 16).replace(':', '')}Z` : ''), modo: 'real',
+      celulas: () => { const g = celulasSatelite(); return [...g, ...celulasMetar(g)]; } } } : {}),
   };
 
   function aplicar(nome) {
@@ -182,11 +191,16 @@
   }
 
   // Modos clima e real: vento, temperatura (e QNH, no real) do lugar onde a aeronave está, uma vez por segundo.
+  // Também separa as células a menos de 300 NM da aeronave: com o satélite são centenas, e o radar consulta a
+  // refletividade milhares de vezes por varredura.
   function update(s, dt, ja) {
-    const T = s.tempo; if (!T || !T.modo || T.modo === 'manual') return;
+    const T = s.tempo; if (!T) return;
     T.tLocal = (T.tLocal || 0) + dt;
     if (!ja && T.tLocal < 1) return;
     T.tLocal = 0;
+    T.perto = T.celulas.filter(c => db.distRumo(s.lat, s.lon, c.lat, c.lon).d < 300 + c.r);
+    T.pertoDe = T.celulas;
+    if (!T.modo || T.modo === 'manual') return;
     const c = clima(s.lat, s.lon);
     let sup = c.sup, isa = c.isaDev;
     T.metar = null;
@@ -218,11 +232,14 @@
   const temperatura = h => Math.max(-56.5, 15 - 1.98 * h / 1000) + sim.state.tempo.isaDev;
   const isoterma0 = () => (15 + sim.state.tempo.isaDev) / 1.98 * 1000;
 
+  // Células consideradas pelo radar e pela turbulência: as próximas da aeronave (se a lista ainda é a atual).
+  const celulasUsadas = () => { const T = sim.state.tempo; return T.perto && T.pertoDe === T.celulas ? T.perto : T.celulas; };
+
   // Refletividade (dBZ) da chuva num ponto (lat, lon, altitude ft). -99 = nada.
   function dbz(lat, lon, h) {
     let best = -99;
     const cosl = Math.cos(lat * D2R), frz = isoterma0();
-    for (const c of sim.state.tempo.celulas) {
+    for (const c of celulasUsadas()) {
       if (h > c.top) continue;
       const d = Math.hypot((lat - c.lat) * 60, (lon - c.lon) * 60 * cosl);
       if (d > c.r) continue;
@@ -237,7 +254,7 @@
   function turbulencia(lat, lon, h) {
     let t = 0;
     const cosl = Math.cos(lat * D2R);
-    for (const c of sim.state.tempo.celulas) {
+    for (const c of celulasUsadas()) {
       if (c.dbz < 40 || h > c.top) continue;
       const d = Math.hypot((lat - c.lat) * 60, (lon - c.lon) * 60 * cosl);
       if (d < c.r * 1.2) t = Math.max(t, clamp((c.dbz - 40) / 15, 0.2, 1) * (1 - d / (c.r * 1.2)));
@@ -254,5 +271,5 @@
   };
   Object.assign(sim.ambiente, ambiente);
 
-  Painel.tempo = { ambiente, PRESETS, aplicar, update, clima, observado, celulasMetar, metars, REAL, vento, temperatura, isoterma0, dbz, turbulencia, agua, relevo, latLitoral };
+  Painel.tempo = { ambiente, PRESETS, aplicar, update, clima, observado, celulasMetar, celulasSatelite, metars, REAL, GOES, vento, temperatura, isoterma0, dbz, turbulencia, agua, relevo, latLitoral };
 })();
