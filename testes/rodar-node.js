@@ -3,7 +3,8 @@
 const fs = require('fs'), path = require('path'), vm = require('vm');
 globalThis.window = globalThis;
 const raiz = path.join(__dirname, '..');
-for (const f of ['js/svg.js', 'js/sim.js', 'testes/mini-teste.js', 'testes/testes-sim.js']) {
+for (const f of ['js/svg.js', 'js/sim.js', 'testes/mini-teste.js', 'testes/testes-sim.js',
+  'js/navdb.js', 'js/nav.js', 'js/fms.js', 'testes/testes-nav.js']) {
   vm.runInThisContext(fs.readFileSync(path.join(raiz, f), 'utf8'), { filename: f });
 }
 const { res, aprovados, total } = MiniTeste.rodar();

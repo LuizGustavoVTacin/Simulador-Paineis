@@ -10,6 +10,7 @@
   // Ponto de partida conhecido: zera falhas de testes anteriores e aplica um cenário.
   function cenario(nome) {
     Object.assign(c, { throttle: 0, elevator: 0, aileron: 0, rudder: 0, flapsCmd: 0, gearDown: false, brakes: false });
+    Object.assign(sim.ambiente, { terreno: null, varMag: null }); // modelo puro, sem a base de navegação
     Object.assign(s.env, { qnh: 1013, terrain: 0 });
     sim.applyPreset(nome);
   }
