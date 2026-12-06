@@ -1,0 +1,57 @@
+// Alertas da tripulação (CAS), calculados a partir do estado. Uma lista só, usada pelo EICAS (cabine glass) e
+// pelos alertas gerais (MASTER WARNING / MASTER CAUTION) das duas cabines.
+// Níveis: 'w' = alerta (vermelho, ação imediata), 'c' = atenção (âmbar), 'a' = aviso (branco, informação).
+// Observação didática: pitot ou estática obstruídos NÃO geram mensagem — o sistema não "sabe" que o dado está
+// errado; só a comparação com os instrumentos de reserva revela o problema.
+(function () {
+  const noAr = s => s.altitude > s.env.terrain + 50;
+
+  const REGRAS = [
+    // ----- Alertas (vermelho) -----
+    ['fogo1', 'w', 'FOGO MOTOR 1', s => !!s.falhas.fogo1],
+    ['fogo2', 'w', 'FOGO MOTOR 2', s => !!s.falhas.fogo2],
+    ['estol', 'w', 'ESTOL', s => s.warn.stall],
+    ['sobrevel', 'w', 'SOBREVELOCIDADE', s => s.warn.overspeed],
+    ['trem', 'w', 'TREM NÃO BAIXADO', s => s.warn.gear],
+    ['tcasRa', 'w', 'TCAS RA', s => !!(s.tcas && s.tcas.ra)],
+    // ----- Atenção (âmbar) -----
+    ['apDesl', 'c', 'AP DESLIGADO', s => !!(s.ap && s.ap.aviso > 0)],
+    ['motor1', 'c', 'MOTOR 1 PARADO', s => noAr(s) && !s.eng[0].running],
+    ['motor2', 'c', 'MOTOR 2 PARADO', s => noAr(s) && !s.eng[1].running],
+    ['poleo1', 'c', 'PRESSÃO ÓLEO 1', s => s.eng[0].oilP < 15],
+    ['poleo2', 'c', 'PRESSÃO ÓLEO 2', s => s.eng[1].oilP < 15],
+    ['ger1', 'c', 'GERADOR 1', s => !s.eng[0].running],
+    ['ger2', 'c', 'GERADOR 2', s => !s.eng[1].running],
+    ['hid1', 'c', 'HIDR 1 PRESSÃO BAIXA', s => s.eng[0].n2 < 45],
+    ['hid2', 'c', 'HIDR 2 PRESSÃO BAIXA', s => s.eng[1].n2 < 45],
+    ['comb', 'c', 'COMBUSTÍVEL BAIXO', s => s.warn.lowFuel],
+    ['ahrs', 'c', 'AHRS FALHA', s => !!s.falhas.ahrs],
+    ['mag', 'c', 'AHRS SEM MAGNETÔMETRO', s => !!s.falhas.mag && !s.falhas.ahrs],
+    ['irs', 'c', 'IRS FALHA', s => s.sens && (s.sens.irs.estado === 'FAULT' || (noAr(s) && s.sens.irs.estado === 'SEM ALINH.'))],
+    ['gps', 'c', 'GPS SEM POSIÇÃO', s => s.sens && !s.sens.gps.valid],
+    ['raim', 'c', 'GPS SEM INTEGRIDADE', s => s.sens && s.sens.gps.valid && !s.sens.gps.raim],
+    ['rnp', 'c', 'UNABLE RNP', s => s.sens && s.sens.fusao.unable],
+    ['nav1', 'c', 'NAV 1 FALHA', s => !!s.falhas.nav1],
+    ['nav2', 'c', 'NAV 2 FALHA', s => !!s.falhas.nav2],
+    ['adf', 'c', 'ADF FALHA', s => !!s.falhas.adf],
+    ['tcasTa', 'c', 'TRÁFEGO', s => !!(s.tcas && s.tcas.ta && !s.tcas.ra)],
+    // ----- Avisos (branco) -----
+    ['corte1', 'a', 'CORTE COMBUSTÍVEL 1', s => s.motorCtl[0].corte || s.motorCtl[0].punho],
+    ['corte2', 'a', 'CORTE COMBUSTÍVEL 2', s => s.motorCtl[1].corte || s.motorCtl[1].punho],
+    ['ext1', 'a', 'EXTINTOR 1 DESCARREGADO', s => !s.motorCtl[0].garrafa],
+    ['ext2', 'a', 'EXTINTOR 2 DESCARREGADO', s => !s.motorCtl[1].garrafa],
+    ['irsAl', 'a', 'IRS ALINHANDO', s => s.sens && s.sens.irs.estado === 'ALIGN' && s.sens.irs.alinh < 1],
+    ['ahrsLivre', 'a', 'AHRS EM GIRO LIVRE', s => s.sens && s.sens.ahrs.modo === 'LIVRE' && !s.falhas.ahrs],
+    ['yd', 'a', 'YD DESLIGADO', s => noAr(s) && !!s.ap && !s.ap.yd],
+  ];
+
+  // Lista de mensagens ativas, em ordem de prioridade (vermelho, âmbar, branco).
+  function lista(s) {
+    const out = [];
+    for (const [id, nivel, txt, cond] of REGRAS) if (cond(s)) out.push({ id, nivel, txt });
+    const ord = { w: 0, c: 1, a: 2 };
+    return out.sort((a, b) => ord[a.nivel] - ord[b.nivel]);
+  }
+
+  Painel.alertas = { REGRAS, lista };
+})();

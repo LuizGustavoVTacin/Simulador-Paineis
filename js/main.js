@@ -52,6 +52,7 @@
     Painel.radios.update();
     Painel.cdu.update(dt);
     Painel.abaSensores.update(dt);
+    Painel.glass.update(s, dt, abaAtiva);
     if (abaAtiva === 'instrutor') { tMapa += dt; if (tMapa > 0.1) { tMapa = 0; Painel.mapa.update(); } }
   }
   function quadro(t) {
@@ -67,6 +68,7 @@
         sim.step(DT);
         sim.warnings();
         Painel.sensores.update(sim.state, DT);
+        Painel.trafego.update(sim.state, DT);
         acc -= DT;
       }
       if (acc > DT) acc = 0; // computador lento: descarta o atraso em vez de acumular

@@ -60,15 +60,20 @@
     altcab: ['a', () => false],
   };
   const lamps = $$('.warn-grid [data-w]').map(e => ({ e, key: e.dataset.w }));
-  // Alerta geral: acende quando surge um alerta ainda não reconhecido; clicar reconhece os atuais.
+  // Alerta geral (as duas cabines): acende quando surge uma mensagem do CAS (alertas.js) ainda não reconhecida —
+  // vermelha acende o MASTER WARNING, âmbar o MASTER CAUTION; clicar reconhece as atuais.
   const reconhecidos = { r: new Set(), a: new Set() };
   let ativos = { r: new Set(), a: new Set() };
-  const mw = $('#mw'), mc = $('#mc');
-  mw && mw.addEventListener('click', () => { reconhecidos.r = new Set(ativos.r); });
-  mc && mc.addEventListener('click', () => { reconhecidos.a = new Set(ativos.a); });
+  const mws = $$('.master .mw'), mcs = $$('.master .mc');
+  document.addEventListener('click', ev => {
+    if (ev.target.closest('.master .mw')) reconhecidos.r = new Set(ativos.r);
+    if (ev.target.closest('.master .mc')) reconhecidos.a = new Set(ativos.a);
+  });
+  // Painel de fogo.
+  const punhos = $$('[data-punho]'), descargas = $$('[data-descarga]'), cortes = $$('[data-corte]');
 
   // ---------- Trem de pouso ----------
-  const gls = ['#gl-n', '#gl-e', '#gl-d'].map($), lever = $('#gear-lever');
+  const gls = $$('.gl-n, .gl-e, .gl-d'), levers = $$('.gear-lever');
 
   // ---------- Quadro do instrutor ----------
   const tabela = $('#estado'), dicaEnv = $('#env-dica');
@@ -123,21 +128,23 @@
       setCls(e, 'g', st === 'g'); setCls(e, 'w', st === 'w'); setCls(e, 'a', st === 'a'); setCls(e, 'pisca', st === 'a');
     });
 
-    const atual = { r: new Set(), a: new Set() };
     lamps.forEach(({ e, key }) => {
       const [cor, cond] = LAMPADAS[key] || ['a', () => false];
-      const on = !!cond(s);
-      setCls(e, cor, on);
-      if (on) atual[cor].add(key);
+      setCls(e, cor, !!cond(s));
     });
+    const atual = { r: new Set(), a: new Set() };
+    Painel.alertas.lista(s).forEach(m => { if (m.nivel !== 'a') atual[m.nivel === 'w' ? 'r' : 'a'].add(m.id); });
     ativos = atual;
     for (const c of ['r', 'a']) reconhecidos[c] = new Set([...reconhecidos[c]].filter(k => atual[c].has(k)));
-    setCls(mw, 'on', [...atual.r].some(k => !reconhecidos.r.has(k)));
-    setCls(mc, 'on', [...atual.a].some(k => !reconhecidos.a.has(k)));
+    const mwOn = [...atual.r].some(k => !reconhecidos.r.has(k)), mcOn = [...atual.a].some(k => !reconhecidos.a.has(k));
+    mws.forEach(e => setCls(e, 'on', mwOn)); mcs.forEach(e => setCls(e, 'on', mcOn));
+    punhos.forEach(e => { const i = +e.dataset.punho; setCls(e, 'fogo', !!s.falhas['fogo' + (i + 1)]); setCls(e, 'puxado', s.motorCtl[i].punho); });
+    descargas.forEach(e => { const m = s.motorCtl[+e.dataset.descarga]; setCls(e, 'armado', m.punho && m.garrafa); setCls(e, 'vazio', !m.garrafa); });
+    cortes.forEach(e => setCls(e, 'on', s.motorCtl[+e.dataset.corte].corte));
 
     const p = s.gearPos, baixo = p >= 1, transito = p > 0 && p < 1;
     gls.forEach(g => { setCls(g, 'off', !baixo && !transito); setCls(g, 'red', transito); });
-    setCls(lever, 'up', !Painel.sim.controls.gearDown);
+    levers.forEach(l => setCls(l, 'up', !Painel.sim.controls.gearDown));
 
     // Marcadores do ILS: fase 2 (s.markers = { o, m, i }).
     const mk = s.markers || {};

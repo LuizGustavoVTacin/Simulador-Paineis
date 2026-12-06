@@ -27,8 +27,8 @@ conteúdo e é promovido aos poucos para o app, sem reescrever do zero.
 | 2 | Navegação | Posição, base de navegação, rádios VOR/ILS/DME/ADF, Morse, seletor HSI/RMI, FMS que voa a rota, mapa | 1 | ✅ concluída |
 | 3 | Piloto automático | HDG, NAV/LNAV, LOC, ALT, VS, IAS, GS; diretor de voo; modos armados/capturados | 2 | ✅ concluída |
 | 4 | Sensores, falhas e tempo | Erros de GPS/IRS/AHRS/DME-DME, fusão/ANP, card de falhas, tempo "verdade", radar na posição real | 2 | ✅ concluída |
-| 5 | Glass vivo | PFD, ND (mapa, radar, TCAS), EICAS com alertas reais, sinóticos | 3 e 4 | ⏳ próxima |
-| 6 | Tutorial e educativo | Verificações lendo o estado; 7 atividades "em breve"; fichas com valores ao vivo | 2 a 5 | |
+| 5 | Glass vivo | PFD, ND (mapa, radar, TCAS), EICAS com alertas reais, sinóticos | 3 e 4 | ✅ concluída |
+| 6 | Tutorial e educativo | Verificações lendo o estado; 7 atividades "em breve"; fichas com valores ao vivo | 2 a 5 | ⏳ próxima |
 | 7 | Revisão e polimento | Revisão técnica das fichas, desempenho, acessibilidade, cenários salvos, auditoria das regras do CLAUDE.md | todas | |
 
 ## Fase 1: núcleo vivo (concluída)
@@ -151,3 +151,30 @@ Pendências registradas:
 - Tempo real (METAR ao vivo, opcional) não foi feito: exigiria um serviço externo; continua desligado.
 - Procedimento de fogo (punho, corte de combustível) e alertas de motor ficam para o EICAS (fase 5).
 - Erro de temperatura do altímetro (dia frio) não simulado.
+
+## Fase 5: glass vivo (concluída)
+
+1. Botão "Cabine: analógica / glass" no cabeçalho; as duas cabines mostram a mesma simulação.
+2. `glass.js`:
+   - PFD: FMA com os modos reais do AP/FD, horizonte com FD e barra de derrapagem, fitas de velocidade
+     (estol, margem âmbar, Vmo/Mmo, tendência de 10 s, Vref, selecionada, Mach) e de altitude (selecionada,
+     solo pelo rádio-altímetro), variômetro, rosa com curso e desvio, rádio-altímetro e mínimos, marcadores,
+     desvios do ILS, bandeiras ATT/HDG e ordem do TCAS RA.
+   - ND: mapa centrado na posição do FMS (rota, estações, aeroportos, eixo do ILS, trajetória com vento),
+     radar meteorológico da simulação, tráfego do TCAS, vento, próximo ponto e hora estimada, alcance de 5 a
+     160 NM; página SENSORES ao vivo (estados, ANP × RNP, céu do GPS).
+   - EICAS com a lista de mensagens (CAS); sinóticos de combustível (bombas, válvulas de corte, fluxo),
+     elétrico (geradores, interligação, bateria), hidráulico e status; reserva integrada lendo a verdade.
+3. `alertas.js`: lista única de mensagens (vermelho/âmbar/branco) a partir do estado; acende MASTER WARNING e
+   MASTER CAUTION nas duas cabines.
+4. Painel de fogo nas duas cabines: corte de combustível, punho de fogo e descarga do extintor (uma garrafa por
+   motor; apaga o fogo em 3 s com o combustível cortado).
+5. `trafego.js`: tráfego simulado e TCAS (outro, próximo, TA, RA com sentido; RA inibido abaixo de 1.000 ft),
+   escolhido no card Tempo do instrutor e mostrado no mapa.
+6. Testes: 10 novos (84 no total).
+
+Pendências registradas:
+- TCAS simplificado: sem tabelas de sensibilidade por altitude, sem coordenação entre aeronaves, RA só de
+  subir/descer (sem "manter razão" ou reversão).
+- Sinóticos elétrico e hidráulico seguem os motores; não há falhas próprias desses sistemas nem APU.
+- A cabine glass só tem o ND do lado do comandante (sem segundo PFD/ND).

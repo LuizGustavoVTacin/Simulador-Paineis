@@ -37,6 +37,8 @@ altitude, velocidade, atitude, motor etc. devem refletir de forma coerente nos i
 - `js/tempo.js` – tempo "verdade" do instrutor: vento em camadas, ISA, células de chuva, litoral e relevo em cache (`Painel.tempo`, em `state.tempo`).
 - `js/sensores.js` – GPS, IRS, AHRS, DME/DME, VOR/DME, TACAN, fusão/ANP×RNP, falhas e valores indicados (`Painel.sensores`; `state.sens`, `state.ind`, `state.posFms`, `state.falhas`).
 - `js/ap.js` – diretor de voo e piloto automático: modos laterais/verticais, armados/capturados (`Painel.ap`, em `state.ap`; barras em `state.fd`).
+- `js/trafego.js` – tráfego simulado e TCAS (TA/RA) em `state.tcas` (`Painel.trafego`).
+- `js/alertas.js` – mensagens do CAS a partir do estado; alimentam o EICAS e os alertas gerais (`Painel.alertas`).
 - `js/cenarios.js` – cenários em posições reais (substitui `Painel.sim.PRESETS`).
 - `js/gauges.js` – instrumentos; cada um expõe `update(state, dt)` e lê apenas `state`.
 - `js/paineis.js` – painéis que não são mostradores: janelas do piloto automático, lâmpadas e alertas, trem, quadro do instrutor (`Painel.paineis`).
@@ -45,6 +47,7 @@ altitude, velocidade, atitude, motor etc. devem refletir de forma coerente nos i
 - `js/cdu.js` – tela e teclas do CDU (`Painel.cdu`).
 - `js/mapa.js` – mapa SVG do instrutor (`Painel.mapa`).
 - `js/radar.js` – radar meteorológico sobre o tempo da simulação (`Painel.radar`).
+- `js/glass.js` – cabine glass: PFD, ND (mapa, radar, TCAS, sensores), EICAS, sinóticos e reserva integrada (`Painel.glass`).
 - `js/aba-sensores.js` – aba Radar e sensores: unidades, figuras e fusão ao vivo (`Painel.abaSensores`).
 - `js/controls.js` – botões de ajuste (`data-knob`), teclado, barra de comandos e instrutor (`Painel.ui`).
 - `js/main.js` – abas, medidas da tela e laço de animação (física em passos fixos de 1/60 s; `Painel.loop`).
