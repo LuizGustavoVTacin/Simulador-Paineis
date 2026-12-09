@@ -43,7 +43,9 @@
   sim.state.guiado = novo();
 
   const noSolo = s => s.altitude <= s.env.terrain + 1;
-  const vr = () => Math.max(130, sim.vEstol(10) * 1.35);
+  // Rotação: a VR aceita no FMS (TAKEOFF REF) ou, sem ela, uma estimada pelo estol com flaps 10.
+  const vr = s => (s && s.sel.vr) || Math.max(130, sim.vEstol(10) * 1.35);
+  const flapsDecolagem = s => (s.fms && s.fms.init && s.fms.init.to.flaps) || 10;
 
   // Perfil de velocidade: 250 kt abaixo de 10.000 ft (na descida, a partir de 11.000 ft, para chegar já
   // desacelerado); acima, 280 kt até a altitude em que isso vira Mach 0,70, e daí em diante Mach 0,70.
@@ -113,12 +115,12 @@
     if (G.fase === 'SOLO') {
       c.brakes = true; a.atTO = false;
       c.elevator = 0;
-      if (s.sel.alt > s.altInd + 500) { G.fase = 'DECOLAGEM'; c.flapsCmd = 10; c.gearDown = true; G.msg = ''; }
+      if (s.sel.alt > s.altInd + 500) { G.fase = 'DECOLAGEM'; c.flapsCmd = flapsDecolagem(s); c.gearDown = true; G.msg = ''; }
     }
     if (G.fase === 'POUSO' && !G.pouso) G.fase = noSolo(s) ? 'SOLO' : 'VOO';
     if (G.fase === 'DECOLAGEM') {
       a.atTO = true; c.brakes = false;
-      const solo = noSolo(s), alvo = !solo || s.ias >= vr() ? K.ROTACAO : 0;
+      const solo = noSolo(s), alvo = !solo || s.ias >= vr(s) ? K.ROTACAO : 0;
       c.elevator = clamp((alvo - s.pitch) * 0.4, -0.5, 0.5);
       c.aileron = clamp(-s.roll * 0.1, -0.25, 0.25);
       if (!solo) trem(s, c);
@@ -168,7 +170,11 @@
     MAX_ARREM: 2,
   };
   const pesPorNM = () => 6076.1 * Math.tan(KP.RAMPA * D2R);
-  const vapp = () => Math.max(KP.VAPP_MIN, Math.round(sim.vEstol(30) * 1.3 + 10));
+  // Velocidade de aproximação: VREF aceita no FMS + 5 kt ou, sem ela, uma estimada pelo estol com flaps 30.
+  const vapp = s => {
+    const fms = s && s.fms && s.fms.init && s.fms.init.app.vref;
+    return Math.max(KP.VAPP_MIN, fms ? fms + 5 : Math.round(sim.vEstol(30) * 1.3 + 10));
+  };
   const numPista = k => +String(k).replace(/\D/g, '');
   function oposta(pis, rw) {
     const n = (numPista(rw) + 17) % 36 + 1, lado = { L: 'R', R: 'L', C: 'C' }[String(rw).slice(-1)] || '';
@@ -323,14 +329,14 @@
     }
 
     // Velocidade e trem
-    if (final) s.sel.ias = g.x > 6 ? 160 : vapp();
+    if (final) s.sel.ias = g.x > 6 ? 160 : vapp(s);
     else if (dRota <= 30) s.sel.ias = dRota > 15 ? 210 : 180; // antes disso, o perfil (ou a velocidade escolhida)
     flaps(s, c);
     if (final && g.x < 9) c.gearDown = true;
 
     // Estabilizada abaixo de 1.000 ft? Senão, arremete.
     if (final && s.ra < 1000 && s.ra > KP.ARREDONDAR) {
-      const instavel = Math.abs(g.y) > 0.25 || Math.abs(s.altInd - rampa) > 250 || s.ias > vapp() + 30 || s.gearPos < 1 ||
+      const instavel = Math.abs(g.y) > 0.25 || Math.abs(s.altInd - rampa) > 250 || s.ias > vapp(s) + 30 || s.gearPos < 1 ||
         Math.abs(angDiff(trajM, crsM)) > 25 || (g.x < 0 && s.ra > 150);
       if (instavel) { arremeter(s, c); return; }
     }

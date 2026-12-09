@@ -16,6 +16,7 @@
       const f = s.fms = fms.novo();
       fms.editar(f, m => { m.orig = ids[0]; m.dest = ids[ids.length - 1]; m.wps = ids.slice(1, -1); });
       fms.executar(f, s);
+      Painel.fmsPerf.preencher(f, s); // em voo, a tripulação já fez a inicialização
       if (para) { const i = f.pontos.findIndex(p => p.id === para); if (i > 0) { f.idx = i; f.de = f.pontos[i - 1]; } }
     };
   }

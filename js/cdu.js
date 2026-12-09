@@ -1,8 +1,10 @@
 // CDU do FMS: tela de 13 linhas × 24 colunas, teclas laterais (LSK), teclas de página, teclado e EXEC.
-// Páginas simuladas: RTE (rota), LEGS (pernas), DIR (direto para), PROG (progresso) e NAV RAD (rádios).
+// Páginas simuladas: INIT/REF (índice), IDENT, POS INIT, PERF INIT (2 páginas), TAKEOFF REF, APPROACH REF,
+// RTE (rota), LEGS (pernas), DIR (direto para), PROG (progresso) e NAV RAD (rádios).
+// O rascunho mostra, nesta ordem: erro da última entrada, mensagem do FMS (fms-perf.js; CLR apaga) e o que foi digitado.
 // Digitação: pelos botões da tela ou pelo teclado físico depois de clicar no CDU (Esc ou clique fora solta).
 (function () {
-  const sim = Painel.sim, s = sim.state, db = Painel.navdb, fms = Painel.fms;
+  const sim = Painel.sim, s = sim.state, db = Painel.navdb, fms = Painel.fms, perf = Painel.fmsPerf;
   const { mod } = Painel.util;
   const cdu = document.querySelector('.cdu');
   if (!cdu) return;
@@ -14,6 +16,8 @@
   const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const L = (t, cls) => (cls ? `<span class="${cls}">${esc(t)}</span>` : esc(t));
   const lr = (l, r) => l + ' '.repeat(Math.max(1, W - l.length - r.length)) + r;
+  // Linha com classes diferentes à esquerda e à direita (ex.: valor calculado em letra pequena).
+  const lrc = (l, r, cl, cr) => L(l, cl) + ' '.repeat(Math.max(1, W - l.length - r.length)) + L(r, cr);
   const titulo = (t, pag) => L(lr(' '.repeat(Math.max(0, (W - t.length) >> 1) - (pag ? 2 : 0)) + t, pag || ''), 'c');
   const pad3 = v => String(Math.round(mod(v, 360)) || 360).padStart(3, '0');
   const nf = (v, d = 0) => v.toFixed(d).replace('.', ',');
@@ -24,6 +28,96 @@
   const f = () => s.fms;
   const plano = () => f().mod || f().plano;
   const aviso = m => { C.msg = m; };
+
+  // ---------- Páginas de inicialização (F1) ----------
+  const I = () => f().init || (f().init = perf.novoInit());
+  const kg = v => v == null ? '-----' : String(Math.round(v));
+  const fl = ft => 'FL' + String(Math.round(ft / 100)).padStart(3, '0');
+  const caixas = n => '□'.repeat(n);
+  const noSolo = () => s.altitude <= s.env.terrain + 1;
+  const perfOk = () => ['zfw', 'reserva', 'ci', 'crz'].every(k => I()[k] != null);
+  const toOk = () => s.sel.v1 != null && s.sel.vr != null && s.sel.v2 != null;
+  function estadoIrs() {
+    const R = s.sens && s.sens.irs; if (!R) return '';
+    if (R.estado === 'ALIGN') return R.alinh >= 1 && !R.posOk ? 'ENTRE POS' : `ALINH ${Math.round(R.alinh * 100)}%`;
+    return R.estado;
+  }
+  function paginaINDEX() {
+    const venc = perf.baseVencida(f());
+    const st = [venc ? 'VENCIDA' : 'OK', estadoIrs(), perfOk() ? 'OK' : 'PENDENTE', toOk() ? 'OK' : 'PENDENTE', I().app.vref ? 'OK' : '--'];
+    const nomes = ['<IDENT', '<POS INIT', '<PERF INIT', '<TAKEOFF REF', '<APPROACH REF'];
+    const linhas = [titulo('INIT/REF ÍNDICE', '')];
+    nomes.forEach((n, i) => linhas.push('', lrc(n, st[i] + ' ', null, st[i] === 'OK' ? 's' : 'm')));
+    return linhas;
+  }
+  function paginaIDENT() {
+    const b = perf.base(f()), a = perf.ciclo(b.ativa), p = perf.ciclo(b.prox), venc = perf.baseVencida(f());
+    return [titulo('IDENT', '1/1'),
+      L(lr(' MODELO', 'MOTORES '), 's'), lr(' BIMOTOR GENÉRICO', 'GEN-2 '),
+      lrc(' BASE NAV ATIVA', venc ? 'VENCIDA ' : '', 's', 'm'), ' BR' + a.id + ' ' + a.texto,
+      L(' PRÓXIMA (troca no solo)', 's'), L('<BR' + p.id + ' ' + p.texto),
+      L(lr(' PROGRAMA', 'UTC '), 's'), lr(' FMS-SIM 1.0', new Date().toISOString().slice(11, 16) + 'Z '),
+      '', L(lr('<ÍNDICE', 'POS INIT>'), 'c')];
+  }
+  const refApt = () => { const id = C.refApt || plano().orig; const x = id && db.buscar(id); return x && x.tipo === 'APT' ? x : null; };
+  function posGps() {
+    const G = s.sens && s.sens.gps; if (!G || !G.valid) return null;
+    return { lat: s.lat + G.err.n / 60, lon: s.lon + G.err.e / 60 / Math.cos(s.lat * Math.PI / 180) };
+  }
+  function paginaPOS() {
+    const a = refApt(), g = posGps(), R = s.sens && s.sens.irs;
+    const irsTxt = R && R.posOk && R.estado !== 'OFF' ? perf.fmtCoord(s.lat + R.err0.n / 60, s.lon + R.err0.e / 60 / Math.cos(s.lat * Math.PI / 180)) : caixas(15);
+    return [titulo('POS INIT', '1/1'),
+      L(' REF AEROPORTO', 's'),
+      lr(' ' + (a ? a.id : caixas(4)), a ? perf.fmtCoord(a.lat, a.lon) : '') ,
+      L(lr('', 'POS GPS '), 's'), lr('', g ? perf.fmtCoord(g.lat, g.lon) : 'GPS INVÁLIDO '),
+      L(lr(' IRS ' + estadoIrs(), 'SET POS IRS '), 's'), lr('', irsTxt + (R && R.posOk ? '' : '>')),
+      L(' LSK direita copia a posição', 's'), L(' para o rascunho', 's'),
+      '', L(lr('<ÍNDICE', 'ROTA>'), 'c')];
+  }
+  function paginaPERF() {
+    const F = f(), gw = perf.gwFms(F, s), X = I();
+    if (C.sub > 1) C.sub = 1;
+    if (C.sub === 0) {
+      const alts = gw != null ? perf.altitudes(gw) : null;
+      return [titulo('PERF INIT', '1/2'),
+        L(lr(' PESO BRUTO', 'NÍVEL CRZ '), 's'), lr(' ' + (gw != null ? kg(gw) : caixas(5)), (X.crz != null ? fl(X.crz) : caixas(5)) + ' '),
+        L(lr(' COMB (SENSOR)', 'COST INDEX '), 's'), lr(' ' + kg(s.fuelQty) + ' KG', (X.ci != null ? String(X.ci) : caixas(3)) + ' '),
+        L(lr(' ZFW', 'RESERVAS '), 's'), lr(' ' + (X.zfw != null ? kg(X.zfw) : caixas(5)), (X.reserva != null ? kg(X.reserva) : caixas(4)) + ' '),
+        L(lr(' ALT ÓTIMA', 'MÁXIMA '), 's'), alts ? lr(' ' + fl(alts.opt), fl(alts.max) + ' ') : ' -----',
+        '', L(lr('<ÍNDICE', 'TAKEOFF>'), 'c')];
+    }
+    const E = perf.econ(X.ci), p = perf.previsao(F, s), d2 = m => '.' + String(Math.round(m * 100)).padStart(2, '0');
+    return [titulo('PERF INIT', '2/2'),
+      L(lr(' ECON SUBIDA', 'CRUZEIRO '), 's'), lr(` ${E.clbIas}/${d2(E.clbMach)}`, d2(E.crzMach) + ' '),
+      L(' ECON DESCIDA', 's'), ` ${d2(E.desMach)}/${E.desIas}`,
+      L(lr(' DESTINO  DIST', 'TEMPO COMB '), 's'),
+      p ? lr(' ' + String(plano().dest || '----').padEnd(5) + nf(p.dist, 0).padStart(5), hhmm(p.min) + ' ' + kg(p.efob).padStart(5) + ' ') : L(' sem rota ou sem ZFW', 's'),
+      L(lr(' PESO POUSO', 'RESERVA '), 's'), p ? lr(' ' + kg(p.gwPouso), kg(X.reserva) + ' ') : '',
+      '', L(lr('<ÍNDICE', 'TAKEOFF>'), 'c')];
+  }
+  function paginaTAKEOFF() {
+    const F = f(), X = I(), gw = perf.gwFms(F, s);
+    const calc = gw != null && X.to.flaps ? perf.vDecolagem(X.to.flaps, gw) : null;
+    const v = k => s.sel[k] != null ? [String(s.sel[k]) + ' ', null] : calc ? [String(calc[k]) + ' ', 's'] : ['--- ', null];
+    const linha = (esq, k) => { const [txt, cl] = v(k); return lrc(esq, txt, null, cl); };
+    return [titulo('TAKEOFF REF', '1/1'),
+      L(lr(' FLAPS', 'V1 '), 's'), linha(' ' + (X.to.flaps ? X.to.flaps + '°' : caixas(2)), 'v1'),
+      L(lr(' OAT', 'VR '), 's'), linha(' ' + Math.round(s.sat) + '°C', 'vr'),
+      L(lr(' PESO DECOLAGEM', 'V2 '), 's'), linha(' ' + (gw != null ? kg(gw) + ' KG' : '-----'), 'v2'),
+      L(' letra pequena = calculada', 's'), lr(' ', calc && !toOk() ? 'ACEITAR TODAS>' : ''),
+      '', L(lr('<ÍNDICE', 'APPROACH>'), 'c')];
+  }
+  function paginaAPPROACH() {
+    const F = f(), X = I(), p = perf.previsao(F, s), gw = p ? p.gwPouso : perf.gwFms(F, s);
+    const linha = fl => gw != null ? lrc('', `${fl}°   ${perf.vref(fl, gw)}KT `, null, X.app.flaps === fl ? null : 's') : lr('', `${fl}°   ---KT `);
+    return [titulo('APPROACH REF', '1/1'),
+      L(lr(' PESO POUSO', 'FLAPS  VREF '), 's'), lr(' ' + (gw != null ? kg(gw) + ' KG' : '-----'), ''),
+      '', linha(20), '', linha(30),
+      L(lr(' VREF SELECIONADA', 'VAPP '), 's'),
+      X.app.vref ? lr(` ${X.app.vref} KT FLAPS ${X.app.flaps}`, X.app.vref + 5 + ' KT ') : ' ---',
+      '', L(lr('<ÍNDICE', 'TAKEOFF>'), 'c')];
+  }
 
   // ---------- Páginas ----------
   function paginaRTE() {
@@ -105,14 +199,18 @@
       lr(` ${R.adf1.a} ${idOu(s.adf1, 3)}`, `${idOu(s.adf2, 3)} ${R.adf2.a} `),
       '', L(' digite frequência OU', 's'), L(' identificação (ex.: IUC)', 's'), ''];
   }
-  const PAGINAS = { RTE: paginaRTE, LEGS: paginaLEGS, DIR: paginaDIR, PROG: paginaPROG, 'NAV RAD': paginaNAVRAD };
+  const PAGINAS = { INDEX: paginaINDEX, IDENT: paginaIDENT, POS: paginaPOS, PERF: paginaPERF, TAKEOFF: paginaTAKEOFF, APPROACH: paginaAPPROACH,
+    RTE: paginaRTE, LEGS: paginaLEGS, DIR: paginaDIR, PROG: paginaPROG, 'NAV RAD': paginaNAVRAD };
+  // Teclas de função que abrem páginas com outro nome.
+  const TECLA_PAGINA = { INIT: 'INDEX', MENU: 'INDEX', PERF: 'PERF' };
 
   function render() {
     const fn = PAGINAS[C.pagina];
     let linhas = fn ? fn() : [titulo(C.pagina, ''), '', L(' PÁGINA NÃO SIMULADA', 's'), L(' NESTE SIMULADOR', 's')];
     while (linhas.length < 11) linhas.push('');
     linhas = linhas.slice(0, 11);
-    linhas.push('-'.repeat(W), C.msg ? L(C.msg, 'm') : esc(C.rascunho));
+    const mf = !C.rascunho && perf.msgAtual(f());
+    linhas.push('-'.repeat(W), C.msg ? L(C.msg, 'm') : mf ? L(mf.texto, 'c') : esc(C.rascunho));
     const html = linhas.join('\n');
     if (screen.innerHTML !== html) screen.innerHTML = html;
     keyEl('EXEC').classList.toggle('lit', !!f().mod);
@@ -171,25 +269,86 @@
     } else return;
     C.rascunho = '';
   }
+  // ---------- Entradas das páginas de inicialização ----------
+  const ir = (p, sub = 0) => { C.pagina = p; C.sub = sub; };
+  const num = t => /^\d+(\.\d+)?$/.test(t) ? +t : NaN;
+  function aplicar(erro) { if (erro) aviso(erro); else C.rascunho = ''; }
+  function inserirInit(lado, n) {
+    const rp = C.rascunho, F = f(), X = I();
+    const p = C.pagina;
+    if (p === 'INDEX') { if (lado === 'L') ir(['IDENT', 'POS', 'PERF', 'TAKEOFF', 'APPROACH'][n - 1]); return; }
+    if (n === 5) { // rodapé: <ÍNDICE e a próxima página
+      if (lado === 'L') return ir('INDEX');
+      return ir({ IDENT: 'POS', POS: 'RTE', PERF: 'TAKEOFF', TAKEOFF: 'APPROACH', APPROACH: 'TAKEOFF' }[p]);
+    }
+    if (p === 'IDENT') { if (lado === 'L' && n === 3) aplicar(perf.trocarBase(F, s)); return; }
+    if (p === 'POS') {
+      if (lado === 'L' && n === 1) { // aeroporto de referência
+        if (!rp) return; if (!ehAeroporto(rp)) return aviso('NÃO É AEROPORTO');
+        C.refApt = rp; C.rascunho = ''; return;
+      }
+      if (lado !== 'R') return;
+      if ((n === 1 || n === 2) && !rp) { // copia a posição para o rascunho
+        const x = n === 1 ? refApt() : posGps(); if (x) C.rascunho = perf.fmtCoord(x.lat, x.lon); return;
+      }
+      if (n === 3) {
+        if (!rp) return;
+        const c = perf.lerCoord(rp); if (!c) return aviso('FORMATO: S2326.1W04628.4');
+        return aplicar(Painel.sensores.irsPosicao(s, c.lat, c.lon));
+      }
+      return;
+    }
+    if (p === 'PERF') {
+      if (C.sub !== 0 || !rp) return;
+      const v = num(rp);
+      if (lado === 'L' && n === 1) return aplicar(isNaN(v) ? 'ENTRADA INVÁLIDA' : perf.setGw(F, s, v));
+      if (lado === 'L' && n === 3) return aplicar(isNaN(v) ? 'ENTRADA INVÁLIDA' : perf.setZfw(F, s, v));
+      if (lado === 'R' && n === 1) return aplicar(perf.setCrz(F, rp));
+      if (lado === 'R' && n === 2) return aplicar(isNaN(v) ? 'ENTRADA INVÁLIDA' : perf.setCi(F, v));
+      if (lado === 'R' && n === 3) return aplicar(isNaN(v) ? 'ENTRADA INVÁLIDA' : perf.setReserva(F, v));
+      return;
+    }
+    if (p === 'TAKEOFF') {
+      if (lado === 'L' && n === 1) { if (!rp) return; return aplicar(perf.setFlapsDecolagem(F, s, num(rp))); }
+      if (lado === 'R' && n <= 3) {
+        const k = ['v1', 'vr', 'v2'][n - 1];
+        if (rp === 'DELETE') { s.sel[k] = null; C.rascunho = ''; return; }
+        return aplicar(perf.aceitarVelocidade(F, s, k, rp ? num(rp) : null));
+      }
+      if (lado === 'R' && n === 4) {
+        for (const k of ['vr', 'v1', 'v2']) { const e = perf.aceitarVelocidade(F, s, k, null); if (e) return aviso(e); }
+      }
+      return;
+    }
+    if (p === 'APPROACH' && lado === 'R' && (n === 2 || n === 3)) aplicar(perf.aceitarVref(F, s, n === 2 ? 20 : 30));
+  }
+  const PAG_INIT = ['INDEX', 'IDENT', 'POS', 'PERF', 'TAKEOFF', 'APPROACH'];
+
   function lsk(lado, n) {
     C.msg = '';
-    if (C.pagina === 'RTE') inserirRota(lado, n);
+    if (PAG_INIT.includes(C.pagina)) inserirInit(lado, n);
+    else if (C.pagina === 'RTE') inserirRota(lado, n);
     else if (C.pagina === 'LEGS' || C.pagina === 'DIR') inserirDireto(lado, n);
     else if (C.pagina === 'NAV RAD') sintonizar(lado, n);
     render();
   }
   function tecla(nome) {
-    if (nome === 'CLR') { if (C.msg) C.msg = ''; else if (C.rascunho) C.rascunho = C.rascunho.slice(0, -1); else C.rascunho = 'DELETE'; }
+    if (nome === 'CLR') {
+      if (C.msg) C.msg = '';
+      else if (C.rascunho) C.rascunho = C.rascunho.slice(0, -1);
+      else if (perf.msgAtual(f())) perf.apagarMsg(f());
+      else C.rascunho = 'DELETE';
+    }
     else if (nome === 'EXEC') { if (f().mod) { fms.executar(f(), s); C.pagina = C.pagina === 'DIR' ? 'LEGS' : C.pagina; } }
     else if (nome === 'NEXT') C.sub++;
     else if (nome === 'PREV') C.sub = Math.max(0, C.sub - 1);
-    else { C.pagina = nome; C.sub = 0; }
+    else { C.pagina = TECLA_PAGINA[nome] || nome; C.sub = 0; }
     render();
   }
   function digitar(ch) {
     C.msg = '';
     if (C.rascunho === 'DELETE') C.rascunho = '';
-    if (C.rascunho.length < 12) C.rascunho += ch;
+    if (C.rascunho.length < 20) C.rascunho += ch;
     render();
   }
 
@@ -218,12 +377,8 @@
 
   // Páginas com dados ao vivo são atualizadas algumas vezes por segundo.
   let t = 0;
-  // Alerta UNABLE RNP: aparece no rascunho quando a ANP passa do RNP exigido (CLR apaga).
-  let unableAnt = false;
+  // As mensagens do FMS (UNABLE RNP, ENTRE POSIÇÃO DO IRS…) vêm de fms-perf.js e aparecem no próximo desenho.
   function update(dt) {
-    const u = !!(s.sens && s.sens.fusao.unable);
-    if (u && !unableAnt) { C.msg = 'UNABLE RNP'; render(); }
-    unableAnt = u;
     t += dt; if (t > 0.4 && cdu.offsetParent) { t = 0; render(); }
   }
   render();

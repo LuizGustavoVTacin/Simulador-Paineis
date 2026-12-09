@@ -179,7 +179,7 @@
 <!-- ===================== PEDESTAL ===================== -->
 <section class="tab" id="tab-pedestal">
   <div class="panel ped">
-    <div class="cdu" data-tip="<b>CDU do FMS</b> — Unidade de controle e display do sistema de gerenciamento de voo. Você digita no 'bloco de rascunho' (última linha) e insere o dado na linha desejada com as teclas laterais (LSK). EXEC confirma alterações de rota. Páginas simuladas: RTE, LEGS, DIR, PROG e NAV RAD. <i>Clique no CDU para digitar também pelo teclado do computador (Backspace = CLR, Enter = EXEC, Esc solta).</i>">
+    <div class="cdu" data-tip="<b>CDU do FMS</b> — Unidade de controle e display do sistema de gerenciamento de voo. Você digita no 'bloco de rascunho' (última linha) e insere o dado na linha desejada com as teclas laterais (LSK). EXEC confirma alterações de rota. Páginas simuladas: INIT (índice, IDENT, POS INIT, PERF INIT, TAKEOFF REF, APPROACH REF), RTE, LEGS, DIR, PROG e NAV RAD. As mensagens do FMS aparecem no rascunho; CLR apaga. <i>Clique no CDU para digitar também pelo teclado do computador (Backspace = CLR, Enter = EXEC, Esc solta).</i>">
       <div class="cdu-main">
         <div class="lsk"><span data-tip="<b>LSK esquerda</b> — Insere o conteúdo do bloco de rascunho na linha ao lado, ou copia a linha para o rascunho."></span><span></span><span></span><span></span><span></span><span></span></div>
 <div class="screen"></div>
@@ -383,6 +383,13 @@
           <label>Terreno sob a aeronave<input id="env-terrain" readonly title="Relevo simplificado, interpolado entre pontos conhecidos"></label>
         </div>
         <p id="env-dica"></p></div>
+      <div class="card" data-tip="<b>Carga e combustível</b> — A &quot;verdade&quot; do peso da aeronave. O ZFW real (peso zero combustível: aeronave + tripulação + passageiros + carga) mais o combustível dá o peso bruto, que muda o estol, o ângulo de ataque e o desempenho. O aluno recebe a folha de carga e digita o ZFW no PERF INIT do FMS: se digitar errado, o FMS calcula velocidades e previsões erradas. Números fictícios desta aeronave genérica.">
+        <h3>Carga e combustível</h3>
+        <div class="grid2">
+          <label>ZFW real (kg)<input type="number" id="c-zfw" min="20500" max="31500" step="100"></label>
+          <label>Combustível (kg)<input type="number" id="c-comb" min="0" max="8600" step="100"></label>
+        </div>
+        <p id="c-info"></p></div>
       <div class="card" data-tip="<b>Tempo</b> — A &quot;verdade&quot; lá fora. O vento muda a trajetória e a velocidade no solo (veja a deriva no mapa e o GS no HSI): o piloto automático corrige sozinho nos modos de navegação, mas em HDG você precisa corrigir. O vento de superfície vale até 2.000 ft acima do terreno; o de altitude, a partir do FL200; entre os dois, ele muda aos poucos. Desvio ISA: ar mais quente = mais velocidade verdadeira para a mesma indicada. As células de chuva aparecem no radar e no mapa; dentro das fortes há turbulência. Tráfego: outros aviões para o TCAS (veja no ND da cabine glass e no mapa); escolher de novo recria os alvos em volta da aeronave — o conflito põe um intruso de frente, a cerca de 1 minuto.">
         <h3>Tempo</h3>
         <div class="grid2">
@@ -446,6 +453,7 @@
 <script src="js/navdb.js"></script>
 <script src="js/nav.js"></script>
 <script src="js/fms.js"></script>
+<script src="js/fms-perf.js"></script>
 <script src="js/cenarios.js"></script>
 <script src="js/tempo-real.js"></script>
 <script src="js/tempo.js"></script>

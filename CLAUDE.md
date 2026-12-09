@@ -38,6 +38,7 @@ altitude, velocidade, atitude, motor etc. devem refletir de forma coerente nos i
 - `js/navdb-brasil.js` – GERADO por `ferramentas/gerar-navdb.py` (OurAirports, relevo ETOPO1 em grade de 0,1°, declinação WMM2025 em grade de 1°; `ferramentas/wmm.py`). Não editar à mão: regerar.
 - `js/nav.js` – receptores VOR/ILS/DME/ADF/marcadores pela geometria; preenche `state.nav1/nav2/adf1/adf2/hsi/rmi/markers` (`Painel.nav`).
 - `js/fms.js` – lógica do FMS: plano, MOD/EXEC, direto-para, sequenciamento, DTK/desvio (`Painel.fms`, em `state.fms`).
+- `js/fms-perf.js` – inicialização e desempenho do FMS: ciclos AIRAC, PERF INIT, velocidades de decolagem/VREF, altitudes ótima/máxima, previsão de combustível e fila de mensagens (`Painel.fmsPerf`, em `state.fms.init` e `state.fms.msgs`). Números fictícios, tirados do modelo de voo.
 - `js/tempo.js` – tempo "verdade" do instrutor: modos manual, clima da região e real (METAR); vento em camadas, ISA, células de chuva (também estimadas do METAR), litoral e relevo em cache (`Painel.tempo`, em `state.tempo`).
 - `js/tempo-real.js` – GERADO por `ferramentas/baixar-tempo.py` (METAR do Aviation Weather Center e, opcionalmente, células do satélite GOES-19 por `ferramentas/goes.py`; ambos NOAA, domínio público). Rodar o script para atualizar. Só `goes.py` precisa de h5py e numpy (gratuitas, BSD); o simulador segue sem dependências.
 - `js/sensores.js` – GPS, IRS, AHRS, DME/DME, VOR/DME, TACAN, fusão/ANP×RNP, falhas e valores indicados (`Painel.sensores`; `state.sens`, `state.ind`, `state.posFms`, `state.falhas`).

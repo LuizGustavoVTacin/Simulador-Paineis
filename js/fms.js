@@ -14,7 +14,11 @@
   const { angDiff, mod } = Painel.util;
   const D2R = Math.PI / 180;
 
-  function novo() { return { plano: { orig: null, dest: null, wps: [] }, mod: null, ativo: false, pontos: [], idx: 1, de: null, out: { valid: false } }; }
+  // init (entradas de inicialização e desempenho) e msgs (fila de mensagens) são tratados em fms-perf.js.
+  function novo() {
+    return { plano: { orig: null, dest: null, wps: [] }, mod: null, ativo: false, pontos: [], idx: 1, de: null, out: { valid: false },
+      init: Painel.fmsPerf ? Painel.fmsPerf.novoInit() : null, msgs: { lista: [], apagadas: {} } };
+  }
   const copia = p => ({ orig: p.orig, dest: p.dest, wps: [...p.wps] });
   const resolve = p => [p.orig, ...p.wps, p.dest].filter(Boolean).map(id => { const x = db.buscar(id); return x && { id: x.id, lat: x.lat, lon: x.lon, tipo: x.tipo }; });
 

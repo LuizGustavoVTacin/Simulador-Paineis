@@ -228,6 +228,22 @@
   });
   document.querySelector('[data-acao="compensar"]').addEventListener('click', compensar);
   const envQnh = $('env-qnh'), envTer = $('env-terrain');
+  // Carga e combustível: ZFW real e abastecimento (asas primeiro, o resto no tanque central).
+  const cZfw = $('c-zfw'), cComb = $('c-comb'), cInfo = $('c-info'), KS = sim.K;
+  cZfw.addEventListener('change', () => { s.zfw = clamp(Math.round(+cZfw.value || KS.ZFW_PADRAO), KS.BOW, KS.MZFW); sim.derived(); });
+  cComb.addEventListener('change', () => {
+    const cap = KS.CAP_TANQUE, tot = clamp(Math.round(+cComb.value || 0), 0, cap.l + cap.c + cap.r);
+    const asa = Math.min(cap.l, tot / 2);
+    s.tanks = { l: asa, c: tot - 2 * asa, r: asa }; s.fuelQty = tot; s.gw = s.zfw + tot;
+  });
+  const milhar = v => Math.round(v).toLocaleString('pt-BR');
+  function sincronizarCarga() {
+    if (document.activeElement !== cZfw) cZfw.value = s.zfw;
+    if (document.activeElement !== cComb) cComb.value = Math.round(s.fuelQty);
+    const t = `Peso bruto ${milhar(s.gw)} kg (máx. decolagem ${milhar(KS.MTOW)}, pouso ${milhar(KS.MLW)}, ZFW máx. ${milhar(KS.MZFW)}). ` +
+      `Folha de carga para o aluno: ZFW ${milhar(s.zfw)} kg, combustível ${milhar(Math.round(s.fuelQty / 100) * 100)} kg.`;
+    if (cInfo.textContent !== t) cInfo.textContent = t;
+  }
   envQnh.addEventListener('change', () => { s.env.qnh = clamp(Math.round(+envQnh.value || 1013), 950, 1050); sim.derived(); });
 
   // Reposicionar a aeronave (mapa ou card "Posicionar por estação"). Se ficar abaixo do terreno, vai para o solo.
@@ -346,7 +362,7 @@
     if (document.activeElement !== envQnh) envQnh.value = s.env.qnh;
     const ter = Math.round(s.env.terrain) + ' ft'; if (envTer.value !== ter) envTer.value = ter;
     sincronizarGuiado();
-    if (document.getElementById('tab-instrutor').classList.contains('active')) { sincronizarTempo(); sincronizarFalhas(); }
+    if (document.getElementById('tab-instrutor').classList.contains('active')) { sincronizarTempo(); sincronizarFalhas(); sincronizarCarga(); }
   }
 
   Painel.ui = Object.assign(Painel.ui || {}, { aplicar, sincronizar, aplicarCenario, girar, posicionar });

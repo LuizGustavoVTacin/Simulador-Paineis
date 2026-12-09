@@ -47,6 +47,28 @@
       ],
     },
     {
+      id: 'fmsinit', t: 'Inicializando o FMS antes do voo', dur: '≈ 10 min', tab: 'pedestal',
+      setup(ctx, s) {
+        ctx.cenario('solo'); s.fms = Painel.fms.novo();
+        // IRS quase alinhado (98 %), esperando a posição: o aluno não precisa aguardar os 10 minutos.
+        Painel.sensores.irsKnob(s, 'OFF'); Painel.sensores.update(s, 0); Painel.sensores.irsKnob(s, 'NAV');
+        Object.assign(s.sens.irs, { alinh: 0.98, estado: 'ALIGN' });
+        Object.assign(cdu(), { pagina: 'PROG', rascunho: '', msg: '', sub: 0 });
+      },
+      steps: [
+        { alvo: '.cdu', texto: 'Antes de cada voo a tripulação <b>inicializa o FMS</b>, sempre na mesma ordem: <b>IDENT</b> (confere a base de dados) → <b>POS INIT</b> (posição do IRS) → <b>RTE</b> (rota) → <b>PERF INIT</b> (pesos, combustível, nível) → <b>TAKEOFF REF</b> (velocidades de decolagem).<br>Folha de carga de hoje: <b>ZFW 27000 kg</b>, combustível 4400 kg; reservas <b>1200 kg</b>, cost index <b>40</b>, cruzeiro <b>FL250</b>; rota <b>SBGR → PAI → SBRJ</b>.' },
+        { alvo: '.cdu .keys', texto: 'Pressione <kbd>INIT</kbd>: o <b>índice</b> lista as páginas de inicialização e mostra quais ainda estão pendentes.', check: () => cdu().pagina === 'INDEX' },
+        { alvo: '.cdu', texto: 'Pressione a 1ª tecla lateral esquerda, <kbd>&lt;IDENT</kbd>. Confira a <b>base de navegação ativa</b>: ciclo AIRAC (troca a cada 28 dias) e a vigência. Base vencida não pode ser usada; a próxima já vem instalada e é trocada no solo.', check: () => cdu().pagina === 'IDENT' },
+        { alvo: '.cdu', texto: 'Vá para <kbd>POS INIT&gt;</kbd> (5ª tecla direita). O rascunho mostra <b>ENTRE POSIÇÃO DO IRS</b>. Copie a <b>POS GPS</b> (2ª tecla direita) e insira em <b>SET POS IRS</b> (3ª tecla direita). O IRS termina o alinhamento.', check: s => s.sens.irs.posOk },
+        { alvo: '.cdu', texto: 'Agora a rota: <kbd>RTE</kbd>, origem <kbd>SBGR</kbd>, destino <kbd>SBRJ</kbd>, ponto <kbd>PAI</kbd> e <kbd>EXEC</kbd> (como na atividade do plano de voo).', check: s => s.fms.ativo && s.fms.plano.orig === 'SBGR' && s.fms.plano.dest === 'SBRJ' },
+        { alvo: '.cdu .keys', texto: 'Pressione <kbd>PERF</kbd>. Digite o ZFW da folha de carga (<kbd>27000</kbd>) e insira na 3ª tecla esquerda. O FMS soma o combustível medido e mostra o <b>peso bruto</b> e as altitudes <b>ótima</b> e <b>máxima</b> para esse peso.', check: s => s.fms.init.zfw === 27000 },
+        { alvo: '.cdu', texto: 'Complete: nível de cruzeiro <kbd>FL250</kbd> na 1ª direita, cost index <kbd>40</kbd> na 2ª direita e reservas <kbd>1200</kbd> na 3ª direita. Com <kbd>NEXT</kbd> você vê as velocidades econômicas e a previsão de combustível no destino.',
+          check: s => s.fms.init.crz === 25000 && s.fms.init.ci === 40 && s.fms.init.reserva === 1200 },
+        { alvo: '.cdu', texto: 'Vá para <kbd>TAKEOFF&gt;</kbd>. Digite os flaps <kbd>10</kbd> na 1ª esquerda: aparecem V1, VR e V2 em letra pequena (calculadas). Aceite com <kbd>ACEITAR TODAS&gt;</kbd> (4ª direita).', check: s => s.fms.init.to.flaps === 10 && s.sel.v1 != null && s.sel.vr != null && s.sel.v2 != null },
+        { alvo: '.cdu', texto: '<b>FMS inicializado!</b> As marcas <b>1</b>, <b>R</b> e <b>2</b> apareceram no velocímetro (e na fita do PFD da cabine glass).<br>Atenção: o FMS calcula tudo com o ZFW <b>digitado</b>. Um ZFW 5 t menor dá VR baixa demais e previsões otimistas de combustível; por isso a tripulação confere o peso bruto do FMS com a folha de carga. Mudar flaps ou ZFW depois apaga as velocidades (mensagem no rascunho).' },
+      ],
+    },
+    {
       id: 'qnh', t: 'Ajustando o altímetro (QNH)', dur: '≈ 3 min', tab: 'principal', cabine: 'analogica',
       setup(ctx, s) { ctx.cenario('aproximacao'); s.env.qnh = 1022; Object.assign(s.sel, { qnh: 1013, qnhStby: 1013 }); sim.derived(); },
       steps: [
@@ -98,8 +120,10 @@
         { alvo: '.unit:nth-child(2)', texto: 'O <b>IRS</b> (inercial) mede acelerações e rotações. Para saber onde fica o norte e a vertical, ele precisa <b>alinhar</b>: ficar parado enquanto sente a rotação da Terra (15°/h) e a gravidade. Ele está desligado.' },
         { alvo: '#irs-knob', texto: 'Gire o seletor para <kbd>NAV</kbd> (passa por ALIGN). O alinhamento começa: <b>10 minutos</b> parado. Mexer o avião recomeça a contagem!',
           check: s => s.sens.irs.knob === 'NAV' && s.sens.irs.estado === 'ALIGN' },
+        { alvo: '.cdu', tab: 'pedestal', texto: 'O IRS descobre sozinho o norte e a <b>latitude</b>, mas não a <b>longitude</b>: sem a posição inicial ele não termina o alinhamento (o FMS mostra <b>ENTRE POSIÇÃO DO IRS</b>). No CDU: <kbd>INIT</kbd> → <kbd>&lt;POS INIT</kbd>. A tecla lateral ao lado de <b>POS GPS</b> copia a posição para o rascunho; insira-a em <b>SET POS IRS</b>. Latitude errada o IRS rejeita; longitude errada ele aceita, e o erro fica no IRS o voo inteiro.',
+          check: s => s.sens.irs.posOk },
         { alvo: '#sessao', texto: 'Para não esperar 10 minutos, acelere o tempo no card <b>Sessão</b> do instrutor (×4). Aguarde o estado mudar para <b>NAV</b> (acompanhe a porcentagem nesta aba).',
-          check: s => s.sens.irs.estado === 'NAV' },
+          check: s => s.sens.irs.estado === 'NAV', tab: 'sensores' },
         { alvo: '.unit:nth-child(2)', texto: '<b>IRS alinhado!</b> A partir de agora a posição dele começa a <b>derivar</b> devagar (cerca de 1 NM por hora): por isso o FMS a corrige com o GPS ou o DME/DME. Volte o tempo para ×1. Na ficha “Fusão de sensores”, veja a diferença GPS × IRS crescer.' },
       ],
     },

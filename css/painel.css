@@ -50,7 +50,7 @@ svg text { font-family: Arial, Helvetica, sans-serif; user-select: none; }
 .fd { stroke: #e040e0; stroke-width: 3.5; stroke-linecap: round; }
 .devdot { fill: none; stroke: #fff; stroke-width: 1.3; } .diamond { fill: var(--green); stroke: #000; stroke-width: .6; }
 .tube { fill: #d8d8d8; stroke: #555; } .tube-mark { stroke: #000; stroke-width: 1; } .ball { fill: #111; }
-.bug { fill: var(--amber); } .lubber { fill: #fff; } .crs { fill: #f4d21f; } .cdi { fill: #f4d21f; }
+.bug { fill: var(--amber); } .vbug path { fill: #44c8f0; } .vbug text { fill: #44c8f0; font-weight: 700; } .lubber { fill: #fff; } .crs { fill: #f4d21f; } .cdi { fill: #f4d21f; }
 .to-flag { fill: #fff; } .plane-top { fill: var(--amber); }
 .rmi1 { stroke: var(--green); stroke-width: 2.4; fill: none; } .rmi1h { fill: var(--green); }
 .rmi2 { stroke: #f4d21f; stroke-width: 1.8; fill: none; } .rmi2h { fill: none; stroke: #f4d21f; stroke-width: 1.8; }
