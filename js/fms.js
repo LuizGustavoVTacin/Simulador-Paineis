@@ -29,13 +29,13 @@
   const planoVazio = () => ({ orig: null, dest: null, wps: [], restr: {}, via: {}, proc: {}, espera: {}, coords: {}, procs: {} });
   // init (entradas de inicialização e desempenho) e msgs (fila de mensagens) são tratados em fms-perf.js.
   function novo() {
-    return { plano: planoVazio(), mod: null, ativo: false, pontos: [], idx: 1, de: null, disc: false, hold: null, arremetida: false,
+    return { plano: planoVazio(), rota2: planoVazio(), editando: 1, mod: null, ativo: false, pontos: [], idx: 1, de: null, disc: false, hold: null, arremetida: false,
       out: { valid: false }, init: Painel.fmsPerf ? Painel.fmsPerf.novoInit() : null, msgs: { lista: [], apagadas: {} } };
   }
   // Cópia profunda; planos antigos (só orig/dest/wps) ganham os campos que faltam.
   function copia(p) {
     const c = Object.assign(planoVazio(), JSON.parse(JSON.stringify(p)));
-    delete c.direto;
+    delete c.direto; delete c.troca;
     return c;
   }
   function resolve(p) {
@@ -60,7 +60,9 @@
   }
 
   // Edição: toda alteração vai para "mod" (provisória). Só EXEC a torna ativa.
+  // Rota secundária (RTE 2): inativa, editada direto (sem MOD/EXEC), quando f.editando === 2 (o CDU escolhe).
   function editar(f, fn) {
+    if (f.editando === 2) { if (!f.rota2) f.rota2 = planoVazio(); fn(f.rota2); return f.rota2; }
     if (!f.mod) f.mod = copia(f.plano);
     fn(f.mod);
     return f.mod;
@@ -72,7 +74,9 @@
     if (!f.mod) return false;
     const proxId = f.ativo && f.pontos[f.idx] ? f.pontos[f.idx].id : null;
     const direto = f.mod.direto;
+    if (f.mod.troca) f.rota2 = copia(f.plano);       // ativou a rota 2: a antiga ativa fica como secundária
     f.plano = copia(f.mod); f.mod = null;
+    delete f.plano.troca;
     f.pontos = resolve(f.plano);
     f.disc = false;
     if (f.hold && !f.plano.espera[f.hold.id]) f.hold = null;
@@ -109,7 +113,7 @@
     });
     return true;
   }
-  const plano = f => f.mod || f.plano;
+  const plano = f => (f.editando === 2 ? f.rota2 || (f.rota2 = planoVazio()) : f.mod || f.plano);
 
   // ---------- Edição de pernas (página LEGS) ----------
   // Apaga um item da lista de pontos (fixo ou descontinuidade): o anterior passa a ligar direto no seguinte.
@@ -150,16 +154,21 @@
   // ---------- Aerovias (página RTE) ----------
   // Insere os fixos de uma aerovia entre o último ponto da rota em rota (antes da STAR/aproximação) e o fixo "para".
   function viaAerovia(f, nome, para) {
-    const m0 = plano(f);
-    const k = posicaoEmRota(m0), de = k > 0 ? m0.wps[k - 1] : m0.orig;
+    const e = trechoEm(plano(f), nome, para, true);
+    if (e) return e;
+    editar(f, m => trechoEm(m, nome, para));
+    return null;
+  }
+  // Insere (ou só confere, com "testar") os fixos da aerovia no plano m. Devolve a mensagem de erro ou null.
+  function trechoEm(m, nome, para, testar) {
+    nome = String(nome).toUpperCase();
+    const k = posicaoEmRota(m), de = k > 0 ? m.wps[k - 1] : m.orig;
     if (!de || de === 'DISC') return 'INÍCIO DA AEROVIA?';
     const t = db.trechoAerovia(nome, de, para);
-    if (!t) return db.aerovias()[String(nome).toUpperCase()] ? 'FIXO FORA DA AEROVIA' : 'AEROVIA NÃO CONSTA';
-    editar(f, m => {
-      const ids = t.map(p => p.id);
-      m.wps.splice(k, 0, ...ids);
-      ids.forEach(id => { m.via[id] = String(nome).toUpperCase(); if (!db.buscar(id)) m.coords[id] = [t.find(p => p.id === id).lat, t.find(p => p.id === id).lon]; });
-    });
+    if (!t) return db.aerovias()[nome] ? 'FIXO FORA DA AEROVIA' : 'AEROVIA NÃO CONSTA';
+    if (testar) return null;
+    m.wps.splice(k, 0, ...t.map(p => p.id));
+    t.forEach(p => { m.via[p.id] = nome; if (!db.buscar(p.id)) m.coords[p.id] = [p.lat, p.lon]; });
     return null;
   }
   // Onde termina a parte "em rota" (antes da STAR/aproximação) da lista.
@@ -211,7 +220,7 @@
     // Chegada
     const star = P.star && A.star.find(x => x.nome === P.star), app = P.app && A.app.find(x => x.nome === P.app);
     const chegada = { ...o, ids: [] }, aprox = { ...o, ids: [] };
-    if (star) pernasDe(star.pernas, m.dest, 'STAR', star.nome, chegada);
+    if (star) { pernasDe(P.starTrans && star.trans && star.trans[P.starTrans], m.dest, 'STAR', star.nome, chegada); pernasDe(star.pernas, m.dest, 'STAR', star.nome, chegada); }
     if (app) {
       pernasDe(app.pernas, m.dest, 'APP', app.rotulo, aprox);
       pernasDe(app.perdida, m.dest, 'MA', app.rotulo, aprox);
@@ -220,10 +229,13 @@
       if (k >= 0) chegada.ids.splice(k + 1);       // a STAR termina onde a aproximação começa
     }
     // Junta tudo
+    // Emenda sem descontinuidade: mesmo fixo, ou os dois são vizinhos numa aerovia (a do ponto ou a do anterior).
+    const liga = (x, y) => [m.via[y], m.via[x]].some(v => v && db.aerovias()[v] && (db.trechoAerovia(v, x, y) || []).length === 1);
     const juntar = (a, b) => {
       if (!a.length) return b.slice();
       if (!b.length) return a.slice();
       if (a[a.length - 1] === b[0]) return a.concat(b.slice(1));
+      if (liga(a[a.length - 1], b[0])) return a.concat(b);
       return a.concat('DISC', b);
     };
     let lista = juntar(partida, emRota);
@@ -244,6 +256,37 @@
       if (campo === 'app') m.procs.pistaArr = valor ? (procedimentos(m.dest).app.find(x => x.nome === valor) || {}).pista : null;
       montar(m);
     });
+  }
+
+  // ---------- Rotas da companhia (CO ROUTE) e rota secundária ----------
+  const ROTAS_CIA = () => Painel.ROTAS_CIA || {};
+  // Monta o plano completo de uma rota da companhia: saída, trechos de aerovia, chegada e aproximação.
+  function planoDaCia(id) {
+    const r = ROTAS_CIA()[String(id).toUpperCase()];
+    if (!r) return null;
+    const m = planoVazio();
+    Object.assign(m, { orig: r.orig, dest: r.dest, cia: String(id).toUpperCase() });
+    Object.assign(m.procs, { pistaDep: r.pistaDep || null, sid: r.sid || null, sidTrans: r.sidTrans || null });
+    montar(m);
+    for (const passo of r.rota || []) {
+      if (Array.isArray(passo)) { if (trechoEm(m, passo[0], passo[1])) return null; }
+      else m.wps.splice(posicaoEmRota(m), 0, passo);
+    }
+    Object.assign(m.procs, { star: r.star || null, starTrans: r.starTrans || null, app: r.app || null });
+    montar(m);
+    return m;
+  }
+  function rotaDaCia(f, id) {
+    const m = planoDaCia(id);
+    if (!m) return 'ROTA NÃO CONSTA';
+    editar(f, x => { for (const k of Object.keys(x)) delete x[k]; Object.assign(x, m); });
+    return null;
+  }
+  // ATIVAR a rota 2: ela vira a provisória (MOD); no EXEC, a rota 1 antiga passa a ser a secundária.
+  function ativarRota2(f) {
+    if (!f.rota2 || (!f.rota2.orig && !f.rota2.wps.length)) return 'ROTA 2 VAZIA';
+    f.mod = Object.assign(copia(f.rota2), { troca: true });
+    return null;
   }
 
   // ---------- Espera ----------
@@ -297,7 +340,7 @@
     if (ac.d < 0.3 || passou) {
       const prox = f.pontos[f.idx + 1];
       if (para.espera && !(f.hold && f.hold.feita === para.id)) { // chegou ao fixo de espera: entra na espera
-        f.hold = { id: para.id, fase: 'AFASTA', t: 0, sair: false };
+        f.hold = entradaEspera(para, s0);
         return esperar(f, s0, s, para, out);
       }
       if (prox && prox.proc === 'MA' && !f.arremetida) f.fim = true;       // perdida só depois da arremetida
@@ -328,41 +371,76 @@
     };
   }
 
-  // Espera (circuito "hipódromo") sobre o fixo: perna de afastamento paralela, deslocada de um diâmetro de curva
-  // para o lado da espera, pelo tempo programado; depois a perna de aproximação até o fixo. Entrada simplificada
-  // (sempre "direta": o piloto automático curva para o lado da espera ao cruzar o fixo).
+  // ---------- Espera (circuito "hipódromo") ----------
+  // Entrada pelos setores padrão (AIM 5-3-8 / ICAO Doc 8168), pela trajetória ao cruzar o fixo, medida a partir do
+  // curso de aproximação e espelhada nas esperas à esquerda:
+  //   direta    (180°): curva para o lado da espera e já entra na perna de afastamento;
+  //   gota      ( 70°): afasta 30° para o lado da espera pelo tempo da perna e curva para interceptar a aproximação;
+  //   paralela  (110°): afasta pelo lado de fora, paralela à aproximação, e curva mais de 180° de volta ao fixo.
+  const sinal = E => (E.lado === 'E' ? -1 : 1);
+  function tipoEntrada(trkV, cinV, E) {
+    const x = mod((trkV - cinV) * sinal(E), 360);
+    return x >= 110 && x < 180 ? 'GOTA' : x >= 180 && x < 290 ? 'PARALELA' : 'DIRETA';
+  }
+  function entradaEspera(fix, s0) {
+    const E = fix.espera || { crs: 0, lado: 'D', min: 1 };
+    const cin = mod(E.crs + (s0.varMag || 0), 360);
+    const ent = tipoEntrada(s0.trk != null ? s0.trk : cin, cin, E);
+    const x = mod(((s0.trk != null ? s0.trk : cin) - cin) * sinal(E), 360);
+    // Direta vindo do lado de fora (x ≥ 290°): primeiro uma curva para o lado da espera (senão a curva mais curta
+    // seria para o lado errado).
+    const fase = ent === 'GOTA' ? 'GOTA' : ent === 'PARALELA' ? 'PARALELA' : (x >= 290 ? 'CURVA' : 'AFASTA');
+    return { id: fix.id, entrada: ent, fase, t0: null, t: 0, sair: false };
+  }
+  const ROTULO_FASE = { CURVA: 'ENTRADA DIRETA', GOTA: 'ENTRADA EM GOTA', PARALELA: 'ENTRADA PARALELA', VOLTA: 'ENTRADA: CURVA DE VOLTA',
+    AFASTA: 'AFASTAMENTO', APROX: 'APROXIMAÇÃO' };
+  // Perna de afastamento: paralela, deslocada de um diâmetro de curva para o lado da espera; o tempo conta do través
+  // do fixo (trajetória já alinhada com o afastamento). Depois, a perna de aproximação até o fixo.
   function esperar(f, s0, s, fix, out) {
-    const H = f.hold, E = fix.espera || { crs: 0, lado: 'D', min: 1 };
+    const H = f.hold, E = fix.espera || { crs: 0, lado: 'D', min: 1 }, sg = sinal(E);
     const cin = mod(E.crs + s.varMag, 360), cout = mod(cin + 180, 360);
     const tas = s0.tas || s0.gs || 200, d = 2 * raio(tas);
-    const ladoV = mod(cin + (E.lado === 'E' ? -90 : 90), 360);
-    const lado = db.destino(fix.lat, fix.lon, ladoV, d);
+    const lado = db.destino(fix.lat, fix.lon, mod(cin + 90 * sg, 360), d);
     const min = E.min || (s0.altitude > 14000 ? 1.5 : 1);
+    const trk = s0.trk != null ? s0.trk : cout;
+    const ac = db.distRumo(s.lat, s.lon, fix.lat, fix.lon);
     // Tempo pelo relógio da simulação (o update também roda entre os passos da física, para os mostradores).
     const agora = s0.sens ? s0.sens.t : (H.t || 0) + 1 / 60;
     if (H.t0 == null) H.t0 = agora;
     H.t = agora - H.t0;
-    if (H.fase === 'AFASTA') {
-      // Perna de afastamento: começa ao fim da curva (≈ 1 min de curva de 180°); dura "min" minutos.
-      const xtk = desvio(lado[0], lado[1], cout, s);
-      Object.assign(out, guia(f, s, fix, fix.id, cout, xtk, db.distRumo(s.lat, s.lon, fix.lat, fix.lon)),
-        { toId: fix.id, espera: 'AFASTAMENTO' });
-      if (H.t > 60 + min * 60) { H.fase = 'APROX'; H.t0 = agora; H.t = 0; }
+    const fase = (nova) => { H.fase = nova; H.t0 = agora; H.t = 0; H.tTravés = null; H.direto = false; };
+    const linha = (la, lo, c) => Object.assign(out, guia(f, s, fix, fix.id, c, desvio(la, lo, c, s), ac));
+    const rumo = c => Object.assign(out, guia(f, s, fix, fix.id, c, 0, ac));   // só trajetória (sem linha)
+    if (H.fase === 'CURVA') {
+      const alvo = mod(cin + 90 * sg, 360);
+      rumo(alvo);
+      if (Math.abs(angDiff(trk, alvo)) < 30) fase('AFASTA');
+    } else if (H.fase === 'GOTA' || H.fase === 'PARALELA') {
+      linha(fix.lat, fix.lon, H.fase === 'GOTA' ? mod(cout - 30 * sg, 360) : cout);
+      if (H.t > min * 60) fase('VOLTA');
+    } else if (H.fase === 'VOLTA') {
+      // Gota: curva para o lado da espera; paralela: curva para o lado da espera, mais de 180°, de volta ao fixo.
+      const alvo = mod(H.entrada === 'GOTA' ? cout + 90 * sg : cin + 45 * sg, 360);
+      rumo(alvo);
+      if (Math.abs(angDiff(trk, alvo)) < 20) { fase('APROX'); H.direto = true; } // depois, rumo direto ao fixo
+    } else if (H.fase === 'AFASTA') {
+      linha(lado[0], lado[1], cout);
+      if (H.tTravés == null && Math.abs(angDiff(trk, cout)) < 15) H.tTravés = H.t;
+      if (H.tTravés != null && H.t - H.tTravés > min * 60) fase('APROX');
     } else {
-      const ac = db.distRumo(s.lat, s.lon, fix.lat, fix.lon);
-      const xtk = desvio(fix.lat, fix.lon, cin, s);
-      Object.assign(out, guia(f, s, fix, fix.id, cin, xtk, ac), { espera: H.sair ? 'SAINDO' : 'APROXIMAÇÃO' });
-      const passou = Math.abs(angDiff(cin, ac.b)) > 90 && ac.d < 3;
+      // Depois da gota/paralela: rumo direto ao fixo, recalculado a cada passo; senão, a linha de aproximação.
+      if (H.direto) rumo(ac.b); else linha(fix.lat, fix.lon, cin);
+      const passou = Math.abs(angDiff(H.direto ? trk : cin, ac.b)) > 90 && ac.d < 3;
       if (H.t > 30 && (ac.d < 0.3 || passou)) {
         if (H.sair) { f.hold = { id: null, feita: fix.id }; f.de = fix; if (f.idx < f.pontos.length - 1) f.idx++; }
-        else { H.fase = 'AFASTA'; H.t0 = agora; H.t = 0; }
+        else fase(mod((trk - cin) * sg, 360) >= 290 ? 'CURVA' : 'AFASTA'); // chegando de fora: curva pelo lado certo
       }
     }
-    out.emEspera = true;
+    Object.assign(out, { toId: fix.id, emEspera: true, espera: H.sair && H.fase === 'APROX' ? 'SAINDO' : ROTULO_FASE[H.fase] });
   }
   if (Painel.sim) Painel.sim.state.fms = novo();
 
   Painel.fms = { novo, editar, cancelar, executar, diretoPara, update, resolve, copia, apagar, inserirEm, restringir,
     viaAerovia, posicaoEmRota, procedimentos, pistas, escolher, montar, programarEspera, cancelarEspera, sairEspera,
-    esperaPublicada, arremeter, planoVazio };
+    esperaPublicada, arremeter, planoVazio, tipoEntrada, rotaDaCia, planoDaCia, ativarRota2 };
 })();

@@ -25,9 +25,9 @@
   const hhmm = min => min == null ? '--:--' : `${Math.floor(min / 60)}:${String(Math.round(min % 60)).padStart(2, '0')}`;
   const coord = (v, ns) => { const a = Math.abs(v), g = Math.floor(a); return `${v < 0 ? ns[1] : ns[0]}${String(g).padStart(ns[0] === 'N' ? 2 : 3, '0')}°${(((a - g) * 60).toFixed(1)).padStart(4, '0')}`; };
 
-  const C = { pagina: 'PROG', sub: 0, rascunho: '', msg: '', foco: false };
+  const C = { pagina: 'PROG', sub: 0, rascunho: '', msg: '', foco: false, rota: 1 }; // rota: 1 (ativa) ou 2 (secundária)
   const f = () => s.fms;
-  const plano = () => f().mod || f().plano;
+  const plano = () => (C.rota === 2 ? f().rota2 || (f().rota2 = fms.planoVazio()) : f().mod || f().plano);
   const aviso = m => { C.msg = m; };
 
   // ---------- Páginas de inicialização (F1) ----------
@@ -132,19 +132,25 @@
     });
     return g;
   }
+  // Página 1: origem/destino, rota da companhia e 2 trechos; páginas seguintes: 4 trechos cada.
+  const grupoDaLinha = n => (C.sub === 0 ? (n >= 3 ? n - 3 : -1) : 2 + (C.sub - 1) * 4 + (n - 1));
   function paginaRTE() {
-    const p = plano(), F = f(), G = grupos(p), por = 3, nPag = Math.floor(G.length / por) + 1;
+    const p = plano(), F = f(), G = grupos(p), nPag = 1 + Math.ceil(Math.max(0, G.length - 1) / 4);
     C.sub = Math.min(C.sub, nPag - 1);
-    const t = 'ROTA 1' + (F.mod ? ' MOD' : F.ativo ? ' ATIVA' : '');
-    const linhas = [titulo(t, `${C.sub + 1}/${nPag}`),
-      L(lr(' ORIGEM', 'DESTINO '), 's'), L(lr(' ' + (p.orig || '□□□□'), (p.dest || '□□□□') + ' '))];
-    for (let n = 0; n < por; n++) {
-      const i = C.sub * por + n, gr = G[i];
+    const t = 'ROTA ' + C.rota + (C.rota === 2 ? '' : F.mod ? ' MOD' : F.ativo ? ' ATIVA' : '');
+    const linhas = [titulo(t, `${C.sub + 1}/${nPag}`)];
+    if (C.sub === 0) {
+      const cods = Object.keys(Painel.ROTAS_CIA || {}).filter(k => !p.orig || Painel.ROTAS_CIA[k].orig === p.orig);
+      linhas.push(L(lr(' ORIGEM', 'DESTINO '), 's'), L(lr(' ' + (p.orig || '□□□□'), (p.dest || '□□□□') + ' ')),
+        L(lr(' ROTA DA CIA', 'NA BASE '), 's'), lrc(' ' + (p.cia || '----------'), cods.slice(0, 2).join(' ') + ' ', null, 's'));
+    }
+    for (let n = C.sub === 0 ? 3 : 1; n <= 4; n++) {
+      const i = grupoDaLinha(n), gr = G[i];
       if (gr) linhas.push(L(lr(' VIA', 'PARA '), 's'), L(lr(' ' + gr.via, gr.para + ' ')));
       else if (i === G.length) linhas.push(L(lr(' VIA', 'PARA '), 's'), L(lr(' ' + (C.viaPend || '-----'), '----- ')));
       else linhas.push('', '');
     }
-    linhas.push('', L(lr(F.mod ? '<CANCELAR' : '<DEP/ARR', 'LEGS>'), 'c'));
+    linhas.push('', L(lr(F.mod && C.rota === 1 ? '<CANCELAR' : C.rota === 1 ? '<ROTA 2' : '<ROTA 1', C.rota === 2 ? 'ATIVAR>' : 'LEGS>'), 'c'));
     return linhas;
   }
   function pontosLegs() {
@@ -161,7 +167,8 @@
   const POR_LEGS = 4;
   // Itens da lista a partir do ponto ativo: { k (índice em wps; -1 = destino), id }.
   function itensLegs() {
-    const F = f(), p = plano();
+    const F0 = f(), p = plano(), r2 = C.rota === 2;
+    const F = r2 ? { ativo: false, mod: null } : F0;
     const ativo = F.ativo && F.pontos[F.idx] ? F.pontos[F.idx].id : null;
     let k0 = 0;
     if (ativo) { const k = p.wps.indexOf(ativo); if (k >= 0) k0 = k; else if (ativo === p.dest) k0 = p.wps.length; }
@@ -180,10 +187,10 @@
     return (r.vel ? r.vel + '/' : '') + a;
   }
   function paginaLEGS() {
-    const F = f(), p = plano(), { lista, ativoK } = itensLegs();
+    const F = C.rota === 2 ? { ativo: false, mod: null, out: {} } : f(), p = plano(), { lista, ativoK } = itensLegs();
     const nPag = Math.max(1, Math.ceil(lista.length / POR_LEGS));
     C.sub = Math.min(C.sub, nPag - 1);
-    const linhas = [titulo('LEGS ROTA 1' + (F.mod ? ' MOD' : ''), `${C.sub + 1}/${nPag}`)];
+    const linhas = [titulo('LEGS ROTA ' + C.rota + (F.mod ? ' MOD' : ''), `${C.sub + 1}/${nPag}`)];
     if (!lista.length) linhas.push('', L(' SEM ROTA', 's'), L(' crie em RTE ou DEP/ARR', 's'));
     const pag = lista.slice(C.sub * POR_LEGS, C.sub * POR_LEGS + POR_LEGS);
     // Ponto anterior ao primeiro da página (para curso e distância).
@@ -253,7 +260,10 @@
 
   function render() {
     const fn = PAGINAS[C.pagina];
-    let linhas = fn ? fn() : [titulo(C.pagina, ''), '', L(' PÁGINA NÃO SIMULADA', 's'), L(' NESTE SIMULADOR', 's')];
+    f().editando = C.rota;
+    let linhas;
+    try { linhas = fn ? fn() : [titulo(C.pagina, ''), '', L(' PÁGINA NÃO SIMULADA', 's'), L(' NESTE SIMULADOR', 's')]; }
+    finally { f().editando = 1; }
     while (linhas.length < 11) linhas.push('');
     linhas = linhas.slice(0, 11);
     const mf = !C.rascunho && perf.msgAtual(f());
@@ -267,17 +277,26 @@
   const ehAeroporto = id => { const x = db.buscar(id); return x && x.tipo === 'APT'; };
   function inserirRota(lado, n) {
     const rp = C.rascunho, F = f();
-    if (lado === 'L' && n === 5) { if (F.mod) fms.cancelar(F); else C.pagina = 'DEPARR'; return; }
-    if (lado === 'R' && n === 5) { C.pagina = 'LEGS'; C.sub = 0; return; }
+    if (lado === 'L' && n === 5) {
+      if (F.mod && C.rota === 1) fms.cancelar(F); else { C.rota = 3 - C.rota; C.sub = 0; F.editando = C.rota; }
+      return;
+    }
+    if (lado === 'R' && n === 5) {
+      if (C.rota === 2) { F.editando = 1; const e = fms.ativarRota2(F); if (e) return aviso(e); C.rota = 1; C.sub = 0; return; }
+      C.pagina = 'LEGS'; C.sub = 0; return;
+    }
     if (!rp) return;
-    if (n === 1) {
+    if (C.sub === 0 && n === 1) {
       if (!ehAeroporto(rp)) return aviso(db.buscar(rp) ? 'NÃO É AEROPORTO' : 'NÃO CONSTA NA BASE');
-      fms.editar(F, m => { m[lado === 'L' ? 'orig' : 'dest'] = rp; });
+      fms.editar(F, m => { m[lado === 'L' ? 'orig' : 'dest'] = rp; delete m.cia; });
       C.rascunho = ''; return;
     }
-    if (n < 2 || n > 4) return aviso('ENTRADA INVÁLIDA');
-    const p = plano(), G = grupos(p), i = C.sub * 3 + (n - 2), gr = G[i];
-    if (i > G.length) return aviso('ENTRADA INVÁLIDA');
+    if (C.sub === 0 && n === 2) { // rota da companhia: substitui a rota inteira (saída, aerovias, chegada)
+      if (lado !== 'L') return aviso('ENTRADA INVÁLIDA');
+      return aplicar(fms.rotaDaCia(F, rp));
+    }
+    const p = plano(), G = grupos(p), i = grupoDaLinha(n), gr = G[i];
+    if (i < 0 || i > G.length) return aviso('ENTRADA INVÁLIDA');
     if (lado === 'L') { // VIA: aerovia (o PARA vem depois, na direita)
       if (gr) return aviso('ENTRADA INVÁLIDA');
       if (!db.aerovias()[rp]) return aviso('AEROVIA NÃO CONSTA');
@@ -340,7 +359,7 @@
   const marca = sel => sel ? ' <SEL>' : '';
   function paginaDEPARR() {
     const p = plano();
-    return [titulo('DEP/ARR ÍNDICE', ''),
+    return [titulo('DEP/ARR ÍNDICE' + (C.rota === 2 ? ' ROTA 2' : ''), ''),
       L(lr(' SAÍDA', 'CHEGADA '), 's'), L(lr('<DEP ' + (p.orig || '----'), (p.dest || '----') + ' ARR>')),
       '', L(' procedimentos da base:', 's'),
       L(' ' + [p.orig, p.dest].filter(Boolean).map(a => `${a} ${['sid', 'star', 'app'].map(k => fms.procedimentos(a)[k].length).join('/')}`).join('  '), 's'),
@@ -402,11 +421,19 @@
     const linhas = [titulo('ESPERA' + (F.mod ? ' MOD' : ''), ''),
       L(lr(' FIXO', 'CURVA '), 's'), lr(' ' + (id || caixas(5)), E ? (E.lado === 'E' ? 'ESQUERDA ' : 'DIREITA ') : ''),
       L(lr(' CURSO DE APROXIMAÇÃO', ''), 's'), ' ' + (E ? pad3(E.crs) + '°' : '---'),
-      L(' TEMPO DA PERNA', 's'), ' ' + (E ? nf(E.min || 1, 1) + ' MIN' : '---'),
+      L(lr(' TEMPO DA PERNA', 'ENTRADA '), 's'), lr(' ' + (E ? nf(E.min || 1, 1) + ' MIN' : '---'), (H ? F.hold.entrada : entradaPrevista(p, id, E) || '') + ' '),
       L(' ' + (H ? 'EM ESPERA: ' + ((F.out && F.out.espera) || '') : id ? 'PROGRAMADA (EXEC ATIVA)' : 'digite o fixo da rota'), 's'),
       L(H ? lr('', F.hold.sair ? 'SAINDO… ' : 'SAIR DA ESPERA>') : (E ? '<APAGAR ESPERA' : '')),
       '', L(lr('<LEGS', ''), 'c')];
     return linhas;
+  }
+  // Entrada prevista pela trajetória da perna que chega ao fixo (o FMS decide de novo ao cruzá-lo).
+  function entradaPrevista(p, id, E) {
+    if (!E) return null;
+    const k = p.wps.indexOf(id), a = coordDe(k > 0 ? p.wps[k - 1] : p.orig), b = coordDe(id);
+    if (!a || !b || a.lat === b.lat && a.lon === b.lon) return null;
+    const chegada = mod(db.distRumo(b.lat, b.lon, a.lat, a.lon).b + 180, 360);
+    return fms.tipoEntrada(chegada, mod(E.crs + db.varMag(b.lat, b.lon), 360), E);
   }
   function inserirHold(lado, n) {
     const F = f(), rp = C.rascunho, p = plano();
@@ -507,6 +534,7 @@
 
   function lsk(lado, n) {
     C.msg = '';
+    f().editando = C.rota;
     if (PAG_INIT.includes(C.pagina)) inserirInit(lado, n);
     else if (C.pagina === 'RTE') inserirRota(lado, n);
     else if (C.pagina === 'LEGS') inserirLegs(lado, n);
@@ -514,6 +542,7 @@
     else if (['DEPARR', 'DEP', 'ARR'].includes(C.pagina)) inserirProc(lado, n);
     else if (C.pagina === 'HOLD') inserirHold(lado, n);
     else if (C.pagina === 'NAV RAD') sintonizar(lado, n);
+    f().editando = 1;
     render();
   }
   function tecla(nome) {
@@ -526,7 +555,7 @@
     else if (nome === 'EXEC') { if (f().mod) { fms.executar(f(), s); C.pagina = C.pagina === 'DIR' ? 'LEGS' : C.pagina; } }
     else if (nome === 'NEXT') C.sub++;
     else if (nome === 'PREV') C.sub = Math.max(0, C.sub - 1);
-    else { C.pagina = TECLA_PAGINA[nome] || nome; C.sub = 0; }
+    else { C.pagina = TECLA_PAGINA[nome] || nome; C.sub = 0; if (nome !== 'DEP ARR') C.rota = 1; } // DEP ARR segue a rota da página
     render();
   }
   function digitar(ch) {

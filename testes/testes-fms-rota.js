@@ -142,4 +142,93 @@
     voar(600, () => s.fms.out.toId === 'SBGL');
     v.igual(s.fms.out.toId, 'SBGL', 'saiu da espera e seguiu a rota');
   });
+
+  teste('Espera: tipo de entrada pelos setores (direta 180°, gota 70°, paralela 110°), espelhado à esquerda', v => {
+    const E = { lado: 'D' }, Ee = { lado: 'E' };
+    v.igual(fms.tipoEntrada(70, 70, E), 'DIRETA', 'chegando no curso de aproximação');
+    v.igual(fms.tipoEntrada(220, 70, E), 'GOTA', 'x = 150°');
+    v.igual(fms.tipoEntrada(300, 70, E), 'PARALELA', 'x = 230°');
+    v.igual(fms.tipoEntrada(30, 70, E), 'DIRETA', 'x = 320°');
+    v.igual(fms.tipoEntrada(280, 70, Ee), 'GOTA', 'à esquerda, espelhado');
+    v.igual(fms.tipoEntrada(200, 70, Ee), 'PARALELA', 'à esquerda, espelhado');
+  });
+
+  for (const [trk, tipo] of [[220, 'GOTA'], [300, 'PARALELA'], [30, 'DIRETA']]) {
+    teste(`Espera: entrada ${tipo.toLowerCase()} voada pelo piloto automático (chegando na trajetória ${trk}°)`, v => {
+      cenario('cruzeiro');
+      s.altitude = 10000; s.ias = 220; sim.trim(); s.sel.hsiSrc = 'FMS';
+      const pai = db.buscar('PAI'), vm = db.varMag(pai.lat, pai.lon);
+      fms.programarEspera(s.fms, 'PAI', 70, 'D', 1); fms.executar(s.fms, s);
+      const [la, lo] = db.destino(pai.lat, pai.lon, trk + 180 + vm, 10);
+      em(la, lo); s.heading = trk; sim.trim();
+      fms.diretoPara(s.fms, s, 'PAI'); fms.executar(s.fms, s); fms.update(s.fms, s); nav.update(s);
+      ap.botao(s, 'AP'); ap.botao(s, 'ALT'); s.sel.hdg = s.heading; ap.botao(s, 'HDG'); ap.botao(s, 'NAV');
+      voar(300, () => s.fms.hold && s.fms.hold.id === 'PAI');
+      v.igual(s.fms.hold && s.fms.hold.entrada, tipo, 'tipo de entrada');
+      // Até o fim da primeira volta completa (aproximação → afastamento), sem se afastar demais do fixo.
+      let longe = 0, perto = 99, aprox = false;
+      voar(900, () => {
+        const d = db.distRumo(s.lat, s.lon, pai.lat, pai.lon).d; longe = Math.max(longe, d);
+        if (s.fms.hold.fase === 'APROX') { aprox = true; perto = Math.min(perto, d); }
+        return aprox && s.fms.hold.fase === 'AFASTA';
+      });
+      v.igual(s.fms.hold.fase, 'AFASTA', 'entrou no circuito');
+      v.menor(longe, 12, 'ficou perto do fixo (NM)');
+      v.menor(perto, 0.6, 'cruzou o fixo pela aproximação (NM)');
+      // O circuito fica do lado da espera (direita da aproximação 070 → ao sul do fixo, em média).
+      let lado = 0, n = 0;
+      voar(240, () => { lado += fms.update && Math.sign(Math.sin((db.distRumo(pai.lat, pai.lon, s.lat, s.lon).b - (70 + vm)) * Math.PI / 180)); n++; });
+      v.ok(lado / n > 0.5, 'circuito do lado direito');
+    });
+  }
+
+  teste('Restrições conferidas na carta ampliada (sublinhado = ou acima, barra em cima = ou abaixo)', v => {
+    const P = Painel.PROCEDIMENTOS, r = (apt, tipo, nome, id) => {
+      const x = P[apt][tipo].find(y => y.nome === nome);
+      return [...x.pernas, ...Object.values(x.trans || {}).flat()].find(p => p[0] === id);
+    };
+    v.igual(r('SBGR', 'sid', 'AMVUL6A', 'GR222')[1], 'B', 'GR222 FL100 ou abaixo');
+    v.igual(r('SBGR', 'sid', 'AMVUL6A', 'GR217')[1], 'A', 'GR217 FL100 ou acima');
+    v.igual(r('SBGR', 'star', 'EDMUS2A', 'GR284')[1], 'A', 'GR284 FL110 ou acima');
+    v.igual(r('SBGR', 'star', 'EDMUS2A', 'GR283')[1], '@', 'GR283 na FL100');
+    v.igual(r('SBGL', 'star', 'PABEB1A', 'KABUK')[1], 'B', 'KABUK FL220 ou abaixo');
+    v.igual(r('SBGL', 'star', 'PABEB1A', 'WJ001')[1], 'A', 'WJ001 FL210 ou acima');
+  });
+
+  teste('STAR com transição: a transição vem antes das pernas comuns e emenda com a aproximação', v => {
+    novoPlano('SBGR', 'SBGL');
+    fms.escolher(s.fms, 'star', 'PABEB1A'); fms.escolher(s.fms, 'starTrans', 'KOLBI'); fms.escolher(s.fms, 'app', 'ILS10');
+    const w = plano().wps;
+    v.igual(w.slice(0, 7).join(' '), 'KOLBI ROPAS ILTIT KABUK WJ001 PABEB VUSRA', 'transição KOLBI + comum');
+    v.igual(w[w.indexOf('BITOX') - 1], 'GL041', 'BITOX (fim da STAR e IAF) uma vez só');
+    v.ok(!w.includes('DISC'), 'sem descontinuidade');
+  });
+
+  teste('Rota da companhia: saída, aerovias, chegada e aproximação sem descontinuidade', v => {
+    s.fms = fms.novo();
+    v.igual(fms.rotaDaCia(s.fms, 'GRGL1'), null, 'GRGL1 carregada');
+    const p = plano();
+    v.igual(p.cia, 'GRGL1', 'código'); v.igual(p.procs.sid, 'AMVUL6A', 'SID'); v.igual(p.procs.star, 'PABEB1A', 'STAR');
+    v.ok(!p.wps.includes('DISC'), 'sem descontinuidade');
+    v.igual(p.via.DAMTA, 'Z47', 'aerovia Z47'); v.igual(p.via.DORLU, 'UZ42', 'aerovia UZ42');
+    v.ok(s.fms.mod, 'fica provisória até o EXEC');
+    v.igual(fms.rotaDaCia(s.fms, 'XYZ9'), 'ROTA NÃO CONSTA', 'código inexistente');
+    // Mudar a aproximação depois mantém a emenda pela aerovia.
+    fms.escolher(s.fms, 'app', null); fms.escolher(s.fms, 'app', 'ILS10');
+    v.ok(!plano().wps.includes('DISC'), 'continua sem descontinuidade');
+  });
+
+  teste('Rota secundária: editada sem EXEC; ATIVAR + EXEC troca as rotas', v => {
+    novoPlano('SBGR', 'SBGL', ['PAI']); fms.executar(s.fms, s);
+    s.fms.editando = 2;
+    fms.editar(s.fms, m => { m.orig = 'SBGR'; m.dest = 'SBRJ'; m.wps = ['BCO']; });
+    s.fms.editando = 1;
+    v.ok(!s.fms.mod, 'rota 2 não usa MOD'); v.igual(s.fms.plano.dest, 'SBGL', 'rota 1 intacta');
+    v.igual(fms.ativarRota2(s.fms), null, 'ATIVAR');
+    v.igual(s.fms.mod.dest, 'SBRJ', 'rota 2 provisória');
+    fms.executar(s.fms, s);
+    v.igual(s.fms.plano.dest, 'SBRJ', 'rota 2 ativa'); v.igual(s.fms.rota2.dest, 'SBGL', 'a antiga virou secundária');
+    s.fms.rota2 = fms.planoVazio();
+    v.igual(fms.ativarRota2(s.fms), 'ROTA 2 VAZIA', 'rota 2 vazia não ativa');
+  });
 })();
