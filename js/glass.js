@@ -292,6 +292,7 @@
       const de = f.de || f.pontos[f.idx - 1];
       const lista = [de, ...f.pontos.slice(f.idx)].filter(Boolean);
       for (let i = 0; i + 1 < lista.length; i++) {
+        if (lista[i + 1].disc) continue; // descontinuidade: sem linha
         const a = at(lista[i].lat, lista[i].lon), b = at(lista[i + 1].lat, lista[i + 1].lon);
         mk(map, 'line', { x1: a.xy[0], y1: a.xy[1], x2: b.xy[0], y2: b.xy[1], stroke: i === 0 ? '#f050f0' : '#fff', 'stroke-width': i === 0 ? 2.5 : 1.6 });
       }

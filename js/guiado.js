@@ -225,6 +225,7 @@
   function arremeter(s, c) {
     const P = s.guiado.pouso, a = s.ap;
     P.etapa = 'ARREMETIDA'; P.arrem++; P.armado = false;
+    if (s.fms && Painel.fms) Painel.fms.arremeter(s.fms); // o FMS libera a aproximação perdida
     a.atRetard = false; a.atTO = true; a.gsArm = false; a.latArm = '';
     a.lat = 'HDG'; s.sel.hdg = Math.round(mod(P.crsV - s.varMag, 360)) || 360;
     a.vert = 'PIT'; a.pitchHold = 10;

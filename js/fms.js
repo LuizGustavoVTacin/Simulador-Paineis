@@ -1,26 +1,63 @@
-// FMS (sistema de gerenciamento de voo) simplificado: plano de voo, ativação, direto-para, sequenciamento e orientação.
-// A tela/teclado (CDU) fica em cdu.js. A orientação calculada aqui alimenta o HSI (fonte FMS) e o modo LNAV do piloto automático (ap.js).
+// FMS (sistema de gerenciamento de voo): plano de voo, ativação (MOD/EXEC), direto-para, sequenciamento e orientação;
+// procedimentos (SID/STAR/aproximação), aerovias, descontinuidades e espera (etapa F2 do PLANO.md).
+// A tela/teclado (CDU) fica em cdu.js. A orientação calculada aqui alimenta o HSI (fonte FMS) e o modo LNAV do piloto
+// automático (ap.js). Desempenho e mensagens: fms-perf.js.
 //
 // s.fms = {
-//   plano:  { orig, dest, wps: [ids] }     → rota ativa
-//   mod:    { orig, dest, wps } | null     → alteração provisória, aguardando EXEC
+//   plano:  { orig, dest, wps, restr, via, proc, espera, coords, procs }   → rota ativa
+//           wps:    [ids] na ordem de voo; 'DISC' = descontinuidade (não há perna até o ponto seguinte)
+//           restr:  { id: { tipo 'A'|'B'|'@'|'W', a1, a2, vel } }  restrições de altitude/velocidade
+//           via:    { id: aerovia ou procedimento pela qual se chega ao ponto }
+//           proc:   { id: 'SID' | 'STAR' | 'APP' | 'MA' (aproximação perdida) }
+//           espera: { id: { crs (magnético, de aproximação), lado 'D'|'E', min } }
+//           coords: { id: [lat, lon] } pontos que não estão na base (cabeceiras "RW10L", condicionais "(6000)")
+//           procs:  { pistaDep, sid, sidTrans, pistaArr, star, starTrans, app } escolhas da página DEP/ARR
+//   mod:    cópia provisória do plano, aguardando EXEC (null = nenhuma)
 //   ativo:  a rota está ativa (foi executada)
-//   pontos: lista resolvida [orig, ...wps, dest] (cada um com id, lat, lon)
-//   idx:    índice do ponto "PARA" (próximo) em pontos; de: ponto "DE" (início da perna ativa)
-//   out:    { valid, toId, dtk (magnético), xtk (NM, + = aeronave à direita), dist, ete (min), distDest, nmPorPonto }
+//   pontos: lista resolvida (cada um com id, lat, lon, tipo e, quando houver, disc, alt, via, proc, espera)
+//   idx:    índice do ponto "PARA" em pontos; de: ponto "DE" (início da perna ativa)
+//   disc:   true = parado numa descontinuidade (sem orientação: o piloto automático mantém a trajetória)
+//   hold:   espera em andamento { id, fase 'AFASTA'|'APROX', t, sair }
+//   arremetida: true depois da arremetida (libera o sequenciamento da aproximação perdida)
+//   out:    { valid, toId, dtk (magnético), xtk (NM, + = aeronave à direita), dist, ete (min), distDest, nmPorPonto, … }
 // }
 (function () {
   const db = Painel.navdb;
   const { angDiff, mod } = Painel.util;
   const D2R = Math.PI / 180;
 
+  const planoVazio = () => ({ orig: null, dest: null, wps: [], restr: {}, via: {}, proc: {}, espera: {}, coords: {}, procs: {} });
   // init (entradas de inicialização e desempenho) e msgs (fila de mensagens) são tratados em fms-perf.js.
   function novo() {
-    return { plano: { orig: null, dest: null, wps: [] }, mod: null, ativo: false, pontos: [], idx: 1, de: null, out: { valid: false },
-      init: Painel.fmsPerf ? Painel.fmsPerf.novoInit() : null, msgs: { lista: [], apagadas: {} } };
+    return { plano: planoVazio(), mod: null, ativo: false, pontos: [], idx: 1, de: null, disc: false, hold: null, arremetida: false,
+      out: { valid: false }, init: Painel.fmsPerf ? Painel.fmsPerf.novoInit() : null, msgs: { lista: [], apagadas: {} } };
   }
-  const copia = p => ({ orig: p.orig, dest: p.dest, wps: [...p.wps] });
-  const resolve = p => [p.orig, ...p.wps, p.dest].filter(Boolean).map(id => { const x = db.buscar(id); return x && { id: x.id, lat: x.lat, lon: x.lon, tipo: x.tipo }; });
+  // Cópia profunda; planos antigos (só orig/dest/wps) ganham os campos que faltam.
+  function copia(p) {
+    const c = Object.assign(planoVazio(), JSON.parse(JSON.stringify(p)));
+    delete c.direto;
+    return c;
+  }
+  function resolve(p) {
+    p = Object.assign(planoVazio(), p);
+    const pts = []; let disc = false;
+    // Com aproximação carregada, a cabeceira faz o papel do destino (e a perdida vem depois dela).
+    const ids = [p.orig, ...p.wps, p.procs && p.procs.app ? null : p.dest];
+    for (const id of ids) {
+      if (!id) continue;
+      if (id === 'DISC') { disc = true; continue; }
+      const c = p.coords && p.coords[id], x = c ? { id, lat: c[0], lon: c[1], tipo: /^RW/.test(id) ? 'RWY' : 'PT' } : db.buscar(id);
+      if (!x) continue;
+      const pt = { id: x.id, lat: x.lat, lon: x.lon, tipo: x.tipo };
+      if (disc && pts.length) pt.disc = true;
+      if (p.restr[id]) pt.alt = p.restr[id];
+      if (p.via[id]) pt.via = p.via[id];
+      if (p.proc[id]) pt.proc = p.proc[id];
+      if (p.espera[id]) pt.espera = p.espera[id];
+      pts.push(pt); disc = false;
+    }
+    return pts;
+  }
 
   // Edição: toda alteração vai para "mod" (provisória). Só EXEC a torna ativa.
   function editar(f, fn) {
@@ -37,22 +74,28 @@
     const direto = f.mod.direto;
     f.plano = copia(f.mod); f.mod = null;
     f.pontos = resolve(f.plano);
+    f.disc = false;
+    if (f.hold && !f.plano.espera[f.hold.id]) f.hold = null;
     if (f.pontos.length < 2 && !direto) { f.ativo = false; return true; }
     f.ativo = true;
+    const ppos = () => ({ id: 'PPOS', lat: posicao(s).lat, lon: posicao(s).lon });
     if (direto) {
       f.idx = f.pontos.findIndex(p => p.id === direto);
-      f.de = { id: 'PPOS', lat: posicao(s).lat, lon: posicao(s).lon };
+      f.de = ppos();
     } else {
       const i = proxId ? f.pontos.findIndex((p, k) => k > 0 && p.id === proxId) : -1;
       f.idx = i > 0 ? i : 1;
-      f.de = f.idx > 1 || i > 0 ? { id: 'PPOS', lat: posicao(s).lat, lon: posicao(s).lon } : f.pontos[0];
+      f.de = f.idx > 1 || i > 0 ? ppos() : f.pontos[0];
+      if (f.pontos[f.idx] && f.pontos[f.idx].disc) f.disc = true;
     }
     return true;
   }
 
   // Direto para: voa de onde está (PPOS) até o ponto; se ele não estiver na rota, entra antes do próximo ponto.
+  // Uma descontinuidade logo antes do ponto deixa de existir (agora há perna até ele).
   function diretoPara(f, s, id) {
-    const x = db.buscar(id); if (!x) return false;
+    const x = db.buscar(id) || (plano(f).coords[id] && { id });
+    if (!x) return false;
     editar(f, m => {
       const lista = [m.orig, ...m.wps, m.dest];
       if (!lista.includes(x.id)) {
@@ -60,13 +103,180 @@
         const k = prox ? m.wps.indexOf(prox) : -1;
         if (k >= 0) m.wps.splice(k, 0, x.id); else if (prox === m.dest || !m.dest) m.wps.push(x.id); else m.wps.unshift(x.id);
       }
+      const k = m.wps.indexOf(x.id);
+      if (k > 0 && m.wps[k - 1] === 'DISC') m.wps.splice(k - 1, 1);
       m.direto = x.id;
     });
     return true;
   }
+  const plano = f => f.mod || f.plano;
+
+  // ---------- Edição de pernas (página LEGS) ----------
+  // Apaga um item da lista de pontos (fixo ou descontinuidade): o anterior passa a ligar direto no seguinte.
+  function apagar(f, k) {
+    editar(f, m => {
+      const id = m.wps[k]; if (id == null) return;
+      m.wps.splice(k, 1);
+      if (id !== 'DISC' && !m.wps.includes(id)) for (const t of ['restr', 'via', 'proc', 'espera', 'coords']) delete m[t][id];
+    });
+  }
+  // Fecha a descontinuidade (ou "puxa" um ponto da frente): o fixo digitado na linha k, se já estiver mais adiante
+  // na rota, apaga tudo entre a linha k e ele. Se não estiver, é inserido na linha k.
+  function inserirEm(f, k, id) {
+    const x = db.buscar(id); if (!x) return 'NÃO CONSTA NA BASE';
+    editar(f, m => {
+      const adiante = m.wps.indexOf(x.id, k);
+      if (adiante >= 0) m.wps.splice(k, adiante - k);
+      else if (m.wps[k] === 'DISC') m.wps[k] = x.id;
+      else m.wps.splice(k, 0, x.id);
+    });
+    return null;
+  }
+  // Restrição digitada na linha (ex.: "250/", "/FL100", "/5000A", "/5000B", "210/6000").
+  function restringir(f, k, txt) {
+    const r = /^(\d{3})?\/?(FL)?(\d{3,5})?([AB])?$/.exec(String(txt).toUpperCase().replace(/\s/g, ''));
+    if (!r || (!r[1] && !r[3])) return 'ENTRADA INVÁLIDA';
+    const m0 = plano(f), id = m0.wps[k]; if (!id || id === 'DISC') return 'ENTRADA INVÁLIDA';
+    editar(f, m => {
+      const atual = m.restr[id] || {};
+      const novo = Object.assign({}, atual);
+      if (r[1]) novo.vel = +r[1];
+      if (r[3]) { const v = r[2] || +r[3] < 1000 ? +r[3] * 100 : +r[3]; Object.assign(novo, { tipo: r[4] || '@', a1: v, a2: null }); }
+      m.restr[id] = novo;
+    });
+    return null;
+  }
+
+  // ---------- Aerovias (página RTE) ----------
+  // Insere os fixos de uma aerovia entre o último ponto da rota em rota (antes da STAR/aproximação) e o fixo "para".
+  function viaAerovia(f, nome, para) {
+    const m0 = plano(f);
+    const k = posicaoEmRota(m0), de = k > 0 ? m0.wps[k - 1] : m0.orig;
+    if (!de || de === 'DISC') return 'INÍCIO DA AEROVIA?';
+    const t = db.trechoAerovia(nome, de, para);
+    if (!t) return db.aerovias()[String(nome).toUpperCase()] ? 'FIXO FORA DA AEROVIA' : 'AEROVIA NÃO CONSTA';
+    editar(f, m => {
+      const ids = t.map(p => p.id);
+      m.wps.splice(k, 0, ...ids);
+      ids.forEach(id => { m.via[id] = String(nome).toUpperCase(); if (!db.buscar(id)) m.coords[id] = [t.find(p => p.id === id).lat, t.find(p => p.id === id).lon]; });
+    });
+    return null;
+  }
+  // Onde termina a parte "em rota" (antes da STAR/aproximação) da lista.
+  function posicaoEmRota(m) {
+    const k = m.wps.findIndex(id => m.proc[id] === 'STAR' || m.proc[id] === 'APP' || m.proc[id] === 'MA');
+    return k < 0 ? m.wps.length : (m.wps[k - 1] === 'DISC' ? k - 1 : k);
+  }
+
+  // ---------- Procedimentos (página DEP/ARR) ----------
+  const PROC = () => Painel.PROCEDIMENTOS || {};
+  const procedimentos = apt => PROC()[apt] || { sid: [], star: [], app: [] };
+  const pistas = apt => { const a = db.buscar(apt); return a && a.pistas ? Object.keys(a.pistas) : []; };
+  function coordPista(apt, rwy) { const a = db.buscar(apt); const p = a && a.pistas && a.pistas[rwy]; return p ? [p[0], p[1]] : null; }
+
+  // Monta as pernas de um procedimento: ids, restrições, coordenadas de cabeceiras e pontos condicionais.
+  function pernasDe(lista, apt, tag, nome, out) {
+    for (const p of lista || []) {
+      if (p === 'DISC') { out.ids.push('DISC'); continue; }
+      if (Array.isArray(p)) {
+        const [id, tipo, a1, a2, vel] = p;
+        out.ids.push(id); out.proc[id] = tag; out.via[id] = nome;
+        if (/^RW/.test(id)) { const c = coordPista(apt, id.slice(2)); if (c) out.coords[id] = c; }
+        if (tipo || vel) out.restr[id] = { tipo: tipo || null, a1: a1 != null ? a1 : null, a2: a2 != null ? a2 : null, vel: vel || null };
+      } else { // pseudo-ponto no rumo publicado a partir de outro
+        const base = out.coords[p.de] || (db.buscar(p.de) && [db.buscar(p.de).lat, db.buscar(p.de).lon]);
+        if (!base) continue;
+        const d = db.destino(base[0], base[1], p.rumo + db.varMag(base[0], base[1]), p.nm);
+        out.ids.push(p.id); out.coords[p.id] = [d[0], d[1]]; out.proc[p.id] = tag; out.via[p.id] = nome;
+        out.restr[p.id] = { tipo: p.tipo, a1: p.a1, a2: null, vel: null };
+      }
+    }
+  }
+  // Reconstrói a lista de pontos com os procedimentos escolhidos, juntando-os à parte em rota:
+  //  - SID → rota: se o primeiro ponto em rota é o fim da SID, emenda; senão, descontinuidade;
+  //  - STAR → aproximação: se a aproximação começa num ponto da STAR, a STAR é cortada ali; senão, descontinuidade.
+  function montar(m) {
+    const P = m.procs, emRota = m.wps.filter(id => !m.proc[id]);
+    while (emRota[0] === 'DISC') emRota.shift();
+    while (emRota[emRota.length - 1] === 'DISC') emRota.pop();
+    for (const t of ['restr', 'via', 'coords', 'espera']) for (const id of Object.keys(m[t])) if (m.proc[id]) delete m[t][id];
+    m.proc = {};
+    const o = { ids: [], restr: m.restr, via: m.via, proc: m.proc, coords: m.coords };
+    const D = procedimentos(m.orig), A = procedimentos(m.dest);
+    // Saída
+    const sid = P.sid && D.sid.find(x => x.nome === P.sid);
+    const partida = [];
+    if (P.pistaDep) { const c = coordPista(m.orig, P.pistaDep); if (c) { const id = 'RW' + P.pistaDep; partida.push(id); m.coords[id] = c; m.proc[id] = 'SID'; } }
+    if (sid) { const t = { ...o, ids: partida }; pernasDe(sid.pernas, m.orig, 'SID', sid.nome, t); pernasDe(P.sidTrans && sid.trans[P.sidTrans], m.orig, 'SID', sid.nome, t); }
+    // Chegada
+    const star = P.star && A.star.find(x => x.nome === P.star), app = P.app && A.app.find(x => x.nome === P.app);
+    const chegada = { ...o, ids: [] }, aprox = { ...o, ids: [] };
+    if (star) pernasDe(star.pernas, m.dest, 'STAR', star.nome, chegada);
+    if (app) {
+      pernasDe(app.pernas, m.dest, 'APP', app.rotulo, aprox);
+      pernasDe(app.perdida, m.dest, 'MA', app.rotulo, aprox);
+      for (const [id, e] of Object.entries(app.esperaPerdida || {})) m.espera[id] = { min: 1, ...e };
+      const k = chegada.ids.indexOf(aprox.ids[0]);
+      if (k >= 0) chegada.ids.splice(k + 1);       // a STAR termina onde a aproximação começa
+    }
+    // Junta tudo
+    const juntar = (a, b) => {
+      if (!a.length) return b.slice();
+      if (!b.length) return a.slice();
+      if (a[a.length - 1] === b[0]) return a.concat(b.slice(1));
+      return a.concat('DISC', b);
+    };
+    let lista = juntar(partida, emRota);
+    if (partida.length && !emRota.length && (chegada.ids.length || aprox.ids.length)) lista.push('DISC');
+    const fim = juntar(chegada.ids, aprox.ids);
+    lista = fim.length && lista.length ? juntar(lista, fim) : lista.concat(fim);
+    // Fim da SID sem transição e sem rota: descontinuidade antes do destino (sem procedimento de chegada).
+    m.wps = lista.filter((id, i, l) => !(id === 'DISC' && (i === 0 || l[i - 1] === 'DISC')));
+    if (P.pistaArr == null && app) P.pistaArr = app.pista;
+  }
+  // Escolhas da página DEP/ARR (vão para "mod"; EXEC ativa). valor null = remover.
+  function escolher(f, campo, valor) {
+    editar(f, m => {
+      Object.assign(m.procs, { [campo]: valor });
+      if (campo === 'pistaDep') { const s = m.procs.sid && procedimentos(m.orig).sid.find(x => x.nome === m.procs.sid); if (s && valor && !s.pistas.includes(valor)) Object.assign(m.procs, { sid: null, sidTrans: null }); }
+      if (campo === 'sid') m.procs.sidTrans = null;
+      if (campo === 'star') m.procs.starTrans = null;
+      if (campo === 'app') m.procs.pistaArr = valor ? (procedimentos(m.dest).app.find(x => x.nome === valor) || {}).pista : null;
+      montar(m);
+    });
+  }
+
+  // ---------- Espera ----------
+  // Programa uma espera no fixo (curso de aproximação magnético, lado da curva, minutos por perna).
+  function programarEspera(f, id, crs, lado = 'D', min = 1) {
+    if (!plano(f).wps.includes(id) && plano(f).dest !== id) return 'FIXO FORA DA ROTA';
+    if (!(crs >= 0 && crs <= 360) || !['D', 'E'].includes(lado) || !(min >= 0.5 && min <= 5)) return 'ENTRADA INVÁLIDA';
+    editar(f, m => { m.espera[id] = { crs: mod(crs, 360), lado, min }; });
+    return null;
+  }
+  function cancelarEspera(f, id) { editar(f, m => { delete m.espera[id]; }); }
+  // SAIR DA ESPERA: completa a volta e, ao cruzar o fixo, segue a rota.
+  function sairEspera(f) { if (f.hold) f.hold.sair = true; }
+  // Esperas publicadas (cartas) para um fixo, de qualquer procedimento dos aeroportos da rota.
+  function esperaPublicada(f, id) {
+    const p = plano(f);
+    for (const apt of [p.orig, p.dest]) for (const tipo of ['sid', 'star', 'app']) for (const x of procedimentos(apt)[tipo] || []) {
+      const e = (x.esperas && x.esperas[id]) || (x.esperaPerdida && x.esperaPerdida[id]); if (e) return e;
+    }
+    return null;
+  }
+  // Arremetida: libera o sequenciamento para a aproximação perdida.
+  function arremeter(f) { f.arremetida = true; }
 
   // Posição que o FMS conhece: a estimada pela fusão de sensores (sensores.js); sem ela, a verdadeira.
   const posicao = s => s.posFms || s;
+  // Desvio lateral de uma posição em relação a uma reta que passa por (lat, lon) no curso verdadeiro "c".
+  function desvio(lat, lon, c, s) {
+    const r = db.distRumo(lat, lon, s.lat, s.lon);
+    return Math.asin(Math.sin(r.d / db.R_NM) * Math.sin((r.b - c) * D2R)) * db.R_NM;
+  }
+  // Raio de curva (NM) com 25° de inclinação, na velocidade verdadeira.
+  const raio = tas => Math.max(1, tas) ** 2 / (11.26 * Math.tan(25 * D2R) * 6076);
 
   // Orientação ao longo da perna DE → PARA (fórmulas de círculo máximo), a partir da posição ESTIMADA.
   function update(f, s0) {
@@ -74,33 +284,85 @@
     const out = f.out = { valid: false };
     if (!f.ativo || !f.pontos[f.idx]) return;
     let para = f.pontos[f.idx];
+    // Parado numa descontinuidade: sem orientação até o piloto ligar os pontos (ou fazer direto-para).
+    if (para.disc && f.disc) { Object.assign(out, { disc: true, toId: 'DISC' }); return; }
+    if (f.hold && f.hold.id === para.id) return esperar(f, s0, s, para, out);
     const de = f.de || f.pontos[f.idx - 1];
     const perna = db.distRumo(de.lat, de.lon, para.lat, para.lon);
     const ac = db.distRumo(s.lat, s.lon, para.lat, para.lon);
-    const daOrigem = db.distRumo(de.lat, de.lon, s.lat, s.lon);
     // Desvio lateral (cross-track): positivo = aeronave à direita da perna.
-    const xtk = Math.asin(Math.sin(daOrigem.d / db.R_NM) * Math.sin((daOrigem.b - perna.b) * D2R)) * db.R_NM;
+    const xtk = desvio(de.lat, de.lon, perna.b, s);
     // Sequenciamento: passou do ponto (ele ficou para trás) ou chegou a menos de 0,3 NM.
     const passou = Math.abs(angDiff(perna.b, ac.b)) > 90 && ac.d < 5;
     if (ac.d < 0.3 || passou) {
-      if (f.idx < f.pontos.length - 1) { f.de = para; f.idx++; return update(f, s0); }
-      f.fim = true;
+      const prox = f.pontos[f.idx + 1];
+      if (para.espera && !(f.hold && f.hold.feita === para.id)) { // chegou ao fixo de espera: entra na espera
+        f.hold = { id: para.id, fase: 'AFASTA', t: 0, sair: false };
+        return esperar(f, s0, s, para, out);
+      }
+      if (prox && prox.proc === 'MA' && !f.arremetida) f.fim = true;       // perdida só depois da arremetida
+      else if (prox) {
+        f.de = para; f.idx++;
+        if (prox.disc) { f.disc = true; return update(f, s0); }
+        return update(f, s0);
+      } else f.fim = true;
     }
+    Object.assign(out, guia(f, s, para, de.id, perna.b, xtk, ac));
+  }
+  function guia(f, s, para, deId, cursoV, xtk, ac) {
     let distDest = ac.d;
-    for (let k = f.idx; k < f.pontos.length - 1; k++) distDest += db.distRumo(f.pontos[k].lat, f.pontos[k].lon, f.pontos[k + 1].lat, f.pontos[k + 1].lon).d;
-    const pertoDeAeroporto = (p) => p && p.tipo === 'APT' && db.distRumo(s.lat, s.lon, p.lat, p.lon).d < 30;
-    const terminal = pertoDeAeroporto(f.pontos[0]) || pertoDeAeroporto(f.pontos[f.pontos.length - 1]);
-    Object.assign(out, {
-      valid: true, toId: para.id, deId: de.id,
-      dtkV: perna.b, dtk: mod(perna.b - s.varMag, 360), rumoPara: mod(ac.b - s.varMag, 360), // DTK = curso da perna; rumoPara = marcação direta ao ponto
+    for (let k = f.idx; k < f.pontos.length - 1; k++) {
+      if (f.pontos[k + 1].proc === 'MA') break;
+      distDest += db.distRumo(f.pontos[k].lat, f.pontos[k].lon, f.pontos[k + 1].lat, f.pontos[k + 1].lon).d;
+    }
+    const pertoDeAeroporto = (p) => p && (p.tipo === 'APT' || p.tipo === 'RWY') && db.distRumo(s.lat, s.lon, p.lat, p.lon).d < 30;
+    const ultimo = f.pontos.filter(p => p.proc !== 'MA').pop();
+    const terminal = pertoDeAeroporto(f.pontos[0]) || pertoDeAeroporto(ultimo);
+    return {
+      valid: true, toId: para.id, deId,
+      dtkV: cursoV, dtk: mod(cursoV - s.varMag, 360), rumoPara: mod(ac.b - s.varMag, 360), // DTK = curso da perna; rumoPara = marcação direta ao ponto
       xtk, dist: ac.d, ete: s.gs > 30 ? ac.d / s.gs * 60 : null, distDest,
       eteDest: s.gs > 30 ? distDest / s.gs * 60 : null,
       // Escala do HSI: 1 NM por ponto em rota; 0,5 NM por ponto em área terminal (perto da origem/destino).
       nmPorPonto: terminal ? 0.5 : 1, terminal,
-    });
+    };
   }
 
+  // Espera (circuito "hipódromo") sobre o fixo: perna de afastamento paralela, deslocada de um diâmetro de curva
+  // para o lado da espera, pelo tempo programado; depois a perna de aproximação até o fixo. Entrada simplificada
+  // (sempre "direta": o piloto automático curva para o lado da espera ao cruzar o fixo).
+  function esperar(f, s0, s, fix, out) {
+    const H = f.hold, E = fix.espera || { crs: 0, lado: 'D', min: 1 };
+    const cin = mod(E.crs + s.varMag, 360), cout = mod(cin + 180, 360);
+    const tas = s0.tas || s0.gs || 200, d = 2 * raio(tas);
+    const ladoV = mod(cin + (E.lado === 'E' ? -90 : 90), 360);
+    const lado = db.destino(fix.lat, fix.lon, ladoV, d);
+    const min = E.min || (s0.altitude > 14000 ? 1.5 : 1);
+    // Tempo pelo relógio da simulação (o update também roda entre os passos da física, para os mostradores).
+    const agora = s0.sens ? s0.sens.t : (H.t || 0) + 1 / 60;
+    if (H.t0 == null) H.t0 = agora;
+    H.t = agora - H.t0;
+    if (H.fase === 'AFASTA') {
+      // Perna de afastamento: começa ao fim da curva (≈ 1 min de curva de 180°); dura "min" minutos.
+      const xtk = desvio(lado[0], lado[1], cout, s);
+      Object.assign(out, guia(f, s, fix, fix.id, cout, xtk, db.distRumo(s.lat, s.lon, fix.lat, fix.lon)),
+        { toId: fix.id, espera: 'AFASTAMENTO' });
+      if (H.t > 60 + min * 60) { H.fase = 'APROX'; H.t0 = agora; H.t = 0; }
+    } else {
+      const ac = db.distRumo(s.lat, s.lon, fix.lat, fix.lon);
+      const xtk = desvio(fix.lat, fix.lon, cin, s);
+      Object.assign(out, guia(f, s, fix, fix.id, cin, xtk, ac), { espera: H.sair ? 'SAINDO' : 'APROXIMAÇÃO' });
+      const passou = Math.abs(angDiff(cin, ac.b)) > 90 && ac.d < 3;
+      if (H.t > 30 && (ac.d < 0.3 || passou)) {
+        if (H.sair) { f.hold = { id: null, feita: fix.id }; f.de = fix; if (f.idx < f.pontos.length - 1) f.idx++; }
+        else { H.fase = 'AFASTA'; H.t0 = agora; H.t = 0; }
+      }
+    }
+    out.emEspera = true;
+  }
   if (Painel.sim) Painel.sim.state.fms = novo();
 
-  Painel.fms = { novo, editar, cancelar, executar, diretoPara, update, resolve };
+  Painel.fms = { novo, editar, cancelar, executar, diretoPara, update, resolve, copia, apagar, inserirEm, restringir,
+    viaAerovia, posicaoEmRota, procedimentos, pistas, escolher, montar, programarEspera, cancelarEspera, sairEspera,
+    esperaPublicada, arremeter, planoVazio };
 })();

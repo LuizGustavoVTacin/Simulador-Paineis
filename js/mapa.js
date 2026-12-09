@@ -149,7 +149,15 @@
     const F = s.fms;
     if (F && F.ativo && F.pontos.length > 1) {
       const pts = F.pontos.map(p => xy(p.lat, p.lon));
-      el('polyline', { points: pts.map(p => p.join(',')).join(' '), class: 'm-rota' }, vivo);
+      // Uma linha por trecho contínuo: descontinuidades (p.disc) e a aproximação perdida (tracejada) ficam separadas.
+      let trecho = [];
+      const fecha = cls => { if (trecho.length > 1) el('polyline', { points: trecho.map(p => p.join(',')).join(' '), class: cls }, vivo); trecho = []; };
+      F.pontos.forEach((p, i) => {
+        if (p.disc) fecha('m-rota');
+        if (p.proc === 'MA' && F.pontos[i - 1] && F.pontos[i - 1].proc !== 'MA') { fecha('m-rota'); trecho.push(pts[i - 1]); }
+        trecho.push(pts[i]);
+        if (i === F.pontos.length - 1) fecha(p.proc === 'MA' ? 'm-rota m-perdida' : 'm-rota');
+      });
       if (F.out && F.out.valid) {
         const de = F.de || F.pontos[F.idx - 1], [a, b] = xy(de.lat, de.lon), [c, d] = pts[F.idx];
         el('line', { x1: a, y1: b, x2: c, y2: d, class: 'm-rota-ativa' }, vivo);
