@@ -7,6 +7,7 @@
   const sim = Painel.sim, db = Painel.navdb, { mod, angDiff } = Painel.util;
   const perto = (a, b, tol = 0.001) => Math.abs(a - b) <= tol;
   const cdu = () => Painel.cdu || {};
+  const plano = s => s.fms.mod || s.fms.plano;
   const planoAtual = s => s.fms.mod || s.fms.plano;
   const glass = () => typeof document !== 'undefined' && document.body.classList.contains('glass');
   const iuc = () => db.ils.find(x => x.id === 'IUC');
@@ -66,6 +67,24 @@
           check: s => s.fms.init.crz === 25000 && s.fms.init.ci === 40 && s.fms.init.reserva === 1200 },
         { alvo: '.cdu', texto: 'Vá para <kbd>TAKEOFF&gt;</kbd>. Digite os flaps <kbd>10</kbd> na 1ª esquerda: aparecem V1, VR e V2 em letra pequena (calculadas). Aceite com <kbd>ACEITAR TODAS&gt;</kbd> (4ª direita).', check: s => s.fms.init.to.flaps === 10 && s.sel.v1 != null && s.sel.vr != null && s.sel.v2 != null },
         { alvo: '.cdu', texto: '<b>FMS inicializado!</b> As marcas <b>1</b>, <b>R</b> e <b>2</b> apareceram no velocímetro (e na fita do PFD da cabine glass).<br>Atenção: o FMS calcula tudo com o ZFW <b>digitado</b>. Um ZFW 5 t menor dá VR baixa demais e previsões otimistas de combustível; por isso a tripulação confere o peso bruto do FMS com a folha de carga. Mudar flaps ou ZFW depois apaga as velocidades (mensagem no rascunho).' },
+      ],
+    },
+    {
+      id: 'deparr', t: 'Saída, chegada e descontinuidade no FMS', dur: '≈ 8 min', tab: 'pedestal',
+      setup(ctx, s) {
+        ctx.cenario('solo'); s.fms = Painel.fms.novo();
+        Painel.fms.editar(s.fms, m => { m.orig = 'SBGR'; m.dest = 'SBGL'; }); Painel.fms.executar(s.fms, s);
+        Object.assign(cdu(), { pagina: 'RTE', rascunho: '', msg: '', sub: 0 });
+      },
+      steps: [
+        { alvo: '.cdu', texto: 'A rota <b>SBGR → SBGL</b> já está no FMS, mas só com os dois aeroportos. Agora entram os <b>procedimentos publicados</b>: a <b>SID</b> (saída por instrumentos), a <b>STAR</b> (chegada) e a <b>aproximação</b>, cada um com suas restrições de altitude e velocidade. Os dados vêm das cartas do AISWEB (DECEA), transcritos para uso didático.' },
+        { alvo: '.cdu .keys', texto: 'Pressione <kbd>DEP ARR</kbd>.', check: () => cdu().pagina === 'DEPARR' },
+        { alvo: '.cdu', texto: 'Vá em <kbd>&lt;DEP SBGR</kbd> (1ª esquerda). À direita estão as pistas: escolha a <b>10L</b>. A lista de SID passa a mostrar só as saídas dessa pista.', check: s => plano(s).procs.pistaDep === '10L' },
+        { alvo: '.cdu', texto: 'Escolha a SID <b>AMVUL6A</b> à esquerda. Aparecem as <b>transições</b> (para onde a saída continua): escolha <b>ORONU</b>.', check: s => plano(s).procs.sid === 'AMVUL6A' && plano(s).procs.sidTrans === 'ORONU' },
+        { alvo: '.cdu', texto: '<kbd>&lt;ÍNDICE</kbd> e <kbd>SBGL ARR&gt;</kbd>. À direita, as aproximações: escolha <b>ILS T 10</b>. O FMS inclui a <b>aproximação perdida</b> depois da cabeceira (voada só após a arremetida).', check: s => plano(s).procs.app === 'ILS10' },
+        { alvo: '.cdu', texto: 'Pressione <kbd>LEGS</kbd> e avance as páginas com <kbd>NEXT</kbd>. Entre ORONU e BITOX há uma <b>DISCONTINUIDADE</b>: o FMS não sabe como ligar o fim da saída ao início da aproximação, e o piloto automático não segue além dela. Feche-a: digite <kbd>BITOX</kbd> e pressione a tecla esquerda da linha da descontinuidade. (Num voo real, o trecho em rota viria pelas aerovias, na página RTE.)', check: s => !plano(s).wps.includes('DISC') },
+        { alvo: '.cdu .keys', texto: 'Confira as restrições à direita (ex.: GR222 <b>FL100B</b> = na FL100 ou abaixo; BITOX <b>6400A</b> = 6.400 ft ou acima) e pressione <kbd>EXEC</kbd>.', check: s => s.fms.ativo && !s.fms.mod && s.fms.plano.procs.app === 'ILS10' },
+        { alvo: '.cdu', texto: '<b>Rota completa!</b> No mapa e no ND a aproximação perdida aparece tracejada em azul. Experimente também: <kbd>&lt;ESPERA</kbd> na LEGS programa uma espera num fixo (o curso publicado na carta já vem preenchido); <kbd>DELETE</kbd> numa linha apaga o ponto; na RTE, uma aerovia (ex.: <kbd>UZ23</kbd>) à esquerda e o fixo final à direita inserem todos os fixos dela.' },
       ],
     },
     {

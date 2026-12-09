@@ -271,7 +271,7 @@ depois do FMS e da operação.
 | Etapa | Conteúdo | Estado |
 |-------|----------|--------|
 | F1 Inicialização e desempenho | Peso no modelo de voo; IDENT (ciclos AIRAC), POS INIT (posição do IRS), PERF INIT (ZFW, reservas, cost index, nível), altitudes ótima/máxima, TAKEOFF REF (V1/VR/V2 no PFD e no velocímetro), APPROACH REF (VREF), previsão de combustível, fila de mensagens; atividade "Inicializando o FMS" | ✅ concluída |
-| F2 Rota e procedimentos | Aerovias, SID/STAR/aproximações (SBGR, SBSP, SBGL, SBRJ, SBBR, montadas à mão pelo AISWEB), descontinuidades, espera, rotas da companhia, rota secundária, aproximação perdida | — |
+| F2 Rota e procedimentos | Aerovias, SID/STAR/aproximações (SBGR, SBSP, SBGL, SBRJ, SBBR, montadas à mão pelo AISWEB), descontinuidades, espera, rotas da companhia, rota secundária, aproximação perdida | Parcial: aerovias, SBGR e SBGL, descontinuidades, espera e perdida feitos |
 | F3 Vertical | Restrições de altitude/velocidade, T/C e T/D, VNAV no AP e A/T, ventos de descida, RTA | — |
 | F4 Navegação e combustível | Seleção/inibição de sensores, sintonia automática, RNP do piloto, atualização de posição, FIX INFO, offset, monitoramento de combustível, alternado, motor inoperante | — |
 | F5 Integração | Dois CDUs, FMS duplo, datalink conceitual (rota e ventos), correção de temperatura fria | — |
@@ -291,7 +291,7 @@ Os números da aeronave (pesos, velocidades, teto) são fictícios e derivados d
    do GPS; SET POS IRS), **PERF INIT** 1/2 (peso bruto ou ZFW, combustível do sensor, nível, cost index, reservas,
    altitudes ótima e máxima) e 2/2 (velocidades econômicas pelo CI, previsão no destino, peso de pouso),
    **TAKEOFF REF** (flaps 10/20, V1/VR/V2 calculadas em letra pequena, aceitar uma a uma ou todas) e **APPROACH REF**
-   (VREF flaps 20/30 pelo peso de pouso previsto). Teclas INIT/MENU → índice, PERF → PERF INIT.
+   (VREF flaps 20/30 pelo peso de pouso previsto). Tecla INIT → índice, PERF → PERF INIT (MENU virou DEP ARR na F2).
 3. O FMS usa o ZFW **digitado** + combustível medido: ZFW errado → velocidades e previsões erradas (exercício).
 4. IRS: o alinhamento só termina com a posição inicial; latitude com mais de 0,5° de erro é rejeitada; longe (> 60 NM)
    da última posição pede a mesma entrada de novo; o erro de longitude aceito fica no IRS (→ VERIFIQUE POSIÇÃO).
@@ -308,3 +308,24 @@ Os números da aeronave (pesos, velocidades, teto) são fictícios e derivados d
 
 Limitações conhecidas: previsões sem vento (vento em rota chega na F3); V1 simplificada (VR − 3, sem cálculo de pista);
 o modelo de voo não tem teto físico realista, por isso a altitude máxima vem de uma tabela fictícia pelo peso.
+
+### F2: rota e procedimentos (parcial)
+
+1. Dados: `ferramentas/baixar-rotas.py` baixa do WFS público do DECEA (GeoAISWEB) os fixos (≈ 8.200) e as aerovias
+   superiores e inferiores (sentido e níveis) → `js/navdb-rotas.js`. A busca da base passa a achar qualquer fixo.
+2. `js/procedimentos.js`, transcrito das cartas (carta e emenda AIRAC em cada item): SBGR SID AMVUL 6A (10L, seis
+   transições), STAR EDMUS 2A, ILS N 10L e ILS R 10R; SBGL SID TIVRO 1A (duas transições) e ILS T 10. Distâncias e
+   rumos conferidos com as coordenadas do DECEA. Arcos RF viram retas; pernas "rumo até altitude" viram um ponto
+   condicional "(6000)".
+3. FMS: `'DISC'` na lista de pontos (sem orientação ao chegar; o LNAV mantém a trajetória), restrições A/B/@/janela e
+   velocidade, montagem SID → rota → STAR → aproximação (emenda pelo fixo comum; STAR cortada na IAF; senão
+   descontinuidade), aproximação perdida só depois da arremetida (o voo guiado avisa o FMS), espera com circuito voado
+   pelo LNAV (entrada sempre direta, simplificada) e SAIR DA ESPERA.
+4. CDU: tecla **DEP ARR** (índice, SAÍDA com pistas/SID/transições, CHEGADA com STAR/aproximações), **RTE** em grupos
+   VIA/PARA com aerovias, **LEGS** com curso/distância, restrições (digitar à direita), DELETE, fechar descontinuidade,
+   direto-para na linha ativa e **ESPERA** (fixo, lado, curso, tempo; curso publicado pré-preenchido).
+5. Mapa e ND sem linha na descontinuidade; perdida tracejada no mapa. Atividade **Saída, chegada e descontinuidade no
+   FMS**. Testes: 9 novos (146 no total).
+
+Falta na F2: SBSP, SBRJ, SBBR e a STAR de SBGL (carta densa demais para transcrever com segurança na resolução
+disponível); rotas da companhia; rota secundária; entradas de espera paralela/deslocada.

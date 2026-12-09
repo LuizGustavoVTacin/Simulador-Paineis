@@ -226,8 +226,33 @@
   // Busca por identificador (rota do FMS): aeroportos primeiro, depois VOR, DME e NDB.
   function buscar(id) {
     id = String(id).toUpperCase();
-    return aeroportos.find(a => a.id === id) || vor.find(v => v.id === id) || dmeSo.find(v => v.id === id) || ndb.find(n => n.id === id) || null;
+    return aeroportos.find(a => a.id === id) || vor.find(v => v.id === id) || dmeSo.find(v => v.id === id) || ndb.find(n => n.id === id) || fixo(id);
   }
+
+  // ---------- Fixos e aerovias (js/navdb-rotas.js, gerado do WFS público do DECEA) ----------
+  const ROTAS = () => Painel.NAVDB_ROTAS || { fixos: {}, aerovias: {} };
+  const cacheFixo = new Map();
+  function fixo(id) {
+    if (cacheFixo.has(id)) return cacheFixo.get(id);
+    const c = ROTAS().fixos[id], x = c ? { tipo: 'FIX', id, nome: 'Fixo ' + id, lat: c[0], lon: c[1], fonte: 'DECEA' } : null;
+    if (c) cacheFixo.set(id, x);
+    return x;
+  }
+  // Trecho de uma aerovia entre dois fixos, na ordem de voo: [{ id, lat, lon }, …] sem o primeiro (de), com o último
+  // (para). null se a aerovia não existir, não ligar os dois fixos ou só puder ser voada no outro sentido.
+  function trechoAerovia(nome, de, para) {
+    const A = ROTAS().aerovias[String(nome).toUpperCase()]; if (!A) return null;
+    const viz = new Map(), pos = new Map();
+    const liga = (a, la, lo, b, lb, lob) => { if (!viz.has(a)) viz.set(a, []); viz.get(a).push(b); pos.set(a, [la, lo]); pos.set(b, [lb, lob]); };
+    for (const [a, la, lo, b, lb, lob, ambos] of A.segs) { liga(a, la, lo, b, lb, lob); if (ambos) liga(b, lb, lob, a, la, lo); }
+    if (!pos.has(de) || !pos.has(para)) return null;
+    const ant = new Map([[de, null]]), fila = [de];
+    while (fila.length) { const u = fila.shift(); if (u === para) break; for (const v of viz.get(u) || []) if (!ant.has(v)) { ant.set(v, u); fila.push(v); } }
+    if (!ant.has(para) || de === para) return null;
+    const lista = []; for (let u = para; u !== de; u = ant.get(u)) lista.unshift({ id: u, lat: pos.get(u)[0], lon: pos.get(u)[1] });
+    return lista;
+  }
+  const aerovias = () => ROTAS().aerovias;
 
   // ---------- Relevo ----------
   // Com a base do Brasil: grade ETOPO1 de 0,1° e, perto dos aeródromos, a elevação publicada deles (até 1,5 NM
@@ -268,7 +293,7 @@
     return Math.max(0, num / den);
   }
 
-  Painel.navdb = { aeroportos, ils, vor, dmeSo, ndb, marcadores, buscar, apt, distRumo, destino, varMag, terreno, mar, R_NM,
+  Painel.navdb = { aeroportos, ils, vor, dmeSo, ndb, marcadores, buscar, fixo, trechoAerovia, aerovias, apt, distRumo, destino, varMag, terreno, mar, R_NM,
     brasil: !!BR };
   // O modelo de voo passa a conhecer o relevo e a variação magnética da região.
   if (Painel.sim) Object.assign(Painel.sim.ambiente, { varMag, terreno });
