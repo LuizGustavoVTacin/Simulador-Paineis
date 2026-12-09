@@ -218,6 +218,67 @@
     v.ok(!plano().wps.includes('DISC'), 'continua sem descontinuidade');
   });
 
+  teste('SBSP, SBRJ e SBBR: todos os fixos existem e as pernas batem com as cartas', v => {
+    const P = Painel.PROCEDIMENTOS;
+    for (const apt of ['SBSP', 'SBRJ', 'SBBR']) for (const tipo of ['sid', 'star', 'app']) for (const x of P[apt][tipo]) {
+      const pernas = [...x.pernas, ...Object.values(x.trans || {}).flat(), ...(x.perdida || [])];
+      for (const p of pernas) {
+        if (!Array.isArray(p)) { v.ok(db.buscar(p.de) || /^RW/.test(p.de), `${x.nome}: base do ponto ${p.id}`); continue; }
+        if (/^RW/.test(p[0])) v.ok(db.buscar(apt).pistas[p[0].slice(2)], `${x.nome}: pista ${p[0]}`);
+        else v.ok(db.buscar(p[0]), `${x.nome}: fixo ${p[0]}`);
+      }
+      v.ok(x.fonte && /AIRAC AMDT/.test(x.fonte), `${x.nome}: carta e emenda`);
+    }
+    // Distâncias e rumos publicados (carta) × coordenadas do DECEA.
+    const perna = (a, b, nm, rumo) => {
+      const A = db.buscar(a), B = db.buscar(b), r = db.distRumo(A.lat, A.lon, B.lat, B.lon);
+      v.perto(r.d, nm, 0.2, `${a} → ${b} (NM)`);
+      v.perto((r.b - db.varMag(A.lat, A.lon) + 360) % 360, rumo, 2, `${a} → ${b} rumo ${rumo}`);
+    };
+    perna('IROPU', 'LUVDI', 15.0, 128); perna('SP086', 'UGTIX', 18.9, 10);
+    perna('RJ021', 'RJ308', 18.0, 88); perna('EVKOX', 'DOVDA', 13.4, 335);
+    perna('IRULA', 'BR153', 30.0, 10); perna('BR148', 'UMSUB', 11.4, 264);
+    // SP031 (fora do cadastro) fica sobre a perna MAVKA → ORESU, a 14,6 NM de MAVKA.
+    novoPlano('SBGR', 'SBSP'); fms.escolher(s.fms, 'star', 'ORESU1A'); fms.escolher(s.fms, 'starTrans', 'ENTIT');
+    const c = plano().coords.SP031, m = db.buscar('MAVKA');
+    v.perto(db.distRumo(m.lat, m.lon, c[0], c[1]).d, 14.6, 0.3, 'MAVKA → SP031 (NM)');
+    v.igual(plano().restr.SP031.tipo, 'A', 'SP031 FL200 ou acima');
+    v.igual(plano().restr.ORESU.tipo, 'W', 'ORESU entre FL130 e FL170');
+  });
+
+  teste('Restrições das cartas novas conferidas na carta ampliada', v => {
+    const P = Painel.PROCEDIMENTOS, r = (apt, tipo, nome, id) => {
+      const x = P[apt][tipo].find(y => y.nome === nome);
+      return [...x.pernas, ...Object.values(x.trans || {}).flat()].find(p => p[0] === id);
+    };
+    v.igual(r('SBSP', 'sid', 'UGTIX2A', 'SP106')[1], '@', 'SP106 nos 7500 ft (barra em cima e embaixo)');
+    v.igual(r('SBSP', 'star', 'ORESU1A', 'ENTIT')[1], 'B', 'ENTIT FL270 ou abaixo');
+    v.igual(r('SBSP', 'star', 'ORESU1A', 'IROPU').slice(1, 4).join(' '), 'W 9000 8000', 'IROPU entre 8000 ft e FL090');
+    v.igual(r('SBRJ', 'star', 'GELUT1A', 'GIMPI')[1], 'B', 'GIMPI FL080 ou abaixo');
+    v.igual(r('SBRJ', 'sid', 'EVKOX2C', 'EVKOX').slice(1, 4).join(' '), 'W 8000 5000', 'EVKOX entre 5000 ft e FL080');
+    v.igual(r('SBBR', 'sid', 'PAPID2A', 'LIVEV')[1], 'B', 'LIVEV 9000 ft ou abaixo');
+    v.igual(r('SBBR', 'star', 'IRULA1A', 'BR153')[1], 'B', 'BR153 10000 ft ou abaixo');
+  });
+
+  teste('Rotas da companhia de SBSP, SBRJ e SBBR montam sem descontinuidade', v => {
+    for (const [id, emenda] of [['SPRJ1', 'KEVUN'], ['RJGR1', 'EDMUS'], ['SPBR1', 'VUDOT'], ['BRSP1', 'UTLOT']]) {
+      s.fms = fms.novo();
+      v.igual(fms.rotaDaCia(s.fms, id), null, `${id} carregada`);
+      const w = plano().wps;
+      v.ok(!w.slice(0, w.indexOf('RW' + plano().procs.pistaArr)).includes('DISC'), `${id} sem descontinuidade até a cabeceira`);
+      v.igual(w.filter(x => x === emenda).length, 1, `${id}: ${emenda} (fim da rota = início da STAR) uma vez`);
+      v.ok(/^RW/.test(w[0]), `${id} começa na cabeceira`);
+    }
+    // SPRJ1: a rota é só "UZ171 até KEVUN", e KEVUN vira o início da STAR; refazer a chegada mantém a emenda.
+    s.fms = fms.novo(); fms.rotaDaCia(s.fms, 'SPRJ1');
+    fms.escolher(s.fms, 'app', null); fms.escolher(s.fms, 'app', 'RNPE20L');
+    v.igual(plano().wps.slice(3, 6).join(' '), 'BAIAN NIBRU KEVUN', 'NIBRU → KEVUN pela UZ171, sem descontinuidade');
+    s.fms = fms.novo(); fms.rotaDaCia(s.fms, 'BRSP1');
+    const w = plano().wps; // BRSP1: STAR cortada em LUVDI (IAF do ILS X 17R)
+    v.igual(w.slice(w.indexOf('IROPU'), w.indexOf('IROPU') + 5).join(' '), 'IROPU LUVDI GERSU URUTA RW17R', 'STAR → ILS X 17R');
+    v.igual(plano().espera.KOMGU.lado, 'E', 'espera da perdida em KOMGU pela esquerda');
+  });
+
   teste('Rota secundária: editada sem EXEC; ATIVAR + EXEC troca as rotas', v => {
     novoPlano('SBGR', 'SBGL', ['PAI']); fms.executar(s.fms, s);
     s.fms.editando = 2;

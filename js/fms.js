@@ -8,6 +8,7 @@
 //           wps:    [ids] na ordem de voo; 'DISC' = descontinuidade (não há perna até o ponto seguinte)
 //           restr:  { id: { tipo 'A'|'B'|'@'|'W', a1, a2, vel } }  restrições de altitude/velocidade
 //           via:    { id: aerovia ou procedimento pela qual se chega ao ponto }
+//           viaRota: { id: aerovia } a aerovia digitada até o ponto, guardada mesmo depois que ele vira início de STAR
 //           proc:   { id: 'SID' | 'STAR' | 'APP' | 'MA' (aproximação perdida) }
 //           espera: { id: { crs (magnético, de aproximação), lado 'D'|'E', min } }
 //           coords: { id: [lat, lon] } pontos que não estão na base (cabeceiras "RW10L", condicionais "(6000)")
@@ -26,7 +27,7 @@
   const { angDiff, mod } = Painel.util;
   const D2R = Math.PI / 180;
 
-  const planoVazio = () => ({ orig: null, dest: null, wps: [], restr: {}, via: {}, proc: {}, espera: {}, coords: {}, procs: {} });
+  const planoVazio = () => ({ orig: null, dest: null, wps: [], restr: {}, via: {}, viaRota: {}, proc: {}, espera: {}, coords: {}, procs: {} });
   // init (entradas de inicialização e desempenho) e msgs (fila de mensagens) são tratados em fms-perf.js.
   function novo() {
     return { plano: planoVazio(), rota2: planoVazio(), editando: 1, mod: null, ativo: false, pontos: [], idx: 1, de: null, disc: false, hold: null, arremetida: false,
@@ -208,6 +209,8 @@
     const P = m.procs, emRota = m.wps.filter(id => !m.proc[id]);
     while (emRota[0] === 'DISC') emRota.shift();
     while (emRota[emRota.length - 1] === 'DISC') emRota.pop();
+    m.viaRota = m.viaRota || {};
+    for (const id of emRota) if (m.via[id] && db.aerovias()[m.via[id]]) m.viaRota[id] = m.via[id];
     for (const t of ['restr', 'via', 'coords', 'espera']) for (const id of Object.keys(m[t])) if (m.proc[id]) delete m[t][id];
     m.proc = {};
     const o = { ids: [], restr: m.restr, via: m.via, proc: m.proc, coords: m.coords };
@@ -230,7 +233,7 @@
     }
     // Junta tudo
     // Emenda sem descontinuidade: mesmo fixo, ou os dois são vizinhos numa aerovia (a do ponto ou a do anterior).
-    const liga = (x, y) => [m.via[y], m.via[x]].some(v => v && db.aerovias()[v] && (db.trechoAerovia(v, x, y) || []).length === 1);
+    const liga = (x, y) => [m.via[y], m.via[x], m.viaRota[y]].some(v => v && db.aerovias()[v] && (db.trechoAerovia(v, x, y) || []).length === 1);
     const juntar = (a, b) => {
       if (!a.length) return b.slice();
       if (!b.length) return a.slice();
@@ -238,8 +241,9 @@
       if (liga(a[a.length - 1], b[0])) return a.concat(b);
       return a.concat('DISC', b);
     };
+    // Sem rota entre a saída e a chegada: descontinuidade, salvo se o fim da SID e o início da chegada forem o
+    // mesmo fixo ou vizinhos na aerovia digitada (rota de um ponto só, que virou o início da STAR).
     let lista = juntar(partida, emRota);
-    if (partida.length && !emRota.length && (chegada.ids.length || aprox.ids.length)) lista.push('DISC');
     const fim = juntar(chegada.ids, aprox.ids);
     lista = fim.length && lista.length ? juntar(lista, fim) : lista.concat(fim);
     // Fim da SID sem transição e sem rota: descontinuidade antes do destino (sem procedimento de chegada).
