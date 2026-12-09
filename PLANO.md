@@ -271,7 +271,7 @@ depois do FMS e da operação.
 | Etapa | Conteúdo | Estado |
 |-------|----------|--------|
 | F1 Inicialização e desempenho | Peso no modelo de voo; IDENT (ciclos AIRAC), POS INIT (posição do IRS), PERF INIT (ZFW, reservas, cost index, nível), altitudes ótima/máxima, TAKEOFF REF (V1/VR/V2 no PFD e no velocímetro), APPROACH REF (VREF), previsão de combustível, fila de mensagens; atividade "Inicializando o FMS" | ✅ concluída |
-| F2 Rota e procedimentos | Aerovias, SID/STAR/aproximações (SBGR, SBSP, SBGL, SBRJ, SBBR, montadas à mão pelo AISWEB), descontinuidades, espera, rotas da companhia, rota secundária, aproximação perdida | Parcial: falta SBSP, SBRJ e SBBR |
+| F2 Rota e procedimentos | Aerovias, SID/STAR/aproximações (SBGR, SBSP, SBGL, SBRJ, SBBR, montadas à mão pelo AISWEB), descontinuidades, espera, rotas da companhia, rota secundária, aproximação perdida | ✅ concluída |
 | F3 Vertical | Restrições de altitude/velocidade, T/C e T/D, VNAV no AP e A/T, ventos de descida, RTA | — |
 | F4 Navegação e combustível | Seleção/inibição de sensores, sintonia automática, RNP do piloto, atualização de posição, FIX INFO, offset, monitoramento de combustível, alternado, motor inoperante | — |
 | F5 Integração | Dois CDUs, FMS duplo, datalink conceitual (rota e ventos), correção de temperatura fria | — |
@@ -309,7 +309,7 @@ Os números da aeronave (pesos, velocidades, teto) são fictícios e derivados d
 Limitações conhecidas: previsões sem vento (vento em rota chega na F3); V1 simplificada (VR − 3, sem cálculo de pista);
 o modelo de voo não tem teto físico realista, por isso a altitude máxima vem de uma tabela fictícia pelo peso.
 
-### F2: rota e procedimentos (parcial)
+### F2: rota e procedimentos (concluída)
 
 1. Dados: `ferramentas/baixar-rotas.py` baixa do WFS público do DECEA (GeoAISWEB) os fixos (≈ 8.200) e as aerovias
    superiores e inferiores (sentido e níveis) → `js/navdb-rotas.js`. A busca da base passa a achar qualquer fixo.
@@ -336,4 +336,16 @@ o modelo de voo não tem teto físico realista, por isso a altitude máxima vem 
    Rota secundária (RTE 2): editada sem EXEC, ATIVAR + EXEC troca com a ativa; no mapa, azul tracejado.
 9. Testes: 17 novos (154 no total).
 
-Falta na F2: procedimentos de SBSP, SBRJ e SBBR.
+10. SBSP: SID UGTIX 2A (para o norte/Brasília; quatro transições) e BAIAN 3A (para o leste/Rio), STAR ORESU 1A
+    (transições ENTIT e UTLOT) e ILS X 17R (de LUVDI; perdida para KOMGU). SBRJ: SID EVKOX 2C (20L; transições
+    ESORU, NAXOP e BITAK), STAR GELUT 1A (KEVUN e TOKIM, esta sobre o VOR SCR) e RNP E 20L (aproximação para circular:
+    MAPT em RJ941, a trajetória visual definida vira reta até a cabeceira). SBBR: SID PAPID 2A (11L), STAR IRULA 1A
+    (quatro transições do sul) e ILS Y 11L (de SIPIG). Restrições conferidas na carta ampliada.
+11. Fixos que não estão no cadastro do DECEA (terminais "SPxxx" de algumas cartas): SP031 vira ponto calculado pela
+    carta (10 NM de ORESU no curso 234). Por isso a STAR OGTAL 2A (seis fixos assim) ficou de fora.
+12. Rotas da companhia novas: SPRJ1 (BAIAN 3A → UZ171 → GELUT 1A → RNP E 20L), RJGR1 (EVKOX 2C → Z10 → EDMUS 2A →
+    ILS N 10L), SPBR1 (UGTIX 2A → UM423/UZ5 → IRULA 1A → ILS Y 11L) e BRSP1 (PAPID 2A → UM532/UZ31 → ORESU 1A → ILS X
+    17R). Rio → Congonhas não entrou: pelas aerovias publicadas, ESORU/NAXOP só chegam à ORESU 1A com mais de 340 NM.
+13. FMS: rota de um ponto só que vira o início da STAR (ex.: "UZ171 até KEVUN") não gera mais descontinuidade; a
+    aerovia digitada fica guardada em `viaRota`.
+14. Testes: 3 novos (157 no total). Conferido no navegador: LEGS, DEP/ARR e mapa com as rotas novas, sem erros.
