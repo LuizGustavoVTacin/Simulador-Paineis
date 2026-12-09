@@ -471,7 +471,7 @@ table.estado td:first-child { font-family: inherit; color: var(--dim); }
 .m-ils { stroke: #36d15a; stroke-width: 1.5; stroke-dasharray: 6 4; opacity: .8; } .m-ils-t { fill: #36d15a; font-size: 10px !important; }
 .m-vor { fill: none; stroke: #44c8f0; stroke-width: 1.6; } .m-vor-t { fill: #44c8f0; }
 .m-ndb { fill: #c46be0; } .m-ndb-t { fill: #c46be0; font-size: 10px !important; }
-.m-rota { fill: none; stroke: #e040e0; stroke-width: 2; opacity: .6; } .m-perdida { stroke-dasharray: 6 5; stroke: #44c8f0; } .m-rota-ativa { stroke: #ff6aff; stroke-width: 3; } .m-rota-t { fill: #ff8aff; }
+.m-rota { fill: none; stroke: #e040e0; stroke-width: 2; opacity: .6; } .m-perdida { stroke-dasharray: 6 5; stroke: #44c8f0; } .m-rota2 { stroke: #44c8f0; stroke-dasharray: 3 6; opacity: .45; } .m-rota-ativa { stroke: #ff6aff; stroke-width: 3; } .m-rota-t { fill: #ff8aff; }
 .m-alc1 { fill: #36d15a10; stroke: #36d15a; stroke-dasharray: 4 5; } .m-alc1l { stroke: #36d15a88; stroke-dasharray: 2 4; }
 .m-alc2 { fill: #44c8f010; stroke: #44c8f0; stroke-dasharray: 4 5; } .m-alc2l { stroke: #44c8f088; stroke-dasharray: 2 4; }
 .m-rastro circle { fill: #ffe066; opacity: .85; } .m-rastro circle.m-rastro-o { fill: none; stroke: #ffe066; stroke-width: 2; } .m-rastro-t { fill: #ffe066; font-size: 11px; }

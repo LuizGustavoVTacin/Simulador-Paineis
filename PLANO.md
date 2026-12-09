@@ -271,7 +271,7 @@ depois do FMS e da operação.
 | Etapa | Conteúdo | Estado |
 |-------|----------|--------|
 | F1 Inicialização e desempenho | Peso no modelo de voo; IDENT (ciclos AIRAC), POS INIT (posição do IRS), PERF INIT (ZFW, reservas, cost index, nível), altitudes ótima/máxima, TAKEOFF REF (V1/VR/V2 no PFD e no velocímetro), APPROACH REF (VREF), previsão de combustível, fila de mensagens; atividade "Inicializando o FMS" | ✅ concluída |
-| F2 Rota e procedimentos | Aerovias, SID/STAR/aproximações (SBGR, SBSP, SBGL, SBRJ, SBBR, montadas à mão pelo AISWEB), descontinuidades, espera, rotas da companhia, rota secundária, aproximação perdida | Parcial: aerovias, SBGR e SBGL, descontinuidades, espera e perdida feitos |
+| F2 Rota e procedimentos | Aerovias, SID/STAR/aproximações (SBGR, SBSP, SBGL, SBRJ, SBBR, montadas à mão pelo AISWEB), descontinuidades, espera, rotas da companhia, rota secundária, aproximação perdida | Parcial: falta SBSP, SBRJ e SBBR |
 | F3 Vertical | Restrições de altitude/velocidade, T/C e T/D, VNAV no AP e A/T, ventos de descida, RTA | — |
 | F4 Navegação e combustível | Seleção/inibição de sensores, sintonia automática, RNP do piloto, atualização de posição, FIX INFO, offset, monitoramento de combustível, alternado, motor inoperante | — |
 | F5 Integração | Dois CDUs, FMS duplo, datalink conceitual (rota e ventos), correção de temperatura fria | — |
@@ -325,7 +325,15 @@ o modelo de voo não tem teto físico realista, por isso a altitude máxima vem 
    VIA/PARA com aerovias, **LEGS** com curso/distância, restrições (digitar à direita), DELETE, fechar descontinuidade,
    direto-para na linha ativa e **ESPERA** (fixo, lado, curso, tempo; curso publicado pré-preenchido).
 5. Mapa e ND sem linha na descontinuidade; perdida tracejada no mapa. Atividade **Saída, chegada e descontinuidade no
-   FMS**. Testes: 9 novos (146 no total).
+   FMS**.
+6. Espera com as três entradas padrão (setores de 70°/110°, AIM 5-3-8): direta, gota (30° para o lado da espera) e
+   paralela; perna de afastamento cronometrada do través; a página ESPERA mostra a entrada prevista.
+7. STAR PABEB 1A de SBGL (pista 10, transições KOLBI/AKNUB/VUREP), no lugar da MEBGA/UTBOM (densa demais). Todas as
+   restrições reconferidas na carta ampliada (recorte do PDF por CropBox, lido como imagem): 6 estavam trocadas
+   (EDMUS 2A: GR284 ou acima, GR286 e GR283 na altitude; AMVUL 6A: GR217, GR223 e GR224 ou acima).
+8. Rotas da companhia fictícia (GRGL1, GLGR1, GLGR2: saída + aerovias do DECEA + chegada + aproximação), digitadas em
+   ROTA DA CIA na RTE; emenda sem descontinuidade quando o fim da SID e o início da rota são vizinhos na aerovia.
+   Rota secundária (RTE 2): editada sem EXEC, ATIVAR + EXEC troca com a ativa; no mapa, azul tracejado.
+9. Testes: 17 novos (154 no total).
 
-Falta na F2: SBSP, SBRJ, SBBR e a STAR de SBGL (carta densa demais para transcrever com segurança na resolução
-disponível); rotas da companhia; rota secundária; entradas de espera paralela/deslocada.
+Falta na F2: procedimentos de SBSP, SBRJ e SBBR.

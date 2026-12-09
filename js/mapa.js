@@ -145,8 +145,12 @@
       const [ox, oy] = xy(R[0][0], R[0][1]);
       t(vivo, ox + 7, oy + 13, 'origem', 'm-rastro-t');
     }
-    // Rota do FMS.
+    // Rota do FMS. A secundária (rota 2), quando houver, em azul tracejado por baixo.
     const F = s.fms;
+    if (F && F.rota2 && (F.rota2.orig || F.rota2.wps.length) && Painel.fms) {
+      const r2 = Painel.fms.resolve(F.rota2);
+      if (r2.length > 1) el('polyline', { points: r2.map(p => xy(p.lat, p.lon).join(',')).join(' '), class: 'm-rota m-rota2' }, vivo);
+    }
     if (F && F.ativo && F.pontos.length > 1) {
       const pts = F.pontos.map(p => xy(p.lat, p.lon));
       // Uma linha por trecho contínuo: descontinuidades (p.disc) e a aproximação perdida (tracejada) ficam separadas.
