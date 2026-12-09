@@ -107,6 +107,8 @@
         el('line', { x1: 100, y1: 100, x2: 100, y2: 20, class: 'barber-w' }, bp);
         el('line', { x1: 100, y1: 100, x2: 100, y2: 20, class: 'barber-r' }, bp);
         const bugs = [0, 1].map(() => el('path', { d: 'M100 11 L95 3 L105 3 Z', class: 'bug' }, svg));
+        // Marcas das velocidades de decolagem aceitas no FMS (V1, VR, V2), como os cursores de plástico do aro.
+        const vbugs = ['1', 'R', '2'].map(r => { const g = el('g', { class: 'vbug' }, svg); el('path', { d: 'M100 12 L97 5 L103 5 Z' }, g); txt(g, 100, 21, r, 6); return g; });
         const mw = win(svg, 80, 120, 40, 17, 12);
         txt(svg, 100, 145, 'MACH', 7, 'unit');
         let vmo;
@@ -114,6 +116,7 @@
           vmo = smooth(vmo, Painel.sim.vmoAt(s.altitude), dt, 2);
           setRot(bp, map(vmo));
           setRot(bugs[0], map(s.sel.vref)); setRot(bugs[1], map(s.sel.ias));
+          ['v1', 'vr', 'v2'].forEach((k, i) => { const v = s.sel[k]; vbugs[i].style.display = v == null ? 'none' : ''; if (v != null) setRot(vbugs[i], map(v)); });
           mw('.' + String(Math.round(clamp(s.mach, 0, 0.999) * 1000)).padStart(3, '0'));
         };
       },

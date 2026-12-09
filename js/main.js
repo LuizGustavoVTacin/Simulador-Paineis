@@ -106,6 +106,7 @@
     Painel.fms.update(sim.state.fms, sim.state);
     Painel.nav.update(sim.state);
     Painel.sensores.indicados(sim.state); // ajustes feitos com a simulação pausada (ex.: QNH)
+    Painel.fmsPerf.update(sim.state); // mensagens do FMS
     Painel.audio.update(sim.state);
     redesenhar(sim.state, dtReal);
     Painel.ui.sincronizar();

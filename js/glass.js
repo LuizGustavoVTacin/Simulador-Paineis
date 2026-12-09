@@ -142,8 +142,17 @@
       mk(sp, 'line', { x1: 70, y1: sy(v), x2: 84, y2: sy(v), stroke: '#fff', 'stroke-width': 1.5 });
       if (v % 20 === 0) T(sp, 64, sy(v), v, 'g-w', 14, 'end');
     }
-    // Vref (marcador verde "R") e velocidade selecionada (bug ciano).
-    T(sp, 92, sy(s.sel.vref), 'R', 'g-g', 11, 'start'); mk(sp, 'line', { x1: 84, y1: sy(s.sel.vref), x2: 90, y2: sy(s.sel.vref), stroke: '#3fe05a', 'stroke-width': 2 });
+    // Vref (marcador verde "REF") e velocidade selecionada (bug ciano).
+    T(sp, 92, sy(s.sel.vref), 'REF', 'g-g', 11, 'start'); mk(sp, 'line', { x1: 84, y1: sy(s.sel.vref), x2: 90, y2: sy(s.sel.vref), stroke: '#3fe05a', 'stroke-width': 2 });
+    // Velocidades de decolagem aceitas no FMS (TAKEOFF REF): só no solo e logo depois da decolagem.
+    if (s.ra < 1500) for (const [k, rot] of [['v1', '1'], ['vr', 'R'], ['v2', '2']]) {
+      const v = s.sel[k]; if (v == null) continue;
+      mk(sp, 'line', { x1: 84, y1: sy(v), x2: 90, y2: sy(v), stroke: '#44c8f0', 'stroke-width': 2 });
+      T(sp, 92, sy(v), rot, 'g-c', 11, 'start');
+    }
+    // No solo, com as marcas ainda fora da fita, os valores aparecem escritos no pé da fita.
+    if (s.ra < 5 && s.sel.v1 != null && s.sel.v1 > ias + 45)
+      [['V1', s.sel.v1], ['VR', s.sel.vr], ['V2', s.sel.v2]].forEach(([n, v], i) => { if (v != null) T(sp, 24, 282 + i * 16, `${n} ${v}`, 'g-c', 12, 'start'); });
     const yb = clamp(sy(s.sel.ias), 45, 335);
     mk(sp, 'path', { d: `M84 ${yb - 7} L76 ${yb - 7} L76 ${yb + 7} L84 ${yb + 7}`, class: 'gs-c', 'stroke-width': 2 });
     // Tendência: onde a velocidade estará em 10 s (seta verde).

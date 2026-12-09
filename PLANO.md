@@ -260,3 +260,51 @@ Pendências registradas:
   Palmas não publicam ILS.
 - **Células que se movem**: andam com o vento de 18.000 ft; vida de 40–120 min (satélite 60–180), dissipam em 15 min;
   sintéticas renascem perto da origem, as do tempo real não.
+
+## Fase 8 em diante: aviônica para operar (decidido em 2026-12-09)
+
+Objetivo do usuário: o simulador é de **aviônica** — aprender a **operar** os sistemas (não pilotagem, não baixo
+nível). O FMS é o sistema prioritário, com funções comuns aos FMS modernos de transporte (sem copiar as telas de
+um fabricante) e exercícios. Diagnóstico (troubleshooting por componentes, barramentos e alimentação) fica para
+depois do FMS e da operação.
+
+| Etapa | Conteúdo | Estado |
+|-------|----------|--------|
+| F1 Inicialização e desempenho | Peso no modelo de voo; IDENT (ciclos AIRAC), POS INIT (posição do IRS), PERF INIT (ZFW, reservas, cost index, nível), altitudes ótima/máxima, TAKEOFF REF (V1/VR/V2 no PFD e no velocímetro), APPROACH REF (VREF), previsão de combustível, fila de mensagens; atividade "Inicializando o FMS" | ✅ concluída |
+| F2 Rota e procedimentos | Aerovias, SID/STAR/aproximações (SBGR, SBSP, SBGL, SBRJ, SBBR, montadas à mão pelo AISWEB), descontinuidades, espera, rotas da companhia, rota secundária, aproximação perdida | — |
+| F3 Vertical | Restrições de altitude/velocidade, T/C e T/D, VNAV no AP e A/T, ventos de descida, RTA | — |
+| F4 Navegação e combustível | Seleção/inibição de sensores, sintonia automática, RNP do piloto, atualização de posição, FIX INFO, offset, monitoramento de combustível, alternado, motor inoperante | — |
+| F5 Integração | Dois CDUs, FMS duplo, datalink conceitual (rota e ventos), correção de temperatura fria | — |
+| Operação | Preparação da aviônica antes do voo; painel de controle das telas (EFIS), seletores de fonte (ADC/IRS/FMS 1-2, versão simples), TAWS; alerta → procedimento eletrônico | — |
+| Diagnóstico | Componentes, barramentos, barras/disjuntores, aba Manutenção, casos com avaliação | adiado |
+
+Os números da aeronave (pesos, velocidades, teto) são fictícios e derivados do próprio modelo de voo (regra 1).
+
+### F1: inicialização e desempenho (concluída)
+
+1. Peso no modelo de voo (`sim.js`): `s.zfw` (verdadeiro) + combustível = `s.gw`. Fator de peso no ângulo de ataque
+   (× fator), no estol (× √fator) e nas acelerações de empuxo/arrasto (÷ fator); o autoacelerador já o considera.
+   Pesos fictícios: vazio 20.500, ZFW máx. 31.500, decolagem 39.000, pouso 35.500 kg. Card **Carga e combustível** no
+   instrutor (ZFW real, abastecimento e a "folha de carga" para o aluno).
+2. `js/fms-perf.js` (cálculos puros) e páginas novas no CDU: **INIT/REF ÍNDICE** (com o que está pendente), **IDENT**
+   (ciclo AIRAC ativo e próximo, troca só no solo, BASE DE DADOS VENCIDA), **POS INIT** (copia posição do aeroporto ou
+   do GPS; SET POS IRS), **PERF INIT** 1/2 (peso bruto ou ZFW, combustível do sensor, nível, cost index, reservas,
+   altitudes ótima e máxima) e 2/2 (velocidades econômicas pelo CI, previsão no destino, peso de pouso),
+   **TAKEOFF REF** (flaps 10/20, V1/VR/V2 calculadas em letra pequena, aceitar uma a uma ou todas) e **APPROACH REF**
+   (VREF flaps 20/30 pelo peso de pouso previsto). Teclas INIT/MENU → índice, PERF → PERF INIT.
+3. O FMS usa o ZFW **digitado** + combustível medido: ZFW errado → velocidades e previsões erradas (exercício).
+4. IRS: o alinhamento só termina com a posição inicial; latitude com mais de 0,5° de erro é rejeitada; longe (> 60 NM)
+   da última posição pede a mesma entrada de novo; o erro de longitude aceito fica no IRS (→ VERIFIQUE POSIÇÃO).
+5. Mensagens do FMS no rascunho (CLR apaga; voltam se a condição sumir e voltar): ENTRE POSIÇÃO DO IRS, BASE DE DADOS
+   VENCIDA, VERIFIQUE POSIÇÃO, UNABLE RNP, PESO ACIMA DO MÁXIMO, NÍVEL ACIMA DO MÁXIMO, COMBUSTÍVEL INSUFICIENTE,
+   VELOCIDADES DE DECOLAGEM APAGADAS (ZFW ou flaps mudaram).
+6. V1/VR/V2 aceitas aparecem no PFD (marcas 1/R/2 e, no solo, os valores no pé da fita) e como cursores no
+   velocímetro analógico; a VREF vai para o cursor existente. O voo guiado rota na VR do FMS, usa os flaps de
+   decolagem do FMS e aproxima a VREF + 5 (mínimo 125 kt).
+7. Cenários em voo já vêm com o FMS inicializado; no solo, vazio. Atividade **Inicializando o FMS antes do voo**; a
+   atividade do IRS ganhou o passo da posição inicial.
+8. Testes: 10 novos (137 no total). Conferido no navegador (Edge sem janela): páginas, mensagens, cursores no
+   velocímetro e no PFD, card do instrutor, sem erros.
+
+Limitações conhecidas: previsões sem vento (vento em rota chega na F3); V1 simplificada (VR − 3, sem cálculo de pista);
+o modelo de voo não tem teto físico realista, por isso a altitude máxima vem de uma tabela fictícia pelo peso.

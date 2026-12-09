@@ -20,6 +20,10 @@
     IDLE_N1: 20,          // %
     VMO: 340,             // kt
     MMO: 0.81,           // valores de propósito diferentes dos de aeronaves reais (regra 1 do CLAUDE.md)
+    // Pesos (kg) da aeronave fictícia. As acelerações acima valem no PESO_REF; com outro peso, empuxo e arrasto
+    // aceleram menos (÷ fator de peso), o ângulo de ataque para sustentar cresce (× fator) e o estol sobe (× √fator).
+    PESO_REF: 31400, BOW: 20500, ZFW_PADRAO: 27000, MZFW: 31500, MTOW: 39000, MLW: 35500,
+    CAP_TANQUE: { l: 3000, c: 2600, r: 3000 },
   };
 
   const motor = () => ({ n1: 0, n2: 0, egt: 30, ff: 0, oilP: 0, oilT: 30, oilQ: 17, vib: 0, running: false });
@@ -40,9 +44,12 @@
     motorCtl: [0, 1].map(() => ({ corte: false, punho: false, garrafa: true, tDescarga: 0 })),
     eng: [motor(), motor()],
     tanks: { l: 1800, c: 800, r: 1800 }, fuelQty: 4400, fuelFlow: 0,
+    // Peso: zfw = peso zero combustível VERDADEIRO (folha de carga do instrutor); gw = zfw + combustível.
+    zfw: 27000, gw: 31400,
     flaps: 0, gearPos: 0, aoa: 0, stall: false,
     // Valores selecionados pelo piloto (janelas do painel do piloto automático, bugs e ajustes).
-    sel: { hdg: 0, crs1: 0, crs2: 0, ias: 160, alt: 3000, vs: 0, qnh: 1013, qnhStby: 1013, dh: 200, vref: 140,
+    // v1/vr/v2: velocidades de decolagem aceitas no FMS (TAKEOFF REF); null = não selecionadas.
+    sel: { hdg: 0, crs1: 0, crs2: 0, ias: 160, alt: 3000, vs: 0, qnh: 1013, qnhStby: 1013, dh: 200, vref: 140, v1: null, vr: null, v2: null,
       hsiSrc: 'NAV1', rmi: ['ADF', 'VOR'] },
     // Rádios: frequência ativa (a) e de espera (s). COM e NAV em MHz, ADF em kHz.
     radios: {
@@ -96,16 +103,18 @@
   }
 
   // Velocidade de estol (kt indicados) para a configuração atual: onde o AoA necessário chega ao crítico.
-  function vEstol(flaps, roll = 0) {
+  // Fator de peso (1 no peso de referência). "gw" opcional: peso em kg (padrão: o atual).
+  const fatorPeso = gw => (gw || state.gw || K.PESO_REF) / K.PESO_REF;
+  function vEstol(flaps, roll = 0, gw) {
     const cosR = Math.max(0.17, Math.cos(roll * D2R));
-    return K.V_REF * Math.sqrt(K.AOA_REF * (1 - (flaps / 30) * 0.35) / cosR / K.AOA_MAX);
+    return K.V_REF * Math.sqrt(K.AOA_REF * (1 - (flaps / 30) * 0.35) * fatorPeso(gw) / cosR / K.AOA_MAX);
   }
 
-  function aoaRequired(ias, roll, flaps) {
+  function aoaRequired(ias, roll, flaps, gw) {
     const v = Math.max(ias, 30);
     const flapFactor = 1 - (flaps / 30) * 0.35;
     const cosR = Math.max(0.17, Math.cos(roll * D2R));
-    return K.AOA_REF * Math.pow(K.V_REF / v, 2) / cosR * flapFactor;
+    return K.AOA_REF * Math.pow(K.V_REF / v, 2) / cosR * flapFactor * fatorPeso(gw);
   }
 
   function dragAt(ias, aoa, flaps, gearPos) {
@@ -196,6 +205,8 @@
     const assimetria = empuxos[1] - empuxos[0]; // > 0: motor 2 empurra mais → nariz vai para a esquerda
     s.fuelFlow = s.eng[0].ff + s.eng[1].ff;
     s.fuelQty = tankTotal(s.tanks);
+    s.gw = s.zfw + s.fuelQty;
+    const fp = fatorPeso(s.gw);
 
     // Atitude
     const pitchRate = c.elevator * 6; // °/s
@@ -231,7 +242,7 @@
 
     let drag = dragAt(s.ias, onGround ? 0 : aoa, s.flaps, s.gearPos);
     if (onGround) drag += K.GROUND_FRICTION + (c.brakes ? K.BRAKE : 0);
-    const accel = thrust - drag - K.G_KTS * Math.sin(gamma * D2R);
+    const accel = (thrust - drag) / fp - K.G_KTS * Math.sin(gamma * D2R);
     s.ias = Math.max(0, s.ias + accel * dt);
 
     // Vertical
@@ -299,6 +310,7 @@
   function trim() {
     const s = state, c = controls;
     s.roll = 0; s.flaps = c.flapsCmd; s.gearPos = c.gearDown ? 1 : 0;
+    s.fuelQty = tankTotal(s.tanks); s.gw = s.zfw + s.fuelQty;
     c.elevator = c.aileron = c.rudder = 0;
     let n1;
     if (s.altitude <= s.env.terrain) {
@@ -322,6 +334,7 @@
     });
     s.fuelFlow = s.eng[0].ff + s.eng[1].ff;
     s.fuelQty = tankTotal(s.tanks);
+    s.gw = s.zfw + s.fuelQty;
     s.vs = 0; s.turnRate = 0; s.slip = 0; s.gLoad = 1; s.stall = false;
     derived();
   }
@@ -352,7 +365,7 @@
     // Transponder: STBY parado no solo; em voo, TA/RA (TCAS completo).
     Object.assign(state.radios.xpdr, { mode: p.solo ? 'STBY' : 'TA/RA', ident: 0 });
     state.motorCtl = [0, 1].map(() => ({ corte: false, punho: false, garrafa: true, tDescarga: 0 }));
-    Object.assign(state.sel, { hdg: p.heading, crs1: p.heading, crs2: p.heading, qnh: state.env.qnh, qnhStby: state.env.qnh }, p.sel);
+    Object.assign(state.sel, { hdg: p.heading, crs1: p.heading, crs2: p.heading, qnh: state.env.qnh, qnhStby: state.env.qnh, v1: null, vr: null, v2: null }, p.sel);
     if (p.radios) for (const k in p.radios) Object.assign(state.radios[k], p.radios[k]);
     if (p.depois) p.depois(state);
     controls.flapsCmd = p.flapsCmd;
@@ -363,15 +376,35 @@
 
   // Manete (0..1) que dá um empuxo total "T" (kt/s) na altitude, com os motores que estão funcionando.
   // Usada pelo autoacelerador (ap.js); ignora o atraso do motor (o N1 chega ao valor em alguns segundos).
+  // T é a aceleração pretendida (kt/s) no peso atual: o empuxo bruto necessário é T × fator de peso.
   function manetePara(T, alt) {
     const bons = state.eng.filter((e, i) => !semComb(i)).length;
     if (!bons) return 0;
-    return clamp(Math.pow(Math.max(0, T) / (K.THRUST_MAX * lapse(alt) * bons / 2), 2 / 3), 0, 1);
+    return clamp(Math.pow(Math.max(0, T) * fatorPeso() / (K.THRUST_MAX * lapse(alt) * bons / 2), 2 / 3), 0, 1);
   }
   // Velocidade indicada que corresponde a um Mach na altitude (perfil de velocidade do modo guiado).
   const iasParaMach = (m, alt) => m * speedOfSound(alt, isaDev()) / tasFactor(alt, isaDev());
   // Arrasto (kt/s) na configuração atual, para o autoacelerador estimar o empuxo necessário.
-  const arrastoAtual = () => dragAt(state.ias, state.aoa, state.flaps, state.gearPos);
+  const arrastoAtual = () => dragAt(state.ias, state.aoa, state.flaps, state.gearPos) / fatorPeso();
 
-  Painel.sim = { manetePara, iasParaMach, arrastoAtual, vEstol, descarregar, semComb, K, state, controls, ambiente, step, systems, warnings, trim, applyPreset, vmoAt, speedOfSound, derived, PRESETS };
+  // Desempenho (para o FMS calcular a partir do mesmo modelo, sem números de aeronaves reais).
+  // Razão de subida (ft/min) com empuxo máximo, limpo, numa IAS/altitude/peso; e o fluxo de combustível (kg/h) para
+  // manter voo nivelado nessas condições (ou null, se não houver empuxo).
+  function razaoSubida(ias, alt, gw, dev = isaDev()) {
+    const fp = fatorPeso(gw), aoa = Math.min(aoaRequired(ias, 0, 0, gw), K.AOA_MAX);
+    const exc = (K.THRUST_MAX * lapse(alt) - dragAt(ias, aoa, 0, 0)) / fp;
+    const sinG = clamp(exc / K.G_KTS, -1, 1);
+    return ias * tasFactor(alt, dev) * 101.27 * sinG;
+  }
+  function fluxoNivelado(ias, alt, gw) {
+    const aoa = Math.min(aoaRequired(ias, 0, 0, gw), K.AOA_MAX), T = dragAt(ias, aoa, 0, 0);
+    const r = Math.pow(T / (K.THRUST_MAX * lapse(alt)), 2 / 3);
+    if (r > 1) return null;
+    return fuelFlowAt(K.IDLE_N1 + (100 - K.IDLE_N1) * r, alt);
+  }
+  const fluxoMax = alt => fuelFlowAt(100, alt);
+  const fluxoMinimo = alt => fuelFlowAt(K.IDLE_N1, alt);
+  const tas = (ias, alt) => ias * tasFactor(alt, isaDev());
+
+  Painel.sim = { razaoSubida, fluxoNivelado, fluxoMax, fluxoMinimo, tas, fatorPeso, manetePara, iasParaMach, arrastoAtual, vEstol, descarregar, semComb, K, state, controls, ambiente, step, systems, warnings, trim, applyPreset, vmoAt, speedOfSound, derived, PRESETS };
 })();

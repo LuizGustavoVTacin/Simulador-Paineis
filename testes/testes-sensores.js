@@ -156,6 +156,9 @@
     v.igual(s.sens.irs.estado, 'ALIGN', 'alinhando');
     v.perto(s.sens.irs.alinh, 0.5, 0.01, 'metade');
     voar(301);
+    v.igual(s.sens.irs.estado, 'ALIGN', 'sem a posição inicial, continua em ALIGN');
+    v.igual(sens.irsPosicao(s, s.lat, s.lon), null, 'posição aceita');
+    voar(1);
     v.igual(s.sens.irs.estado, 'NAV', 'em NAV');
     sens.irsKnob(s, 'OFF'); voar(1); sens.irsKnob(s, 'NAV'); voar(60);
     c.throttle = 0.5; voar(20); // táxi: anda

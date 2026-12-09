@@ -1,0 +1,80 @@
+# Simulador de Painel Analógico
+
+Simulação de um painel de instrumentos **analógicos** de aeronave genérica. Mudanças de
+altitude, velocidade, atitude, motor etc. devem refletir de forma coerente nos instrumentos.
+
+## Regras indiscutíveis do projeto
+
+1. **Nada que remeta à Embraer.** Proibido usar nomes, marcas, logotipos, modelos de aeronave
+   (ex.: famílias E-Jet, Phenom, Praetor, Legacy, Lineage, KC-390, Super Tucano etc.), layouts de
+   painel, cores corporativas, limites/números de performance ou documentação de aeronaves Embraer.
+   A aeronave é genérica e fictícia. Na dúvida, não usar.
+   A regra vale para os **produtos** da Embraer (aeronaves, instrumentos, layout e posição dos itens na cabine,
+   documentação). Infraestrutura pública fica liberada: aeroportos (inclusive SBSJ, SBGP, SDBK), pistas, VOR/DME,
+   NDB e demais auxílios entram na base pelo nome da localidade, sem marca.
+2. **Ferramentas 100% livres de custo.** Nenhuma biblioteca, serviço, fonte, imagem ou ferramenta
+   paga, com trial ou com licença restritiva. Preferir zero dependências.
+
+## Diretrizes de conteúdo
+
+- **Evitar aplicações/produtos específicos de fabricantes** (ex.: serviços comerciais de meteorologia
+  por satélite ou plataformas de conectividade de uma marca). Explicar o conceito de forma genérica.
+  Quando for inevitável citar algo real (ex.: redes de satélite Inmarsat/Iridium, padrões como FANS 1/A),
+  apresentar como sistema/rede, não como produto. (A regra 1, sobre a Embraer, segue absoluta.)
+- Conteúdo educativo deve citar fontes públicas e gratuitas (FAA AIM/handbooks, DECEA/AISWEB etc.).
+
+## Stack
+
+- HTML + CSS + JavaScript puro (sem build, sem dependências). Instrumentos desenhados em SVG.
+- Abrir `index.html` direto no navegador (scripts clássicos, sem ES modules, para funcionar via `file://`).
+
+## Estrutura
+
+- `index.html` – o simulador (casca com as abas; cada fase do `PLANO.md` preenche uma parte).
+- `css/painel.css` – estilos do painel (extraídos do protótipo).
+- `js/svg.js` – utilitários SVG e matemáticos (`Painel.svg`, `Painel.util`).
+- `js/sim.js` – estado da aeronave, comandos e modelo de voo simplificado (`Painel.sim`).
+- `js/navdb.js` – base de navegação do Brasil (aeroportos, pistas, ILS, VOR, DME, NDB, marcadores), relevo, mar e variação magnética (`Painel.navdb`). Terminais SP/RJ montadas à mão (AISWEB) têm prioridade; ILS das capitais (AISWEB) sobre as pistas da base gerada; o resto vem de `js/navdb-brasil.js`. Fontes no cabeçalho; não usar para navegação real.
+- `js/navdb-brasil.js` – GERADO por `ferramentas/gerar-navdb.py` (OurAirports, relevo ETOPO1 em grade de 0,1°, declinação WMM2025 em grade de 1°; `ferramentas/wmm.py`). Não editar à mão: regerar.
+- `js/nav.js` – receptores VOR/ILS/DME/ADF/marcadores pela geometria; preenche `state.nav1/nav2/adf1/adf2/hsi/rmi/markers` (`Painel.nav`).
+- `js/fms.js` – lógica do FMS: plano, MOD/EXEC, direto-para, sequenciamento, DTK/desvio (`Painel.fms`, em `state.fms`).
+- `js/fms-perf.js` – inicialização e desempenho do FMS: ciclos AIRAC, PERF INIT, velocidades de decolagem/VREF, altitudes ótima/máxima, previsão de combustível e fila de mensagens (`Painel.fmsPerf`, em `state.fms.init` e `state.fms.msgs`). Números fictícios, tirados do modelo de voo.
+- `js/tempo.js` – tempo "verdade" do instrutor: modos manual, clima da região e real (METAR); vento em camadas, ISA, células de chuva (também estimadas do METAR), litoral e relevo em cache (`Painel.tempo`, em `state.tempo`).
+- `js/tempo-real.js` – GERADO por `ferramentas/baixar-tempo.py` (METAR do Aviation Weather Center e, opcionalmente, células do satélite GOES-19 por `ferramentas/goes.py`; ambos NOAA, domínio público). Rodar o script para atualizar. Só `goes.py` precisa de h5py e numpy (gratuitas, BSD); o simulador segue sem dependências.
+- `js/sensores.js` – GPS, IRS, AHRS, DME/DME, VOR/DME, TACAN, fusão/ANP×RNP, falhas e valores indicados (`Painel.sensores`; `state.sens`, `state.ind`, `state.posFms`, `state.falhas`).
+- `js/ap.js` – diretor de voo, piloto automático e autoacelerador (A/T): modos laterais/verticais, armados/capturados (`Painel.ap`, em `state.ap`; barras em `state.fd`).
+- `js/guiado.js` – voo guiado: o usuário escolhe rumo, altitude e velocidade; AP + autoacelerador, decolagem, flaps/trem e perfil de velocidade automáticos; pouso guiado num aeroporto escolhido (ILS ou rampa de 3°, arredondamento, frenagem, arremetida) (`Painel.guiado`, em `state.guiado`).
+- `js/rastro.js` – rastro da trajetória voada desde a origem, em pontos mais densos nas curvas (`Painel.rastro`, em `state.rastro`); desenhado pelo mapa.
+- `js/trafego.js` – tráfego simulado e TCAS (TA/RA) em `state.tcas` (`Painel.trafego`).
+- `js/alertas.js` – mensagens do CAS a partir do estado; alimentam o EICAS e os alertas gerais (`Painel.alertas`).
+- `js/salvos.js` – cenários salvos: capturar/restaurar o estado, armazenamento local e arquivo .json (`Painel.salvos`).
+- `js/cenarios.js` – cenários em posições reais (substitui `Painel.sim.PRESETS`).
+- `js/gauges.js` – instrumentos; cada um expõe `update(state, dt)` e lê apenas `state`.
+- `js/paineis.js` – painéis que não são mostradores: janelas do piloto automático, lâmpadas e alertas, trem, quadro do instrutor (`Painel.paineis`).
+- `js/audio.js` – Morse e marcadores via Web Audio (`Painel.audio`).
+- `js/radios.js` – rádios do pedestal e escuta do painel de áudio (`Painel.radios`).
+- `js/cdu.js` – tela e teclas do CDU (`Painel.cdu`).
+- `js/mapa.js` – mapa SVG do instrutor (`Painel.mapa`).
+- `js/radar.js` – radar meteorológico sobre o tempo da simulação (`Painel.radar`).
+- `js/glass.js` – cabine glass: PFD, ND (mapa, radar, TCAS, sensores), EICAS, sinóticos e reserva integrada (`Painel.glass`).
+- `js/aba-sensores.js` – aba Radar e sensores: unidades, figuras e fusão ao vivo (`Painel.abaSensores`).
+- `js/conteudo-educativo.js` – fichas do modo educativo (`Painel.conteudo`); fontes públicas em cada ficha.
+- `js/educativo.js` – modo educativo: barra lateral, ligação elemento → ficha e valores ao vivo (`Painel.educativo.VIVO`).
+- `js/atividades.js` – atividades do tutorial; cada passo verifica o ESTADO, não a tela (`Painel.atividades`).
+- `js/tutorial.js` – janela e motor do tutorial (`Painel.tutorial`).
+- `js/controls.js` – botões de ajuste (`data-knob`), teclado, barra de comandos e instrutor (`Painel.ui`).
+- `js/acessibilidade.js` – foco pelo teclado e nomes para leitores de tela nos controles do painel; abas com ARIA (`Painel.acessibilidade`).
+- `js/main.js` – abas, medidas e encaixe na tela (zoom quando a aba não cabe) e laço de animação (física em passos fixos de 1/60 s; `Painel.loop`).
+- `testes.html` + `testes/` – testes sem dependências (também `node testes/rodar-node.js`). Rodar após mudar o modelo.
+- `prototipo/` – protótipo estático: referência visual e de conteúdo, congelado. Não é carregado pelo app.
+- `PLANO.md` – fases de execução e estado de cada uma.
+
+## Convenções
+
+- Interface e textos em português.
+- Unidades: velocidade em nós (kt), altitude em pés, razão vertical em pés/min, QNH em hPa,
+  combustível em kg, temperaturas em °C.
+- Ângulos SVG: 0° = 12 horas, sentido horário positivo (`Painel.svg.polar`).
+- `state.heading` é magnético; trajetória verdadeira = rumo + `state.varMag` (oeste negativo).
+- Instrumentos principais leem `state.ind` (indicado, com falhas); reserva e bússola leem a verdade.
+- Desvios: `dev` positivo = curso à direita (agulha para a direita); `gsDev` positivo = rampa acima; `xtk` do FMS positivo = aeronave à direita da perna.

@@ -59,7 +59,10 @@
     const S = {
       t: 0,
       gps: { valid: true, sats: [], nUsados: 0, hdop: 1, raim: true, err: vet(), anp: 0.05 },
-      irs: { knob: 'NAV', estado: 'NAV', alinh: 1, tNav: opt.tNav != null ? opt.tNav : 2700, dir: r() * 360, err: vet(), valid: true },
+      // posOk: posição inicial aceita (POS INIT do FMS); err0: erro dessa posição (digitada − verdadeira), que o IRS
+      // carrega o voo todo; pendente: posição longe da última conhecida, aguardando a confirmação (mesma entrada de novo).
+      irs: { knob: 'NAV', estado: 'NAV', alinh: 1, tNav: opt.tNav != null ? opt.tNav : 2700, dir: r() * 360, err: vet(), valid: true,
+        posOk: true, err0: vet(), pendente: null },
       ahrs: { modo: 'ESCRAV', erro: 0, ok: true, magOk: true },
       dmedme: { valid: false, est: [], perto: [], motivo: '', ang: null, anp: null, err: vet(), tScan: 99 },
       vordme: { valid: false },
@@ -98,15 +101,17 @@
   function irs(s, I, dt) {
     const parado = noSolo(s) && s.gs < 1;
     if (s.falhas.irs) { I.estado = 'FAULT'; I.valid = false; return; }
-    if (I.knob === 'OFF') { Object.assign(I, { estado: 'OFF', alinh: 0, tNav: 0, valid: false }); return; }
+    if (I.knob === 'OFF') { Object.assign(I, { estado: 'OFF', alinh: 0, tNav: 0, valid: false, posOk: false, err0: vet(), pendente: null }); return; }
     if (I.knob === 'ATT') { I.estado = 'ATT'; I.valid = false; return; } // reversão: só atitude, sem posição
-    if (I.alinh < 1) {
+    if (I.alinh < 1 || !I.posOk) {
       // Alinhamento: precisa ficar parado no solo; mexeu, recomeça. No ar não há como alinhar.
+      // Só termina com a posição inicial (POS INIT do FMS): sem ela, fica em ALIGN esperando.
       I.valid = false;
       if (!noSolo(s)) { I.estado = 'SEM ALINH.'; return; }
       I.estado = 'ALIGN';
-      I.alinh = parado ? Math.min(1, I.alinh + dt / K.ALINH_S) : 0;
-      if (I.alinh >= 1) { I.tNav = 0; I.dir = sorteio(s.sens) * 360; I.err = vet(); }
+      if (parado) I.alinh = Math.min(1, I.alinh + dt / K.ALINH_S);
+      else { I.alinh = 0; I.posOk = false; I.err0 = vet(); } // mexeu: recomeça e a posição digitada não vale mais
+      if (I.alinh >= 1 && I.posOk) { I.tNav = 0; I.dir = sorteio(s.sens) * 360; I.err = { ...I.err0 }; }
       return;
     }
     if (I.knob === 'ALIGN') { I.estado = 'ALIGN'; I.valid = false; return; } // alinhado, aguardando NAV
@@ -115,8 +120,27 @@
     // Erro de posição: cresce com o tempo em NAV numa direção, com a oscilação de Schuler (período de 84 min).
     const taxa = s.falhas.irsDeriva ? 8 : K.IRS_TAXA, h = I.tNav / 3600;
     I.taxa = taxa;
-    const m = taxa * h + 0.15 * Math.sin(2 * Math.PI * I.tNav / 5040);
-    I.err = vet(m * Math.sin(I.dir * D2R), m * Math.cos(I.dir * D2R));
+    const m = taxa * h + 0.15 * Math.sin(2 * Math.PI * I.tNav / 5040), e0 = I.err0 || vet();
+    I.err = vet(e0.e + m * Math.sin(I.dir * D2R), e0.n + m * Math.cos(I.dir * D2R));
+  }
+
+  // Posição inicial do IRS (POS INIT do FMS). O IRS confere a LATITUDE com a que ele mesmo mede no alinhamento
+  // (pela rotação da Terra): diferença maior que 0,5° é rejeitada. A longitude ele não consegue conferir; só compara
+  // com a última posição conhecida (aqui, a verdadeira): mais de 60 NM pede a mesma entrada de novo para confirmar.
+  // Aceita, o erro da posição digitada fica no IRS durante o voo inteiro.
+  const LAT_TOL = 0.5, ULTIMA_NM = 60;
+  function irsPosicao(s, lat, lon) {
+    const I = s.sens.irs;
+    if (I.knob === 'OFF' || I.estado === 'FAULT') return 'IRS DESLIGADO';
+    if (I.estado !== 'ALIGN') return 'IRS NÃO ESTÁ ALINHANDO';
+    if (Math.abs(lat - s.lat) > LAT_TOL) { I.pendente = null; return 'LATITUDE REJEITADA PELO IRS'; }
+    const err = vet((lon - s.lon) * 60 * Math.cos(s.lat * D2R), (lat - s.lat) * 60);
+    if (norma(err) > ULTIMA_NM) {
+      const igual = I.pendente && Math.abs(I.pendente.lat - lat) < 1e-6 && Math.abs(I.pendente.lon - lon) < 1e-6;
+      if (!igual) { I.pendente = { lat, lon }; return 'LONGE DA ÚLTIMA POSIÇÃO: CONFIRME'; }
+    }
+    Object.assign(I, { posOk: true, err0: err, pendente: null });
+    return null;
   }
 
   // ---------- AHRS ----------
@@ -286,5 +310,5 @@
   // Novo cenário: sensores alinhados e sem erro acumulado (o IRS já em NAV há "tNav" segundos).
   function reset(s, opt = {}) { s.sens = novo(opt); s.posFms = null; update(s, 0); }
 
-  Painel.sensores = { FALHAS, K, novo, update, indicados, reset, slew, irsKnob, ahrsModo, canalTacan, rnpAtual };
+  Painel.sensores = { FALHAS, K, novo, update, indicados, reset, slew, irsKnob, irsPosicao, ahrsModo, canalTacan, rnpAtual };
 })();
