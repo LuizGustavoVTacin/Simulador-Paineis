@@ -275,7 +275,7 @@ depois do FMS e da operação.
 | F3 Vertical | Restrições de altitude/velocidade, T/C e T/D, VNAV no AP e A/T, ventos de descida, RTA | ✅ concluída |
 | F4 Navegação e combustível | Seleção/inibição de sensores, sintonia automática, RNP do piloto, atualização de posição, FIX INFO, offset, monitoramento de combustível, alternado, motor inoperante | ✅ concluída |
 | F5 Integração | Dois CDUs, FMS duplo, datalink conceitual (rota e ventos), correção de temperatura fria | ✅ concluída |
-| Operação | Preparação da aviônica antes do voo; painel de controle das telas (EFIS), seletores de fonte (ADC/IRS/FMS 1-2, versão simples), TAWS; alerta → procedimento eletrônico | em andamento (O1–O3 ✅) |
+| Operação | Preparação da aviônica antes do voo; painel de controle das telas (EFIS), seletores de fonte (ADC/IRS/FMS 1-2, versão simples), TAWS; alerta → procedimento eletrônico | em andamento (O1–O4 ✅) |
 | Diagnóstico | Componentes, barramentos, barras/disjuntores, aba Manutenção, casos com avaliação | adiado |
 
 Os números da aeronave (pesos, velocidades, teto) são fictícios e derivados do próprio modelo de voo (regra 1).
@@ -441,7 +441,7 @@ Com a F5, as etapas do FMS (F1–F5) estão concluídas. Próximas da lista: **O
 - **O1 TAWS** (concluída) — alerta de terreno à frente e modos do GPWS.
 - **O2 Seletores de fonte** (concluída) — ADC 1/2 e AHRS 1/2 (versão simples; o FMS 1/2 já existe desde a F5).
 - **O3 Painel EFIS** (concluída) — modos do ND (arco/rosa), mínimos BARO/RA, STD, filtros do mapa.
-- **O4 Procedimento eletrônico** — da mensagem do CAS à lista de verificação na tela, com itens conferidos pelo estado.
+- **O4 Procedimento eletrônico** (concluída) — da mensagem do CAS à lista de verificação na tela, com itens conferidos pelo estado.
 - **O5 Preparação da aviônica** — sequência antes do voo (energia, IRS, FMS, rádios, testes) como atividade.
 
 ### O1: TAWS (concluída)
@@ -478,3 +478,13 @@ para o alerta de "pouso fora da pista"; sem modo 2 (aproximação do terreno pel
    (1013 hPa; o ALT do piloto automático acompanha a troca). PFD mostra RA/BARO e STD; o altímetro analógico mostra
    1013 em STD. Ficha educativa.
 2. Testes: 3 novos (ADC, AHRS e STD) + o percurso da atividade (185 no total). Conferido no navegador.
+
+### O4: lista de verificação eletrônica (concluída)
+
+1. `js/ecl.js` (`Painel.ecl`, estado em `s.ecl`): um procedimento genérico e didático por mensagem do CAS (fogo,
+   estol, sobrevelocidade, trem, TCAS RA, AP desligado, motor parado, óleo, gerador, hidráulico, combustível, AHRS,
+   comparadores, GPS/RAIM/RNP, NAV, TAWS). Itens automáticos conferidos pelo estado (malha fechada) e manuais
+   marcados com um clique; item atual = primeiro pendente; fila por gravidade; FECHAR (não reabre enquanto a mesma
+   mensagem continuar ativa).
+2. Tela na aba Motores e sistemas, nas duas cabines. Atividade **Fogo no motor com a lista eletrônica**; ficha.
+3. Testes: 3 novos + o percurso da atividade (189 no total). Conferido no navegador.

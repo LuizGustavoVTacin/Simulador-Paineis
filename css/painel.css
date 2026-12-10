@@ -607,3 +607,23 @@ table.estado td { padding: 3px 0; }
 .efis-l button { font: 700 .58rem system-ui, sans-serif; background: #2a2d31; color: #ccc; border: 1px solid #000; border-radius: 3px; padding: 3px 5px; cursor: pointer; }
 .efis-l button.on { color: var(--green); border-color: #2c6b38; }
 .efis-l b { font: 700 .6rem monospace; color: #44d4f4; min-width: 50px; text-align: center; }
+
+/* Lista de verificação eletrônica (ECL) */
+.ecl { flex-basis: 100%; grid-column: 1 / -1; width: 100%; box-sizing: border-box; margin-top: 12px; background: #000; border: 6px solid #2a2d31; border-radius: 8px; padding: 8px 10px; font: 13px/1.5 monospace; color: #ddd; max-width: 900px; margin-left: auto; margin-right: auto; }
+.ecl-h { color: #8a9099; font-weight: 700; letter-spacing: .1em; font-size: 11px; margin-bottom: 6px; }
+.ecl-c { display: grid; grid-template-columns: 220px 1fr; gap: 12px; min-height: 120px; }
+.ecl-l { border-right: 1px solid #333; padding-right: 8px; }
+.ecl-m { cursor: pointer; padding: 1px 4px; border: 1px solid transparent; }
+.ecl-m.sel { border-color: #44d4f4; }
+.ecl-m.r, .ecl-t.r { color: #ff3b2b; } .ecl-m.a, .ecl-t.a { color: #ffb12b; } .ecl-m.w, .ecl-t.w { color: #fff; }
+.ecl-t { font-weight: 700; margin-bottom: 4px; }
+.ecl-i { display: flex; gap: 6px; color: #fff; }
+.ecl-i .cx { width: 14px; color: #3fe05a; }
+.ecl-i .pt { flex: 1; border-bottom: 1px dotted #555; margin-bottom: 5px; }
+.ecl-i.ok { color: #3fe05a; } .ecl-i.at { color: #44d4f4; }
+.ecl-i.man .it { text-decoration: underline; cursor: pointer; }
+.ecl-i.man { cursor: pointer; }
+.ecl-f { margin-top: 8px; color: #8a9099; font-size: 11px; display: flex; justify-content: space-between; align-items: center; }
+.ecl-f b { color: #3fe05a; }
+.ecl-f button { font: 700 11px monospace; background: #2a2d31; color: #ccc; border: 1px solid #000; border-radius: 3px; padding: 2px 8px; cursor: pointer; }
+.ecl-vazio { color: #666; }
