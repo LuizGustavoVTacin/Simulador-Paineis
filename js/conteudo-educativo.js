@@ -175,6 +175,28 @@ const EDU = {
     fontes: ['FAA — Advanced Avionics Handbook (FAA-H-8083-6)'],
   },
 
+  ecl: {
+    t: 'Lista de verificação eletrônica (ECL)', cat: 'Instrumentos de voo',
+    resumo: 'Em vez de procurar o procedimento num manual de papel, a tela mostra a lista da mensagem que apareceu no EICAS. Itens ligados a sensores ficam verdes sozinhos quando a ação é feita (malha fechada); os outros o piloto marca.',
+    sinais: [
+      ['Fila', 'Uma lista por mensagem com procedimento; vermelhas primeiro'],
+      ['Verde', 'Item conferido pelo estado (ex.: combustível cortado, punho puxado)'],
+      ['Ciano', 'Item atual (o primeiro pendente)'],
+      ['Sublinhado', 'Item manual: decisão ou conferência visual'],
+      ['LISTA COMPLETA', 'Todos os itens feitos; FECHAR tira da fila'],
+    ],
+    envia: ['Nada aos sistemas: só orienta a tripulação.'],
+    recebe: ['Mensagens do CAS e o estado dos comandos e sensores.'],
+    fisica: [
+      'A ordem importa: o item atual é o primeiro que falta, mesmo que um posterior já esteja verde.',
+      'Itens de memória (ex.: fogo, estol) são feitos antes de abrir a lista; a lista confirma que nada foi esquecido.',
+    ],
+    historia: [['Anos 1990+', 'Listas eletrônicas chegam aos aviões de transporte, ligadas ao sistema de alertas.']],
+    limites: ['Procedimentos genéricos e simplificados deste simulador: não substituem o manual de nenhuma aeronave.'],
+    rel: ['alertas', 'eicas', 'combustivel'],
+    fontes: ['FAA — Airplane Flying Handbook (FAA-H-8083-3), cap. de emergências', 'FAA — Advanced Avionics Handbook (FAA-H-8083-6)', 'FAA — AC 120-64 (Operational Use & Modification of Electronic Checklists)'],
+  },
+
   efis: {
     t: 'Painel EFIS (controle das telas)', cat: 'Instrumentos de voo',
     resumo: 'Cada piloto tem um painel pequeno para escolher o que as suas telas mostram: modo e alcance do ND, camadas do mapa, os mínimos da aproximação e o ajuste do altímetro.',

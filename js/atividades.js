@@ -192,6 +192,28 @@
       ],
     },
     {
+      id: 'ecl', t: 'Fogo no motor com a lista eletrônica', dur: '≈ 3 min', tab: 'motores',
+      setup(ctx, s) {
+        ctx.cenario('cruzeiro');
+        const ap = Painel.ap;
+        ap.reset(s); for (const k of ['AP', 'HDG', 'ALT', 'AT']) ap.botao(s, k);
+        s.ecl = null; s.falhas.fogo1 = true;
+        Painel.ecl.update(s);
+      },
+      steps: [
+        { alvo: '#ecl', texto: '<b>FOGO MOTOR 1</b>: alerta vermelho no EICAS e ALERTA GERAL. Os primeiros itens de um fogo são de <b>memória</b>, mas a <b>lista eletrônica</b> (aqui embaixo) abriu sozinha com o procedimento e acompanha o que você faz. Itens em <b>verde</b> o sistema confere pelo estado da aeronave; os <u>sublinhados</u> você marca.' },
+        { alvo: '#ecl', texto: 'Item 1: a manete do motor atingido em marcha lenta (aqui as manetes são uma só; considere feito). Clique no item <u>Manete do motor 1</u> para marcá-lo.',
+          check: s => !!(s.ecl && s.ecl.man.fogo1 && s.ecl.man.fogo1[0]) },
+        { alvo: '.fogo-pnl', texto: 'Itens 2 e 3: no painel de fogo, corte o combustível (<b>COMB 1</b>) e <b>puxe o punho FOGO 1</b>. Veja os itens ficarem verdes na lista sem você marcar nada.',
+          check: s => s.motorCtl[0].punho },
+        { alvo: '.fogo-pnl', texto: 'Item 4: <b>DESCARGA</b> do extintor do motor 1. O fogo apaga em alguns segundos, e o item "Fogo APAGADO" fica verde.',
+          check: s => !s.motorCtl[0].garrafa },
+        { alvo: '#ecl', texto: 'Com o fogo apagado, marque o último item: <u>Pouso — aeroporto adequado mais próximo</u> (no CDU, ÍNDICE 2/2 → ALTERNADO lista os mais próximos). A lista mostra <b>LISTA COMPLETA</b>.',
+          check: s => Painel.ecl.procedimento(s, 'fogo1').completo },
+        { alvo: '#ecl', texto: '<b>Lista completa!</b> Repare que outras mensagens entraram na fila (MOTOR 1 PARADO, GERADOR 1, HIDR 1...): cada uma tem a sua lista. A tripulação as lê em ordem, vermelhas primeiro. Uma lista eletrônica não pula item e mostra o que ainda falta, o que diminui erros. Fonte: FAA, <i>Airplane Flying Handbook</i> (FAA-H-8083-3), cap. de emergências, e <i>Advanced Avionics Handbook</i>.' },
+      ],
+    },
+    {
       id: 'fmsduplo', t: 'Pane de um FMS: CDU 2 e troca da fonte', dur: '≈ 4 min', tab: 'pedestal',
       setup(ctx, s) {
         ctx.cenario('cruzeiro');

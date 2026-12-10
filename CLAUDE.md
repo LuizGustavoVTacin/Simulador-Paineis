@@ -49,6 +49,7 @@ altitude, velocidade, atitude, motor etc. devem refletir de forma coerente nos i
 - `js/rastro.js` – rastro da trajetória voada desde a origem, em pontos mais densos nas curvas (`Painel.rastro`, em `state.rastro`); desenhado pelo mapa.
 - `js/trafego.js` – tráfego simulado e TCAS (TA/RA) em `state.tcas` (`Painel.trafego`).
 - `js/alertas.js` – mensagens do CAS a partir do estado; alimentam o EICAS e os alertas gerais (`Painel.alertas`).
+- `js/ecl.js` – lista de verificação eletrônica: procedimento por mensagem do CAS, itens conferidos pelo estado ou marcados pelo piloto; tela na aba Motores e sistemas (`Painel.ecl`, em `state.ecl`).
 - `js/salvos.js` – cenários salvos: capturar/restaurar o estado, armazenamento local e arquivo .json (`Painel.salvos`).
 - `js/vnav.js` – navegação vertical do FMS: perfil (T/C, T/D, descida de trás para a frente com ventos), restrições, velocidade-alvo, comando do modo VNAV do AP (`guiar`), RTA, relógio UTC da simulação e mensagens (`Painel.vnav`; entradas em `state.fms.init`).
 - `js/fms-nav.js` – navegação e combustível do FMS: inibir sensores/estações, RNP do piloto, atualização de posição, sintonia automática, FIX INFO, combustível calculado × totalizador, alternado e mais próximos, motor inoperante (`Painel.fmsNav`; `state.fms.nav`, `state.fms.comb`, `state.fms.altn`). O offset lateral fica em `fms.js` (`state.fms.offset`).
