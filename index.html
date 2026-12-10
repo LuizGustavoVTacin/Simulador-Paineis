@@ -18,6 +18,7 @@
   <h1>Simulador de Painel Analógico</h1>
   <span class="badge" id="status-badge">DIDÁTICO · não usar em voo real</span>
   <button id="glass-toggle" class="hdr-btn" aria-pressed="false" title="Alterna entre a cabine analógica e a cabine glass (telas). As duas mostram a mesma simulação.">Cabine: analógica</button>
+  <button id="mapa-toggle" class="hdr-btn" aria-pressed="false" title="Mostra o mapa do instrutor numa coluna ao lado dos painéis, em qualquer aba (arraste a borda para mudar a largura)">Mapa ao lado</button>
   <button id="tut-toggle" class="hdr-btn" aria-pressed="false" title="Atividades guiadas: cada passo só avança quando você faz a ação no painel">Tutorial</button>
   <button id="edu-toggle" class="edu-btn" aria-pressed="false" title="Mostra uma barra lateral com explicações detalhadas (e valores ao vivo) do que estiver sob o mouse">Modo educativo avançado</button>
   <nav>
@@ -464,6 +465,7 @@
   <div id="tut-body"></div>
   <div class="tut-foot" id="tut-foot"></div>
 </div>
+<aside id="doca-mapa" aria-label="Mapa ao lado dos painéis"><div id="doca-puxador" title="Arraste para mudar a largura do mapa"></div></aside>
 <aside id="edu" aria-live="polite">
   <div class="edu-top">
     <select id="edu-index" aria-label="Escolher conceito"></select>

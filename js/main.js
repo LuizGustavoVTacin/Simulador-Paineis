@@ -7,7 +7,7 @@
   const hdr = document.querySelector('header');
   const setHdr = () => document.documentElement.style.setProperty('--hdr-h', hdr.offsetHeight + 'px');
   setHdr();
-  new ResizeObserver(setHdr).observe(hdr);
+  new ResizeObserver(() => { setHdr(); dispatchEvent(new Event('painel:hdr')); }).observe(hdr);
 
   // ---------- Instrumentos, agrupados por aba (só a aba visível é redesenhada) ----------
   const porAba = {
@@ -54,13 +54,43 @@
       if (cabe()) lo = z; else hi = z;
     }
     sec.style.zoom = lo.toFixed(3);
+    // Conferência: perto de uma quebra de linha (cabeçalho, colunas) a medida pode mudar entre uma tentativa e outra.
+    for (let z = lo; !cabe() && z > 0.5; ) { z = Math.max(0.5, z - 0.02); sec.style.zoom = z.toFixed(3); }
   }
   let encaixePendente = 0;
   const pedirEncaixe = () => { cancelAnimationFrame(encaixePendente); encaixePendente = requestAnimationFrame(encaixar); };
   addEventListener('resize', pedirEncaixe);
+  addEventListener('painel:hdr', pedirEncaixe); // o cabeçalho mudou de altura (quebrou em outra linha)
   document.addEventListener('painel:aba', pedirEncaixe);
   new MutationObserver(pedirEncaixe).observe(document.body, { attributes: true, attributeFilter: ['class'] });
   addEventListener('load', pedirEncaixe);
+  // O conteúdo da aba mudou de tamanho depois do encaixe (texto que chegou, colunas que se reorganizaram).
+  const obsAba = new ResizeObserver(pedirEncaixe);
+  document.querySelectorAll('.tab').forEach(t => obsAba.observe(t));
+
+  // Mapa ao lado (protótipo): o cartão do mapa sai da aba Instrutor e fica numa coluna à esquerda, em qualquer aba.
+  const doca = document.getElementById('doca-mapa'), bMapa = document.getElementById('mapa-toggle');
+  const cartaoMapa = document.querySelector('.map-card'), casaMapa = cartaoMapa && cartaoMapa.parentNode;
+  let mapaAoLado = false;
+  function porMapaAoLado(on) {
+    if (!doca || !cartaoMapa) return;
+    mapaAoLado = on;
+    if (on) doca.appendChild(cartaoMapa); else casaMapa.insertBefore(cartaoMapa, casaMapa.firstChild);
+    const barra = document.getElementById('barra');
+    if (barra) document.body.style.setProperty('--barra-h', barra.offsetHeight + 'px');
+    document.body.classList.toggle('mapa-on', on);
+    bMapa.setAttribute('aria-pressed', on);
+    try { localStorage.setItem('painel.mapaAoLado', on ? '1' : ''); } catch (e) { /* file:// sem armazenamento */ }
+  }
+  if (bMapa) bMapa.addEventListener('click', () => porMapaAoLado(!mapaAoLado));
+  const puxador = document.getElementById('doca-puxador');
+  if (puxador) puxador.addEventListener('pointerdown', ev => {
+    ev.preventDefault(); document.body.classList.add('mapa-arrasto');
+    const mover = e => { document.body.style.setProperty('--mapa-larg', Math.max(300, Math.min(innerWidth - 500, e.clientX)) + 'px'); pedirEncaixe(); };
+    const soltar = () => { document.body.classList.remove('mapa-arrasto'); removeEventListener('pointermove', mover); removeEventListener('pointerup', soltar); };
+    addEventListener('pointermove', mover); addEventListener('pointerup', soltar);
+  });
+  try { if (localStorage.getItem('painel.mapaAoLado')) porMapaAoLado(true); } catch (e) { /* idem */ }
 
   // Explicação do que está sob o mouse, na barra inferior.
   const tip = document.getElementById('tip');
@@ -85,7 +115,7 @@
     Painel.casos.render(s, dt); // casos de diagnóstico // lista de verificação eletrônica (aba Motores e sistemas)
     Painel.educativo.update(dt);
     Painel.tutorial.update(dt);
-    if (abaAtiva === 'instrutor') { tMapa += dt; if (tMapa > 0.1) { tMapa = 0; Painel.mapa.update(); } }
+    if (abaAtiva === 'instrutor' || mapaAoLado) { tMapa += dt; if (tMapa > 0.1) { tMapa = 0; Painel.mapa.update(); } }
   }
   function quadro(t) {
     const dtReal = ultimo === undefined ? 0 : Math.min(0.1, (t - ultimo) / 1000);

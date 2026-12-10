@@ -83,7 +83,7 @@ svg text { font-family: Arial, Helvetica, sans-serif; user-select: none; }
 #tab-principal { padding: 8px 10px; }
 #tab-principal .panel { max-width: none; padding: 10px 14px; margin-bottom: 0; }
 #tab-principal {
-  --big: clamp(110px, min(calc((100vw - var(--edu-w) - 230px) / 5.6), calc((100vh - 21rem) / 2)), 640px);
+  --big: clamp(110px, min(calc((100vw - var(--edu-w) - var(--mapa-w) - 230px) / 5.6), calc((100vh - 21rem) / 2)), 640px);
   --med: calc(var(--big) * .95);
   --small: calc(var(--big) * .8);
 }
@@ -183,7 +183,7 @@ svg text { font-family: Arial, Helvetica, sans-serif; user-select: none; }
 #tab-motores { padding: 8px 10px; }
 #tab-motores .panel { max-width: none; padding: 10px 18px; margin-bottom: 0; }
 /* Piso de 100 px: com o modo educativo (tela estreita) a coluna de alertas desce para uma segunda linha, que precisa caber na altura. */
-#tab-motores { --small: clamp(100px, min(calc((100vh - 15rem) / 4), calc((100vw - var(--edu-w) - 320px) / 8.4)), 360px); }
+#tab-motores { --small: clamp(100px, min(calc((100vh - 15rem) / 4), calc((100vw - var(--edu-w) - var(--mapa-w) - 320px) / 8.4)), 360px); }
 .eng-layout { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 20px; }
 .eng-layout > div { display: flex; flex-direction: column; align-items: center; }
 .oil-grid { display: grid; grid-template-columns: repeat(2, var(--small)); gap: 8px 12px; }
@@ -202,7 +202,7 @@ svg text { font-family: Arial, Helvetica, sans-serif; user-select: none; }
 /* ---- Pedestal: FMS mais largo (limitado pela altura), rádios em pares preenchendo a altura ---- */
 #tab-pedestal { padding: 8px 10px; }
 #tab-pedestal .panel { max-width: none; padding: 12px 18px; margin-bottom: 0; }
-.ped { grid-template-columns: clamp(300px, min(calc((100vw - var(--edu-w)) * .4), calc((100vh - 10rem) * .5)), 900px) 1fr; align-items: stretch; gap: 20px; }
+.ped { grid-template-columns: clamp(300px, min(calc((100vw - var(--edu-w) - var(--mapa-w)) * .4), calc((100vh - 10rem) * .5)), 900px) 1fr; align-items: stretch; gap: 20px; }
 .cdu { align-self: start; }
 .cdu-main { container-type: inline-size; grid-template-columns: 2.2rem 1fr 2.2rem; }
 .screen { font-size: clamp(13px, calc((100cqi - 4.4rem - 36px) / 15), 40px); min-height: 0; padding: .4em .6em; }
@@ -349,8 +349,8 @@ body.edu-on g.edu-hl rect { stroke: #6fd384; stroke-width: 1.5; }
 /* ---- Glass cockpit ---- */
 body:not(.glass) .glass-only { display: none !important; }
 body.glass .analog-only { display: none !important; }
-#tab-principal { --gh: clamp(260px, min(calc(100vh - var(--hdr-h, 3.5rem) - 19rem), calc((100vw - var(--edu-w) - 170px) / 3.45 * 1.25)), 1000px); }
-#tab-motores { --gh: clamp(260px, min(calc(100vh - var(--hdr-h, 3.5rem) - 10rem), calc((100vw - var(--edu-w) - 420px) / 2 * 1.25)), 1000px); }
+#tab-principal { --gh: clamp(260px, min(calc(100vh - var(--hdr-h, 3.5rem) - 19rem), calc((100vw - var(--edu-w) - var(--mapa-w) - 170px) / 3.45 * 1.25)), 1000px); }
+#tab-motores { --gh: clamp(260px, min(calc(100vh - var(--hdr-h, 3.5rem) - 10rem), calc((100vw - var(--edu-w) - var(--mapa-w) - 420px) / 2 * 1.25)), 1000px); }
 .glass-main, .glass-eng { display: flex; justify-content: center; align-items: flex-start; gap: 14px; }
 .gcol { display: flex; flex-direction: column; align-items: center; }
 .gdisp { position: relative; height: var(--gh); aspect-ratio: 4 / 5; background: #000; border: 10px solid #17191c; border-radius: 10px; box-shadow: 0 0 0 2px #3a3e44, inset 0 0 24px #000; }
@@ -667,3 +667,17 @@ body.sem-energia .rwin b, body.sem-energia .rwin small, body.sem-energia #ecl .e
 /* Fusão: GPS, DME/DME e VOR/DME clicáveis (inibir no FMS) */
 .fchip.inib-btn { cursor: pointer; } .fchip.inib-btn:hover { border-color: #666; }
 .fchip.inibido { color: #44d4f4; border-color: #2a6a7a; border-style: dashed; }
+
+/* Mapa ao lado dos painéis (protótipo): o cartão do mapa sai da aba Instrutor e vai para uma coluna fixa à esquerda. */
+body { --mapa-w: 0px; }
+body.mapa-on { --mapa-w: var(--mapa-larg, clamp(380px, 36vw, 1100px)); padding-left: var(--mapa-w); }
+#doca-mapa { display: none; position: fixed; top: 0; left: 0; bottom: var(--barra-h, 70px); width: var(--mapa-w); background: #101215; border-right: 2px solid #2b4a63; z-index: 14; box-sizing: border-box; padding: 8px 10px 8px 8px; }
+body.mapa-on #doca-mapa { display: flex; }
+#doca-mapa .map-card { flex: 1; min-width: 0; margin: 0; }
+#doca-mapa .map-head { flex-wrap: wrap; }
+#doca-puxador { position: absolute; top: 0; right: -4px; bottom: 0; width: 8px; cursor: col-resize; z-index: 1; }
+#doca-puxador:hover, body.mapa-arrasto #doca-puxador { background: #44d4f455; }
+body.mapa-arrasto { user-select: none; cursor: col-resize; }
+#mapa-toggle[aria-pressed="true"] { background: #1f5a7a; color: #fff; border-color: #44d4f4; }
+body.mapa-on .ins { grid-template-columns: 1fr; }
+body.mapa-on .ins-opts { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
