@@ -56,6 +56,7 @@
   // Lista de mensagens ativas, em ordem de prioridade (vermelho, âmbar, branco).
   function lista(s) {
     const out = [];
+    if (Painel.energia && !Painel.energia.ok(s)) return out; // sem energia: sem EICAS
     for (const [id, nivel, txt, cond] of REGRAS) if (cond(s)) out.push({ id, nivel, txt });
     const ord = { w: 0, c: 1, a: 2 };
     return out.sort((a, b) => ord[a.nivel] - ord[b.nivel]);

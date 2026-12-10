@@ -27,6 +27,7 @@
     reversao: s => { const a = s.ind.adc || [{ ias: 0, alt: 0 }, { ias: 0, alt: 0 }]; return [['Fonte ADC · AHRS', `${s.sel.adc === 2 ? 2 : 1} · ${s.sel.ahrs === 2 ? 2 : 1}`], ['Velocidade ADC 1 / 2', `${nf(a[0].ias)} / ${nf(a[1].ias)} kt`], ['Altitude ADC 1 / 2', `${nf(a[0].alt)} / ${nf(a[1].alt)} ft`], ['Reserva (verdade)', `${nf(s.ias)} kt · ${nf(s.altIndStby)} ft`]]; },
     efis: s => [['Mínimos', s.sel.minModo === 'BARO' ? `BARO ${nf(s.sel.da)} ft (altímetro ${nf(s.altInd)} ft)` : `RA ${nf(s.sel.dh)} ft (rádio-alt. ${nf(s.ra)} ft)`], ['Ajuste do altímetro', s.sel.std ? 'STD (1013 hPa)' : `QNH ${s.sel.qnh} hPa`], ['Modo e alcance do ND', Painel.glass ? `${Painel.glass.st.ndModo} · ${Painel.glass.st.ndRange} NM` : '—']],
     ecl: s => { const E = s.ecl || { abertos: [] }, p = E.sel && Painel.ecl.procedimento(s, E.sel); return [['Listas abertas', String(E.abertos.length)], ['Lista mostrada', p ? p.titulo : '—'], ['Itens feitos', p ? `${p.itens.filter(x => x.feito).length} de ${p.itens.length}` : '—']]; },
+    energia: s => [['Bateria · aviônica', `${s.energia.bat ? 'ON' : 'OFF'} · ${s.energia.avion ? 'ON' : 'OFF'}`], ['IRS', s.sens.irs.estado], ['GPS', s.sens.gps.valid ? 'com posição' : 'sem posição']],
     taws: s => [['Alerta', s.taws && s.taws.msg ? s.taws.msg : 'nenhum'], ['Relevo à frente', s.taws && s.taws.flta ? `em ${s.taws.flta.t} s (${nf(s.taws.flta.ter)} ft)` : 'livre'], ['Alerta à frente', s.taws && s.taws.inib ? 'INIBIDO' : 'ativo'], ['Rádio-altímetro', `${nf(s.ra)} ft`]],
     ra: s => [['Altura sobre o terreno', `${nf(s.ra)} ft`], ['Elevação do terreno', `${nf(s.env.terrain)} ft`], ['Altura de decisão (DH)', `${s.sel.dh} ft`]],
     mkr: s => { const m = s.markers || {}; return [['Marcadores acesos', [m.o && 'externo (O)', m.m && 'médio (M)', m.i && 'interno (I)'].filter(Boolean).join(', ') || 'nenhum']]; },
@@ -96,7 +97,7 @@
     ['#compass', 'compass'], ['.fgp-sec, .annun', 'piloto-automatico'],
     ['#n1-1, #n1-2, #n2-1, #n2-2', 'turbofan'], ['#egt-1, #egt-2', 'egt'],
     ['#ff-1, #ff-2, #fq-l, #fq-c, #fq-r, .fogo-pnl', 'combustivel'], ['#oilp, #oilt, #oilq', 'oleo'], ['#vib', 'vibracao'],
-    ['.master, .warn-grid', 'alertas'], ['.taws-pnl', 'taws'], ['.fontes-pnl', 'reversao'], ['.efis', 'efis'], ['#ecl', 'ecl'], ['.gear', 'trem'], ['#flaps', 'flaps'], ['.cdu', 'fms'], ['.acp', 'acp'],
+    ['.master, .warn-grid', 'alertas'], ['.taws-pnl', 'taws'], ['.fontes-pnl', 'reversao'], ['.efis', 'efis'], ['#ecl', 'ecl'], ['.energia-pnl', 'energia'], ['.gear', 'trem'], ['#flaps', 'flaps'], ['.cdu', 'fms'], ['.acp', 'acp'],
     ['#xpdr', 'xpdr'], ['.wx', 'radar-meteo'], ['.unit.fusion', 'fusao'],
     ['#g-pfd', 'pfd'], ['#g-nd', 'nd'], ['#g-eicas, #g-eicas2', 'eicas'], ['#g-syn', 'sinoticos'], ['#g-isi', 'standby'],
   ];

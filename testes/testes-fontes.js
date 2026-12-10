@@ -56,4 +56,21 @@
     v.perto(s.altInd, s.altitude, 1, 'de volta ao QNH');
     s.env.qnh = 1013; s.sel.qnh = 1013;
   });
+
+  teste('Energia: cabine fria apaga aviônica, alertas e receptores; ligar devolve tudo', v => {
+    sim.applyPreset('frio'); sens.reset(s); ap.reset(s); Painel.nav.update(s); sens.update(s, 0.1); sens.indicados(s);
+    v.ok(!Painel.energia.ok(s), 'bateria e aviônica desligadas');
+    v.igual(al.lista(s).length, 0, 'EICAS apagado');
+    v.ok(!s.ind.attOk, 'sem atitude nas telas');
+    v.ok(!s.nav1.valid && !s.sens.gps.valid, 'sem receptores nem GPS');
+    ap.botao(s, 'FD'); v.ok(!s.ap.fd, 'diretor de voo não liga');
+    Painel.energia.alternar(s, 'bat');
+    v.ok(!Painel.energia.ok(s), 'só a bateria não basta');
+    Painel.energia.alternar(s, 'avion'); sens.update(s, 0.1); sens.indicados(s); Painel.nav.update(s);
+    v.ok(s.ind.attOk && s.sens.gps.valid, 'atitude e GPS de volta');
+    v.ok(s.nav1.valid, 'NAV 1 recebe o ILS de Guarulhos');
+    ap.botao(s, 'FD'); v.ok(s.ap.fd, 'FD liga');
+    sim.applyPreset('solo');
+    v.ok(Painel.energia.ok(s), 'outros cenários começam com energia');
+  });
 })();

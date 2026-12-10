@@ -72,6 +72,7 @@
   function redesenhar(s, dt) {
     (porAba[abaAtiva] || []).forEach(g => g.update(s, dt));
     Painel.paineis.update(s, dt);
+    Painel.energia.update(s);
     Painel.radios.update();
     Painel.cdu.update(dt);
     Painel.abaSensores.update(dt);

@@ -41,7 +41,8 @@
   }
   seletor.forEach(e => e.addEventListener('click', () => trocarCdu(+e.dataset.cdu)));
   seletor.forEach(e => e.classList.toggle('on', +e.dataset.cdu === 1));
-  const emPane = () => Painel.fmsSis && Painel.fmsSis.falhou(s, C.num);
+  const semEnergia = () => !!(Painel.energia && !Painel.energia.ok(s));
+  const emPane = () => semEnergia() || (Painel.fmsSis && Painel.fmsSis.falhou(s, C.num));
   const f = () => s.fms;
   const plano = () => (C.rota === 2 ? f().rota2 || (f().rota2 = fms.planoVazio()) : f().mod || f().plano);
   const aviso = m => { C.msg = m; };
@@ -507,6 +508,7 @@
   const TECLA_PAGINA = { INIT: 'INDEX', 'DEP ARR': 'DEPARR', PERF: 'PERF' };
 
   function render() {
+    if (semEnergia()) { if (screen.innerHTML) screen.innerHTML = ''; keyEl('EXEC').classList.remove('lit'); return; }
     if (emPane()) { // FMS deste lado em pane: CDU sem dados
       const o = 3 - C.num, html = [titulo('FMS ' + C.num, ''), '', L(' FMS ' + C.num + ' INOPERANTE', 'm'), '', L(' use o CDU ' + o + ' (FMS ' + o + ')', 's'),
         L(' e a fonte FMS ' + o + ' no painel', 's'), L(' do piloto automático', 's')].concat(Array(6).fill('')).join('\n');

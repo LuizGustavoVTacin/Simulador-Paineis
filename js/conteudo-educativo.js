@@ -175,6 +175,26 @@ const EDU = {
     fontes: ['FAA — Advanced Avionics Handbook (FAA-H-8083-6)'],
   },
 
+  energia: {
+    t: 'Energia e preparação da aviônica', cat: 'Instrumentos de voo',
+    resumo: 'Antes do voo a aviônica é ligada e preparada numa ordem fixa: energia (bateria, depois aviônica), testes, navegação (IRS e FMS) e por fim rádios e piloto automático. Fazer sempre igual evita esquecer etapas.',
+    sinais: [
+      ['BATERIA', 'Liga a barra principal'],
+      ['AVIÔNICA', 'Alimenta computadores e telas: FMS, IRS, GPS, AHRS, rádios, EICAS, TAWS, AP'],
+      ['Reserva', 'Bateria e sensores próprios: funciona com a aviônica desligada'],
+    ],
+    envia: ['Energia para os sistemas.'],
+    recebe: ['Comandos da tripulação.'],
+    fisica: [
+      'A aviônica é ligada depois da bateria (e, no avião real, depois da fonte externa ou do gerador) para proteger os equipamentos dos picos de tensão na partida.',
+      'O IRS precisa de cerca de 10 minutos parado para alinhar; por isso é ligado cedo na preparação.',
+    ],
+    historia: [['—', 'Listas de preparação padronizadas fazem parte das operações de linha aérea há décadas (FAA, AC 120-71, procedimentos padronizados).']],
+    limites: ['Versão simples: só duas chaves; barramentos, geradores, fonte externa e disjuntores ficam para a etapa de diagnóstico.', 'Os motores do simulador continuam funcionando (não há partida simulada).'],
+    rel: ['ecl', 'fms', 'irs'],
+    fontes: ['FAA — Advanced Avionics Handbook (FAA-H-8083-6)', 'FAA — AC 120-71 (Standard Operating Procedures)'],
+  },
+
   ecl: {
     t: 'Lista de verificação eletrônica (ECL)', cat: 'Instrumentos de voo',
     resumo: 'Em vez de procurar o procedimento num manual de papel, a tela mostra a lista da mensagem que apareceu no EICAS. Itens ligados a sensores ficam verdes sozinhos quando a ação é feita (malha fechada); os outros o piloto marca.',

@@ -34,6 +34,7 @@ altitude, velocidade, atitude, motor etc. devem refletir de forma coerente nos i
 - `css/painel.css` – estilos do painel (extraídos do protótipo).
 - `js/svg.js` – utilitários SVG e matemáticos (`Painel.svg`, `Painel.util`).
 - `js/sim.js` – estado da aeronave, comandos e modelo de voo simplificado (`Painel.sim`).
+- `js/energia.js` – energia, versão simples: chaves BATERIA e AVIÔNICA; sem elas a aviônica apaga (`Painel.energia`, em `state.energia`).
 - `js/navdb.js` – base de navegação do Brasil (aeroportos, pistas, ILS, VOR, DME, NDB, marcadores), relevo, mar e variação magnética (`Painel.navdb`). Terminais SP/RJ montadas à mão (AISWEB) têm prioridade; ILS das capitais (AISWEB) sobre as pistas da base gerada; o resto vem de `js/navdb-brasil.js`; fixos e aerovias de `js/navdb-rotas.js` (`trechoAerovia`). Fontes no cabeçalho; não usar para navegação real.
 - `js/navdb-brasil.js` – GERADO por `ferramentas/gerar-navdb.py` (OurAirports, relevo ETOPO1 em grade de 0,1°, declinação WMM2025 em grade de 1°; `ferramentas/wmm.py`). Não editar à mão: regerar.
 - `js/navdb-rotas.js` – GERADO por `ferramentas/baixar-rotas.py` (fixos e aerovias superiores/inferiores do WFS público do DECEA, GeoAISWEB). Não editar à mão: regerar.

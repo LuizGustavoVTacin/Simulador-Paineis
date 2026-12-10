@@ -275,7 +275,7 @@ depois do FMS e da operação.
 | F3 Vertical | Restrições de altitude/velocidade, T/C e T/D, VNAV no AP e A/T, ventos de descida, RTA | ✅ concluída |
 | F4 Navegação e combustível | Seleção/inibição de sensores, sintonia automática, RNP do piloto, atualização de posição, FIX INFO, offset, monitoramento de combustível, alternado, motor inoperante | ✅ concluída |
 | F5 Integração | Dois CDUs, FMS duplo, datalink conceitual (rota e ventos), correção de temperatura fria | ✅ concluída |
-| Operação | Preparação da aviônica antes do voo; painel de controle das telas (EFIS), seletores de fonte (ADC/IRS/FMS 1-2, versão simples), TAWS; alerta → procedimento eletrônico | em andamento (O1–O4 ✅) |
+| Operação | Preparação da aviônica antes do voo; painel de controle das telas (EFIS), seletores de fonte (ADC/IRS/FMS 1-2, versão simples), TAWS; alerta → procedimento eletrônico | ✅ concluída |
 | Diagnóstico | Componentes, barramentos, barras/disjuntores, aba Manutenção, casos com avaliação | adiado |
 
 Os números da aeronave (pesos, velocidades, teto) são fictícios e derivados do próprio modelo de voo (regra 1).
@@ -442,7 +442,7 @@ Com a F5, as etapas do FMS (F1–F5) estão concluídas. Próximas da lista: **O
 - **O2 Seletores de fonte** (concluída) — ADC 1/2 e AHRS 1/2 (versão simples; o FMS 1/2 já existe desde a F5).
 - **O3 Painel EFIS** (concluída) — modos do ND (arco/rosa), mínimos BARO/RA, STD, filtros do mapa.
 - **O4 Procedimento eletrônico** (concluída) — da mensagem do CAS à lista de verificação na tela, com itens conferidos pelo estado.
-- **O5 Preparação da aviônica** — sequência antes do voo (energia, IRS, FMS, rádios, testes) como atividade.
+- **O5 Preparação da aviônica** (concluída) — sequência antes do voo (energia, IRS, FMS, rádios, testes) como atividade.
 
 ### O1: TAWS (concluída)
 
@@ -488,3 +488,19 @@ para o alerta de "pouso fora da pista"; sem modo 2 (aproximação do terreno pel
    mensagem continuar ativa).
 2. Tela na aba Motores e sistemas, nas duas cabines. Atividade **Fogo no motor com a lista eletrônica**; ficha.
 3. Testes: 3 novos + o percurso da atividade (189 no total). Conferido no navegador.
+
+### O5: preparação da aviônica (concluída)
+
+1. `js/energia.js` (`Painel.energia`, `s.energia = { bat, avion }`): chaves BATERIA e AVIÔNICA na aba Motores e
+   sistemas. Sem as duas: telas, CDU, rádios e lista eletrônica apagados; IRS desliga (perde o alinhamento), GPS,
+   AHRS e receptores sem sinal, EICAS e TAWS mudos, FD e AP não ligam. Reserva integrada, instrumentos de reserva e
+   bússola continuam.
+2. Cenário novo **Cabine fria em Guarulhos** (`energia: { bat: false, avion: false }`); os outros começam com energia.
+3. Atividade **Preparação da aviônica na cabine fria**: bateria → aviônica → teste do TAWS → IRS em NAV → POS INIT →
+   alinhamento (encurtado para 30 s com `irs.rapido`) → FD e altitude da autorização. Ficha educativa.
+4. Testes: 1 novo + o percurso da atividade (191 no total). Conferido no navegador.
+
+Limitações: sem barramentos, fonte externa, geradores nem disjuntores (etapa Diagnóstico); os motores continuam
+funcionando na cabine fria (não há partida simulada).
+
+Com a O5, a etapa **Operação** está concluída. Próxima da lista: **Diagnóstico** (adiada até decisão do usuário).

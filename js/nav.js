@@ -118,6 +118,11 @@
   function update(s) {
     // Receptor em pane (falha do instrutor): sem sinal, como se a estação estivesse fora do ar.
     const f = s.falhas || {}, pane = freq => ({ freq, valid: false, dmeValid: false, id: null, falha: true });
+    if (Painel.energia && !Painel.energia.ok(s)) { // sem energia: todos os receptores apagados
+      const sem = freq => ({ freq, valid: false, dmeValid: false, id: null, falha: true });
+      Object.assign(s, { nav1: sem(s.radios.nav1.a), nav2: sem(s.radios.nav2.a), adf1: sem(s.radios.adf1.a), adf2: sem(s.radios.adf2.a), markers: { o: false, m: false, i: false } });
+      s.hsi = hsi(s); s.rmi = rmi(s); return;
+    }
     s.nav1 = f.nav1 ? pane(s.radios.nav1.a) : receptorNav(s, s.radios.nav1.a, s.sel.crs1);
     s.nav2 = f.nav2 ? pane(s.radios.nav2.a) : receptorNav(s, s.radios.nav2.a, s.sel.crs2);
     s.adf1 = f.adf ? pane(s.radios.adf1.a) : receptorAdf(s, s.radios.adf1.a);
