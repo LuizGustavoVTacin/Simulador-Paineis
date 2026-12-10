@@ -272,7 +272,7 @@ depois do FMS e da operação.
 |-------|----------|--------|
 | F1 Inicialização e desempenho | Peso no modelo de voo; IDENT (ciclos AIRAC), POS INIT (posição do IRS), PERF INIT (ZFW, reservas, cost index, nível), altitudes ótima/máxima, TAKEOFF REF (V1/VR/V2 no PFD e no velocímetro), APPROACH REF (VREF), previsão de combustível, fila de mensagens; atividade "Inicializando o FMS" | ✅ concluída |
 | F2 Rota e procedimentos | Aerovias, SID/STAR/aproximações (SBGR, SBSP, SBGL, SBRJ, SBBR, montadas à mão pelo AISWEB), descontinuidades, espera, rotas da companhia, rota secundária, aproximação perdida | ✅ concluída |
-| F3 Vertical | Restrições de altitude/velocidade, T/C e T/D, VNAV no AP e A/T, ventos de descida, RTA | — |
+| F3 Vertical | Restrições de altitude/velocidade, T/C e T/D, VNAV no AP e A/T, ventos de descida, RTA | ✅ concluída |
 | F4 Navegação e combustível | Seleção/inibição de sensores, sintonia automática, RNP do piloto, atualização de posição, FIX INFO, offset, monitoramento de combustível, alternado, motor inoperante | — |
 | F5 Integração | Dois CDUs, FMS duplo, datalink conceitual (rota e ventos), correção de temperatura fria | — |
 | Operação | Preparação da aviônica antes do voo; painel de controle das telas (EFIS), seletores de fonte (ADC/IRS/FMS 1-2, versão simples), TAWS; alerta → procedimento eletrônico | — |
@@ -306,7 +306,7 @@ Os números da aeronave (pesos, velocidades, teto) são fictícios e derivados d
 8. Testes: 10 novos (137 no total). Conferido no navegador (Edge sem janela): páginas, mensagens, cursores no
    velocímetro e no PFD, card do instrutor, sem erros.
 
-Limitações conhecidas: previsões sem vento (vento em rota chega na F3); V1 simplificada (VR − 3, sem cálculo de pista);
+Limitações conhecidas: previsões sem vento (o vento de cruzeiro entrou na F3); V1 simplificada (VR − 3, sem cálculo de pista);
 o modelo de voo não tem teto físico realista, por isso a altitude máxima vem de uma tabela fictícia pelo peso.
 
 ### F2: rota e procedimentos (concluída)
@@ -349,3 +349,33 @@ o modelo de voo não tem teto físico realista, por isso a altitude máxima vem 
 13. FMS: rota de um ponto só que vira o início da STAR (ex.: "UZ171 até KEVUN") não gera mais descontinuidade; a
     aerovia digitada fica guardada em `viaRota`.
 14. Testes: 3 novos (157 no total). Conferido no navegador: LEGS, DEP/ARR e mapa com as rotas novas, sem erros.
+
+### F3: vertical (concluída)
+
+1. `js/vnav.js` (`Painel.vnav`): perfil vertical da rota ativa a partir da posição estimada. Subida pela razão do
+   próprio modelo de voo (velocidade econômica, 250 kt abaixo de 10.000 ft); descida calculada de trás para a frente,
+   da cabeceira (restrição da pista ou 1.500 ft sobre o destino) até o nível, com 3 NM por 1.000 ft corrigidos pelo
+   vento das camadas de descida. T/C e T/D com posição; altitude prevista em cada ponto; desvio vertical (VDEV).
+2. Restrições: SID = subida, STAR/aproximação = descida; pontos em rota contam como subida antes do T/D e como
+   descida depois (duas passadas). Restrições de velocidade: na subida, a próxima; na descida, a redução começa
+   alguns NM antes do fixo e vale até o fim da chegada.
+3. Modo **VNAV** no piloto automático (botão na seção FMS e lâmpada no anunciador; armado no solo, engata a 400 ft):
+   **VNAV SPD** (subida: velocidade pela arfagem, A/T em THR CLB), **VNAV PTH** (nível ou trajetória de descida,
+   A/T na velocidade do FMS) e **VNAV ALT** (parado na altitude do painel, que o VNAV nunca atravessa: para descer,
+   baixa-se o painel perto do T/D). Nível novo abaixo em cruzeiro: desce a 1.000 ft/min. GS captura por cima do VNAV.
+4. CDU: tecla **VNAV** (abre na fase do voo) com SUBIDA, CRUZEIRO e DESCIDA: nível, velocidade econômica ou
+   selecionada, próxima restrição, T/C e T/D (distância e hora), ótima/máxima, vento de cruzeiro, hora UTC da
+   simulação, **RTA** (fixo e hora; ETA, erro e velocidade necessária), fim da descida, VDEV, razão da trajetória e três
+   camadas de vento de descida ("FL250 270/40"). Na LEGS, a altitude prevista aparece em letra pequena.
+5. Mensagens: AJUSTE ALT DO PAINEL (passou do T/D sem baixar o painel), AUMENTE O ARRASTO (alto e rápido em marcha
+   lenta), RTA IMPOSSÍVEL. A previsão de tempo e combustível (PERF) usa o vento de cruzeiro e a velocidade selecionada.
+6. Telas: FMA "VNAV SPD/PTH/ALT"; alvo de velocidade do FMS em magenta no PFD; VDEV no PFD na descida; T/C e T/D
+   (círculo verde) no ND e no mapa do instrutor.
+7. Relógio da simulação (UTC): começa na hora real e anda com o tempo simulado (pausa e aceleração).
+8. Atividade **Descida com VNAV: T/D, vento e altitude do painel** e ficha educativa **VNAV**.
+9. Testes: 6 novos (164 no total): perfil e restrições, ventos (T/D antes com cauda, depois com proa), descida VNAV
+   completa (altitude do painel, trajetória, restrições, 250 kt), subida com restrição e nivelamento, armar/segundo
+   toque, RTA. Conferido no navegador: CDU, painel, PFD/ND e mapa, sem erros.
+
+Limitações conhecidas: perfil de descida simplificado (sem trechos de desaceleração desenhados, sem freio
+aerodinâmico automático); o vento usado é o digitado, não o medido; RTA só no cruzeiro.

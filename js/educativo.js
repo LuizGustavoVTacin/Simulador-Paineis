@@ -9,7 +9,7 @@
   const sinal = v => (v > 0 ? '+' : v < 0 ? '−' : '') + nf(Math.abs(v));
   const fq = (v, d = 2) => nf(v, d);
   const rec = r => !r ? '—' : r.falha ? 'receptor em pane' : r.valid ? `${r.id}${r.dmeValid ? ` · ${nf(r.dme, 1)} NM` : ''}` : r.dmeValid ? `só DME ${nf(r.dme, 1)} NM` : 'sem sinal';
-  const M = { ROL: 'ROL', HDG: 'HDG', VOR: 'NAV (VOR)', LOC: 'LOC', BC: 'BC', LNAV: 'LNAV', PIT: 'PIT', ALT: 'ALT', ALTS: 'ALT*', VS: 'VS', IAS: 'IAS', GS: 'GS' };
+  const M = { ROL: 'ROL', HDG: 'HDG', VOR: 'NAV (VOR)', LOC: 'LOC', BC: 'BC', LNAV: 'LNAV', PIT: 'PIT', ALT: 'ALT', ALTS: 'ALT*', VS: 'VS', IAS: 'IAS', GS: 'GS', VNAV: 'VNAV' };
   const motor = (s, f) => `${f(s.eng[0])} · ${f(s.eng[1])}`;
 
   // ---------- Valores ao vivo por ficha: lista de [rótulo, valor] lida do estado ----------
@@ -41,6 +41,12 @@
     adf: s => [['ADF 1', `${s.radios.adf1.a} kHz · ${s.adf1 && s.adf1.valid ? `${s.adf1.id}, marcação relativa ${pad3(s.adf1.brg - s.heading)}°` : 'sem sinal'}`], ['ADF 2', `${s.radios.adf2.a} kHz · ${s.adf2 && s.adf2.valid ? s.adf2.id : 'sem sinal'}`]],
     fms: s => { const f = s.fms || {}, o = f.out || {}; return [['Rota', f.ativo ? f.pontos.map(p => p.id).join(' → ') : 'nenhuma ativa'], ['Próximo ponto', o.valid ? `${o.toId} · ${nf(o.dist, 1)} NM · DTK ${pad3(o.dtk)}°` : '—'],
       ['Desvio lateral', o.valid ? `${nf(Math.abs(o.xtk), 2)} NM ${o.xtk > 0 ? 'à direita' : 'à esquerda'}` : '—'], ['Posição usada', s.sens ? `${s.sens.fusao.fonte} (ANP ${nf(s.sens.fusao.anp, 2)} NM)` : '—']]; },
+    vnav: s => { const V = Painel.vnav && Painel.vnav.estado(s), a = s.ap || {};
+      if (!V) return [['Perfil', 'sem rota ativa']];
+      return [['Fase · modo', `${{ SUB: 'subida', CRZ: 'cruzeiro', DES: 'descida' }[V.fase]} · ${a.vert === 'VNAV' ? 'VNAV ' + a.vnavSub : a.vnavArm ? 'VNAV armado' : 'VNAV desligado'}`],
+        ['Nível de cruzeiro · altitude do painel', `${nf(V.crz)} · ${nf(s.sel.alt)} ft`], ['Velocidade do FMS', `${nf(V.ias)} kt`],
+        ['T/C · T/D', `${V.tc ? nf(V.dTC, 1) + ' NM' : '—'} · ${V.td ? nf(V.dTD, 1) + ' NM' : V.fase === 'DES' ? 'passou' : '—'}`],
+        ['Desvio vertical (VDEV)', V.fase === 'DES' ? `${sinal(Math.round(V.vdev))} ft ${V.vdev > 0 ? '(acima)' : '(abaixo)'}` : '—']]; },
     gnss: s => { const g = s.sens.gps; return [['Estado', g.valid ? 'posição válida' : 'SEM POSIÇÃO'], ['Satélites usados · HDOP', `${g.nUsados} · ${nf(g.hdop, 1)}`], ['RAIM (integridade)', g.raim ? 'disponível' : 'INDISPONÍVEL'], ['Erro real agora', `${nf(Math.hypot(g.err.e, g.err.n) * 1852)} m`]]; },
     pbn: s => { const F = s.sens.fusao; return [['Fase · RNP exigida', `${F.fase} · ${nf(F.rnp, 2)} NM`], ['ANP (precisão estimada)', `${nf(F.anp, 2)} NM`], ['Situação', F.unable ? 'UNABLE RNP' : 'dentro do exigido']]; },
     xpdr: s => { const X = s.radios.xpdr; return [['Código · modo', `${X.code} · ${X.mode}`], ['Altitude-pressão informada', X.mode === 'STBY' ? 'nenhuma (STBY)' : `FL${String(Math.round((s.altitude + (1013 - s.env.qnh) * 27) / 100)).padStart(3, '0')}`], ['IDENT', X.ident > 0 ? `ativo, ${nf(X.ident)} s` : '—']]; },
@@ -99,7 +105,8 @@
     for (const prefixo in tabela) if (t.startsWith(prefixo)) { e.dataset.edu = tabela[prefixo]; break; }
   });
   porTexto('.radio', '.rname span', { 'VHF COM': 'vhfcom', 'VHF NAV': 'vhfnav', 'ADF': 'adf', 'HF': 'hf', 'SATCOM': 'satcom', 'DATALINK': 'cpdlc' });
-  porTexto('.annun .alamp', null, { 'LOC': 'ils', 'GS': 'ils', 'LNAV': 'pbn' });
+  porTexto('.annun .alamp', null, { 'LOC': 'ils', 'GS': 'ils', 'LNAV': 'pbn', 'VNAV': 'vnav' });
+  document.querySelectorAll('.fgp [data-ap="VNAV"]').forEach(e => { e.dataset.edu = 'vnav'; });
   porTexto('.fgp-sec', '.lab', { 'FMS': 'fms' });
   porTexto('.unit:not(.fusion)', '.uname span', { 'GPS': 'gnss', 'INERCIAL': 'irs', 'IRS': 'irs', 'AHRS': 'ahrs', 'TACAN': 'tacan', 'VOR/DME': 'vordme', 'DME/DME': 'dmedme' });
   porTexto('#tab-instrutor .card', 'h3', { 'TEMPO': 'metar', 'AMBIENTE': 'metar' });

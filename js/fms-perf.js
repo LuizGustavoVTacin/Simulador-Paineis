@@ -29,7 +29,9 @@
   const MESES = ['JAN', 'FEV', 'MAR', 'ABR', 'MAI', 'JUN', 'JUL', 'AGO', 'SET', 'OUT', 'NOV', 'DEZ'];
 
   function novoInit() {
-    return { base: null, zfw: null, reserva: null, ci: null, crz: null, to: { flaps: null }, app: { flaps: null, vref: null } };
+    // vclb/vcrz/vdes, ventoCrz, ventosDes e rta: páginas VNAV (vnav.js).
+    return { base: null, zfw: null, reserva: null, ci: null, crz: null, to: { flaps: null }, app: { flaps: null, vref: null },
+      vclb: null, vcrz: null, vdes: null, ventoCrz: null, ventosDes: [null, null, null], rta: null };
   }
   const init = f => f.init || (f.init = novoInit());
   const noSolo = s => s.altitude <= s.env.terrain + 1;
@@ -88,7 +90,7 @@
   // ---------- Previsões ----------
   // Combustível e tempo para voar "dist" NM a partir da altitude atual: subida com empuxo máximo até o nível de
   // cruzeiro, cruzeiro na Mach econômica e descida em marcha lenta (3 NM por 1.000 ft). Sem vento (chega na F3).
-  function viagem(dist, alt0, crz, gw, ci, elevDest = 0) {
+  function viagem(dist, alt0, crz, gw, ci, elevDest = 0, opc = {}) {
     const E = econ(ci);
     let t = 0, kg = 0, resto = dist;
     // Descida
@@ -109,10 +111,11 @@
     }
     t += tClb; kg += kgClb; resto -= dClb + dDes;
     // Cruzeiro
-    const altC = Math.max(alt0, crz), iasC = iasCruzeiro(altC, ci);
-    const tasC = Math.max(150, sim.tas(iasC, altC));
+    // opc.proa: vento de proa (+) ou cauda (−) no cruzeiro, em kt (VNAV, F3); opc.iasCrz: velocidade selecionada.
+    const altC = Math.max(alt0, crz), iasC = opc.iasCrz || iasCruzeiro(altC, ci);
+    const tasC = Math.max(150, sim.tas(iasC, altC)), gsC = Math.max(100, tasC - (opc.proa || 0));
     const ffC = sim.fluxoNivelado(iasC, altC, gw - kg) || sim.fluxoMax(altC);
-    const tC = Math.max(0, resto) / tasC * 60;
+    const tC = Math.max(0, resto) / gsC * 60;
     t += tC; kg += ffC * tC / 60;
     // Descida (marcha lenta, TAS média no meio da descida)
     const meioD = (altC + elevDest) / 2, tasD = Math.max(150, sim.tas(Math.min(E.desIas, 250), meioD));
@@ -136,7 +139,10 @@
     if (dist == null || gw == null) return null;
     const dest = p.dest && db.buscar(p.dest), elev = dest && dest.elev != null ? dest.elev : 0;
     const crz = I.crz != null ? I.crz : Math.max(s.altitude, 10000);
-    const v = viagem(dist, s.altitude, crz, gw, I.ci, elev);
+    // Vento de cruzeiro digitado (VNAV CRZ): componente na direção do destino.
+    let proa = 0;
+    if (I.ventoCrz && dest) { const pos = s.posFms || s, b = db.distRumo(pos.lat, pos.lon, dest.lat, dest.lon).b; proa = I.ventoCrz.vel * Math.cos((I.ventoCrz.dir - b) * Math.PI / 180); }
+    const v = viagem(dist, s.altitude, crz, gw, I.ci, elev, { proa, iasCrz: I.vcrz });
     return { dist, min: v.min, kg: v.kg, efob: s.fuelQty - v.kg, gwPouso: gw - v.kg };
   }
 

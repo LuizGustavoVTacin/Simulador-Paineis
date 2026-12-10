@@ -1,7 +1,7 @@
 // CDU do FMS: tela de 13 linhas × 24 colunas, teclas laterais (LSK), teclas de página, teclado e EXEC.
 // Páginas simuladas: INIT/REF (índice), IDENT, POS INIT, PERF INIT (2 páginas), TAKEOFF REF, APPROACH REF,
 // RTE (rota, com aerovias), LEGS (pernas: restrições, descontinuidades), DEP/ARR (SID, STAR, aproximação), ESPERA,
-// DIR (direto para), PROG (progresso) e NAV RAD (rádios).
+// DIR (direto para), PROG (progresso), NAV RAD (rádios) e VNAV (SUBIDA, CRUZEIRO e DESCIDA, vnav.js).
 // O rascunho mostra, nesta ordem: erro da última entrada, mensagem do FMS (fms-perf.js; CLR apaga) e o que foi digitado.
 // Digitação: pelos botões da tela ou pelo teclado físico depois de clicar no CDU (Esc ou clique fora solta).
 (function () {
@@ -193,6 +193,7 @@
     const linhas = [titulo('LEGS ROTA ' + C.rota + (F.mod ? ' MOD' : ''), `${C.sub + 1}/${nPag}`)];
     if (!lista.length) linhas.push('', L(' SEM ROTA', 's'), L(' crie em RTE ou DEP/ARR', 's'));
     const pag = lista.slice(C.sub * POR_LEGS, C.sub * POR_LEGS + POR_LEGS);
+    const V = C.rota === 1 && !F.mod && F.ativo && Painel.vnav.estado(s), prev = V && Object.fromEntries(V.prev.map(x => [x.id, x.alt]));
     // Ponto anterior ao primeiro da página (para curso e distância).
     const iPrim = C.sub * POR_LEGS;
     let ant = iPrim > 0 ? coordDe(lista[iPrim - 1].id) : (F.ativo && !F.mod && F.out.valid ? null : coordDe(p.wps[lista[0] ? lista[0].k - 1 : -1] || p.orig));
@@ -207,7 +208,9 @@
         rot = ' ' + pad3(r.b - db.varMag(c.lat, c.lon)) + '° ' + nf(dist, dist < 10 ? 1 : 0) + ' NM';
       }
       const esp = p.espera[it.id] ? (F.hold && F.hold.id === it.id ? 'EM ESPERA ' : 'ESPERA ') : '';
-      linhas.push(L(lr(rot, esp), 's'), lrc(' ' + it.id, textoRestr(p.restr[it.id]) + ' ', it.k === ativoK ? 'm' : null, 'c'));
+      // Sem restrição: a altitude prevista pelo VNAV, em letra pequena (só na rota ativa, sem alteração pendente).
+      const rt = textoRestr(p.restr[it.id]), pv = !rt && prev && prev[it.id];
+      linhas.push(L(lr(rot, esp), 's'), lrc(' ' + it.id, (rt || (pv != null ? altTxt(pv) : '')) + ' ', it.k === ativoK ? 'm' : null, rt ? 'c' : 's'));
       ant = c;
     }
     while (linhas.length < 10) linhas.push('');
@@ -224,6 +227,72 @@
     if (F.mod) linhas[10] = L('<CANCELAR', 'c');
     return linhas;
   }
+  // ---------- VNAV (F3): SUBIDA 1/3, CRUZEIRO 2/3, DESCIDA 3/3 ----------
+  const VN = Painel.vnav;
+  const d2 = m => '.' + String(Math.round(m * 100)).padStart(2, '0');
+  const altTxt = v => v == null ? '-----' : v >= 10000 ? fl(v) : String(Math.round(v));
+  // Distância e hora prevista de um ponto à frente (d em NM).
+  const distHora = d => d == null || d < 0 ? '---' : nf(d, d < 10 ? 1 : 0) + 'NM ' + VN.fmtHora(VN.hora(s) + d / Math.max(100, s.gs) * 3600).slice(0, 4);
+  const proxRestr = (V, des) => V && V.L.find(p => p.r && (p.r.a1 != null || p.r.vel) && !!p.des === des);
+  function paginaVNAV() {
+    const X = I(), V = VN.estado(s), E = perf.econ(X.ci);
+    C.sub = Math.min(C.sub, 2);
+    const pg = `${C.sub + 1}/3`, sel = k => X[k] != null;
+    const semRota = !V ? L(' sem rota ativa', 's') : '';
+    if (C.sub === 0) {
+      const r = proxRestr(V, false);
+      return [titulo(`SUBIDA ${sel('vclb') ? 'SEL' : 'ECON'}`, pg),
+        L(lr(' NÍVEL CRZ', 'PRÓX RESTRIÇÃO '), 's'), lr(' ' + (X.crz != null ? fl(X.crz) : caixas(5)), r ? `${r.id} ${textoRestr(r.r)} ` : '----- '),
+        L(lr(' VEL ' + (sel('vclb') ? 'SEL' : 'ECON'), 'T/C '), 's'),
+        lrc(' ' + (sel('vclb') ? String(X.vclb) : `${E.clbIas}/${d2(E.clbMach)}`), (V && V.tc ? distHora(V.dTC) : '---') + ' ', null, 's'),
+        L(lr(' LIMITE VEL', 'VEL FMS '), 's'), lr(` ${VN.P.LIM_VEL}/${VN.P.LIM_ALT}`, (V ? V.ias + 'KT' : '---') + ' '),
+        L(lr('', 'FASE '), 's'), lr('', (V ? { SUB: 'SUBIDA', CRZ: 'CRUZEIRO', DES: 'DESCIDA' }[V.fase] : '---') + ' '),
+        semRota, L(sel('vclb') ? '<ECON' : '', 'c')];
+    }
+    if (C.sub === 1) {
+      const alts = perf.gwFms(f(), s) != null ? perf.altitudes(perf.gwFms(f(), s)) : null, R = V && V.rta, cfg = X.rta;
+      const w = X.ventoCrz;
+      return [titulo(`CRUZEIRO ${sel('vcrz') ? 'SEL' : 'ECON'}`, pg),
+        L(lr(' NÍVEL CRZ', 'ÓTIMA/MÁX '), 's'), lr(' ' + (X.crz != null ? fl(X.crz) : caixas(5)), alts ? `${fl(alts.opt)}/${fl(alts.max)} ` : '----- '),
+        L(lr(' VEL ' + (sel('vcrz') ? 'SEL' : 'ECON'), 'T/D '), 's'),
+        lrc(' ' + (sel('vcrz') ? String(X.vcrz) : `${X.crz != null ? Math.round(perf.iasCruzeiro(X.crz, X.ci)) : '---'}/${d2(E.crzMach)}`), (V && V.td ? distHora(V.dTD) : '---') + ' ', null, 's'),
+        L(lr(' VENTO CRZ', 'HORA (UTC) '), 's'), lr(' ' + (w ? `${pad3(w.dir)}/${w.vel}` : '---/--'), VN.fmtHora(VN.hora(s), true) + ' '),
+        L(lr(' RTA FIXO', 'HORA RTA '), 's'), lr(' ' + (cfg ? cfg.fix : caixas(5)), (cfg && cfg.t != null ? VN.fmtHora(cfg.t) : caixas(4)) + ' '),
+        L(lr(' ETA  ERRO', 'VEL RTA '), 's'),
+        R && !R.passou ? lrc(` ${VN.fmtHora(R.eta).slice(0, 4)} ${R.erro >= 0 ? '+' : '-'}${Math.abs(R.erro) < 600 ? Math.round(Math.abs(R.erro)) + 'S' : Math.round(Math.abs(R.erro) / 60) + 'MIN'}`, (R.impossivel ? 'IMPOSSÍVEL' : R.ias != null ? R.ias + 'KT' : '---') + ' ', null, R.impossivel ? 'm' : null)
+          : L(R && R.passou ? ' fixo fora da rota' : ' -----', 's')];
+    }
+    const r = proxRestr(V, true), W = X.ventosDes || [];
+    const vtxt = k => W[k] ? `${altTxt(W[k].alt)} ${pad3(W[k].dir)}/${W[k].vel}` : '-----';
+    const ult = V && V.L[V.L.length - 1];
+    return [titulo(`DESCIDA ${sel('vdes') ? 'SEL' : 'ECON'}`, pg),
+      L(lr(' FIM DESCIDA', 'VDEV '), 's'),
+      lr(' ' + (ult ? `${ult.id} ${altTxt(V.altFim)}` : '-----'), (V && V.fase === 'DES' ? `${V.vdev >= 0 ? '+' : '-'}${Math.round(Math.abs(V.vdev) / 10) * 10}FT` : '---') + ' '),
+      L(lr(' VEL ' + (sel('vdes') ? 'SEL' : 'ECON'), 'T/D '), 's'),
+      lrc(' ' + (sel('vdes') ? String(X.vdes) : `${d2(E.desMach)}/${E.desIas}`), (V && V.td ? distHora(V.dTD) : V && V.fase === 'DES' ? 'PASSOU' : '---') + ' ', null, 's'),
+      L(lr(' PRÓX RESTRIÇÃO', 'RAZÃO TRAJ '), 's'), lr(' ' + (r ? `${r.id} ${textoRestr(r.r)}` : '-----'), (V && V.fase === 'DES' ? Math.round(V.vsPath / 10) * 10 + 'FPM' : '---') + ' '),
+      L(lr(' VENTO DES 1', 'VENTO DES 2 '), 's'), lr(' ' + vtxt(0), vtxt(1) + ' '),
+      L(lr(' VENTO DES 3', 'LIMITE VEL '), 's'), lr(' ' + vtxt(2), `${VN.P.LIM_VEL}/${VN.P.LIM_ALT} `)];
+  }
+  function inserirVnav(lado, n) {
+    const rp = C.rascunho, F = f(), k = lado + n;
+    const vel = ['vclb', 'vcrz', 'vdes'][C.sub];
+    if (C.sub === 0 && k === 'L5') return aplicar(VN.setVel(F, 'vclb', 'DELETE'));
+    if (!rp) return;
+    if (C.sub < 2 && k === 'L1') return aplicar(perf.setCrz(F, rp));
+    if (k === 'L2') return aplicar(VN.setVel(F, vel, rp));
+    if (C.sub === 1) {
+      if (k === 'L3') return aplicar(VN.setVentoCrz(F, rp));
+      if (k === 'L4') return aplicar(VN.setRtaFix(F, rp));
+      if (k === 'R4') return aplicar(VN.setRtaHora(F, rp));
+    }
+    if (C.sub === 2) {
+      const camada = { L4: 0, R4: 1, L5: 2 }[k];
+      if (camada != null) return aplicar(VN.setVentoDes(F, camada, rp));
+    }
+    aviso('ENTRADA INVÁLIDA');
+  }
+
   const pf = () => s.posFms || s; // posição estimada pela fusão de sensores
   function paginaPROG() {
     const F = f(), o = F.out || {};
@@ -254,7 +323,7 @@
   }
   const PAGINAS = { INDEX: paginaINDEX, IDENT: paginaIDENT, POS: paginaPOS, PERF: paginaPERF, TAKEOFF: paginaTAKEOFF, APPROACH: paginaAPPROACH,
     RTE: paginaRTE, LEGS: paginaLEGS, DIR: paginaDIR, PROG: paginaPROG, 'NAV RAD': paginaNAVRAD,
-    DEPARR: paginaDEPARR, DEP: paginaDEP, ARR: paginaARR, HOLD: paginaHOLD };
+    DEPARR: paginaDEPARR, DEP: paginaDEP, ARR: paginaARR, HOLD: paginaHOLD, VNAV: paginaVNAV };
   // Teclas de função que abrem páginas com outro nome.
   const TECLA_PAGINA = { INIT: 'INDEX', 'DEP ARR': 'DEPARR', PERF: 'PERF' };
 
@@ -542,6 +611,7 @@
     else if (['DEPARR', 'DEP', 'ARR'].includes(C.pagina)) inserirProc(lado, n);
     else if (C.pagina === 'HOLD') inserirHold(lado, n);
     else if (C.pagina === 'NAV RAD') sintonizar(lado, n);
+    else if (C.pagina === 'VNAV') inserirVnav(lado, n);
     f().editando = 1;
     render();
   }
@@ -555,6 +625,9 @@
     else if (nome === 'EXEC') { if (f().mod) { fms.executar(f(), s); C.pagina = C.pagina === 'DIR' ? 'LEGS' : C.pagina; } }
     else if (nome === 'NEXT') C.sub++;
     else if (nome === 'PREV') C.sub = Math.max(0, C.sub - 1);
+    else if (nome === 'VNAV') { // abre na página da fase do voo
+      const V = Painel.vnav.estado(s); C.pagina = 'VNAV'; C.rota = 1; C.sub = V ? { SUB: 0, CRZ: 1, DES: 2 }[V.fase] : 0;
+    }
     else { C.pagina = TECLA_PAGINA[nome] || nome; C.sub = 0; if (nome !== 'DEP ARR') C.rota = 1; } // DEP ARR segue a rota da página
     render();
   }

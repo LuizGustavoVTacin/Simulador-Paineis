@@ -88,6 +88,41 @@
       ],
     },
     {
+      id: 'vnav', t: 'Descida com VNAV: T/D, vento e altitude do painel', dur: '≈ 6 min', tab: 'pedestal',
+      setup(ctx, s) {
+        ctx.cenario('cruzeiro');
+        const F = Painel.fms, V = Painel.vnav, ap = Painel.ap;
+        Painel.fmsPerf.preencher(s.fms, s, { crz: 25000 });
+        F.escolher(s.fms, 'star', 'PABEB1A'); F.escolher(s.fms, 'starTrans', 'VUREP'); F.escolher(s.fms, 'app', 'ILS10');
+        F.editar(s.fms, m => { m.wps = m.wps.filter(x => x !== 'DISC'); }); F.executar(s.fms, s); V.invalidar();
+        // Leva a aeronave para 25 NM antes do T/D, na perna dele, voando direto para o fim da perna.
+        const E = V.estado(s), p = E && E.L.find(x => x.d >= E.dTD);
+        if (p) {
+          const b = db.distRumo(p.de.lat, p.de.lon, p.lat, p.lon).b, [la, lo] = db.destino(E.td.lat, E.td.lon, b + 180, 25);
+          Object.assign(s, { lat: la, lon: lo, heading: mod(b - db.varMag(la, lo), 360) });
+          s.env.terrain = db.terreno(la, lo);
+          if (Painel.sensores) Painel.sensores.reset(s); // a posição estimada vai junto
+          F.diretoPara(s.fms, s, p.id); F.executar(s.fms, s);
+        }
+        Object.assign(s.sel, { hdg: Math.round(s.heading), alt: 25000, hsiSrc: 'FMS' });
+        sim.trim(); F.update(s.fms, s); Painel.nav.update(s); V.invalidar(); s.fms.vfase = null;
+        ap.reset(s); for (const k of ['AP', 'LNAV', 'ALT', 'AT']) ap.botao(s, k);
+        Object.assign(cdu(), { pagina: 'LEGS', rascunho: '', msg: '', sub: 0 });
+      },
+      steps: [
+        { alvo: '.cdu', texto: 'Cruzeiro a <b>FL250</b> para o Galeão, com a chegada <b>PABEB 1A</b> e o ILS 10 no FMS; o piloto automático está em <b>LNAV</b> e <b>ALT</b>. A navegação vertical (<b>VNAV</b>) calcula o perfil: a <b>subida</b> até o nível, o <b>cruzeiro</b> e a <b>descida</b>, que o FMS planeja <b>de trás para a frente</b>, da cabeceira até o nível de cruzeiro, passando pelas restrições da chegada. Onde a descida encontra o cruzeiro fica o <b>T/D</b> (topo de descida). Na LEGS, as altitudes em <b>letra pequena</b> são as previstas pelo VNAV; as grandes, restrições da carta.' },
+        { alvo: '.cdu .keys', texto: 'Pressione <kbd>VNAV</kbd>. O CDU abre na página da fase do voo: <b>CRUZEIRO</b> (2/3), com a velocidade econômica, a distância e a hora do T/D, o vento de cruzeiro e o <b>RTA</b> (hora pedida num fixo).', check: () => cdu().pagina === 'VNAV' },
+        { alvo: '.cdu', texto: 'Pressione <kbd>NEXT</kbd> para a página <b>DESCIDA</b>. O controle informa vento forte de cauda na descida: digite <kbd>FL250 250/50</kbd> e insira em <b>VENTO DES 1</b> (4ª esquerda). Veja o T/D <b>chegar mais perto</b>: com vento de cauda, cada 1.000 ft de descida consome mais milhas, e a descida precisa começar antes.',
+          check: s => !!(s.fms.init.ventosDes && s.fms.init.ventosDes[0]) },
+        { tab: 'principal', alvo: '.fgp', texto: 'No painel do piloto automático, aperte <b>VNAV</b> (seção FMS). O anunciador mostra <b>VNAV</b> e o PFD (cabine glass) mostra <b>VNAV PTH</b>: o VNAV mantém o nível e o autoacelerador, a velocidade pedida pelo FMS.', check: s => s.ap.vert === 'VNAV' },
+        { tab: 'principal', alvo: '.annun', texto: 'Aguarde o T/D (no ND e no mapa do instrutor ele é um círculo verde). Ao passar por ele, o avião <b>não desce sozinho</b>: o VNAV nunca atravessa a altitude do painel (<b>VNAV ALT</b>), e o CDU mostra <b>AJUSTE ALT DO PAINEL</b>. Use o tempo ×4 se quiser.',
+          check: s => { const E = Painel.vnav.estado(s); return !!E && E.fase === 'DES'; } },
+        { tab: 'principal', alvo: '.fgp', texto: 'Baixe a altitude selecionada para <b>3.000 ft</b>. O VNAV entra em <b>VNAV PTH</b>, a manete vai quase à marcha lenta e o avião desce no perfil. No PFD, o losango magenta à direita (<b>VDEV</b>) mostra o desvio da trajetória (±400 ft na escala).',
+          check: s => s.sel.alt <= 5000 && s.ap.vert === 'VNAV' && s.ap.vnavSub === 'PTH' && s.vs < -500 },
+        { tab: 'principal', alvo: '.annun', texto: '<b>Descida VNAV!</b> Abaixo de <b>10.000 ft</b> o FMS limita a velocidade a <b>250 kt</b> e respeita as restrições de velocidade e altitude da chegada (confira na LEGS). Se o avião ficar alto e rápido demais para a marcha lenta, o CDU pede <b>AUMENTE O ARRASTO</b> (freio aerodinâmico/flaps). Para a aproximação final, o <b>APP</b> arma o ILS: quando a rampa é capturada, o modo GS substitui o VNAV. Fonte: FAA, <i>Instrument Procedures Handbook</i> (FAA-H-8083-16), cap. 3 (chegadas: planejamento da descida e VNAV).' },
+      ],
+    },
+    {
       id: 'qnh', t: 'Ajustando o altímetro (QNH)', dur: '≈ 3 min', tab: 'principal', cabine: 'analogica',
       setup(ctx, s) { ctx.cenario('aproximacao'); s.env.qnh = 1022; Object.assign(s.sel, { qnh: 1013, qnhStby: 1013 }); sim.derived(); },
       steps: [
