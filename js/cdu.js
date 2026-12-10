@@ -1,7 +1,8 @@
 // CDU do FMS: tela de 13 linhas × 24 colunas, teclas laterais (LSK), teclas de página, teclado e EXEC.
 // Páginas simuladas: INIT/REF (índice), IDENT, POS INIT, PERF INIT (2 páginas), TAKEOFF REF, APPROACH REF,
 // RTE (rota, com aerovias), LEGS (pernas: restrições, descontinuidades), DEP/ARR (SID, STAR, aproximação), ESPERA,
-// DIR (direto para), PROG (progresso), NAV RAD (rádios) e VNAV (SUBIDA, CRUZEIRO e DESCIDA, vnav.js).
+// DIR (direto para), PROG (progresso, combustível e offset), NAV RAD (rádios, sintonia automática), VNAV (SUBIDA,
+// CRUZEIRO e DESCIDA, vnav.js), FIX INFO e, no índice 2/2, POS REF (sensores), ALTERNADO e MOTOR INOP (fms-nav.js).
 // O rascunho mostra, nesta ordem: erro da última entrada, mensagem do FMS (fms-perf.js; CLR apaga) e o que foi digitado.
 // Digitação: pelos botões da tela ou pelo teclado físico depois de clicar no CDU (Esc ou clique fora solta).
 (function () {
@@ -44,10 +45,16 @@
     return R.estado;
   }
   function paginaINDEX() {
+    C.sub = Math.min(C.sub, 1);
+    if (C.sub === 1) {
+      const linhas = [titulo('INIT/REF ÍNDICE', '2/2')];
+      ['<POS REF', '<ALTERNADO', '<MOTOR INOP'].forEach(n => linhas.push('', L(n)));
+      return linhas;
+    }
     const venc = perf.baseVencida(f());
     const st = [venc ? 'VENCIDA' : 'OK', estadoIrs(), perfOk() ? 'OK' : 'PENDENTE', toOk() ? 'OK' : 'PENDENTE', I().app.vref ? 'OK' : '--'];
     const nomes = ['<IDENT', '<POS INIT', '<PERF INIT', '<TAKEOFF REF', '<APPROACH REF'];
-    const linhas = [titulo('INIT/REF ÍNDICE', '')];
+    const linhas = [titulo('INIT/REF ÍNDICE', '1/2')];
     nomes.forEach((n, i) => linhas.push('', lrc(n, st[i] + ' ', null, st[i] === 'OK' ? 's' : 'm')));
     return linhas;
   }
@@ -298,7 +305,10 @@
     const F = f(), o = F.out || {};
     const comb = min => min == null ? '----' : String(Math.max(0, Math.round((s.fuelQty - s.fuelFlow * min / 60) / 10) * 10));
     const ok = F.ativo && o.valid;
-    return [titulo('PROGRESSO', '1/1'),
+    C.sub = Math.min(C.sub, 2);
+    if (C.sub === 1) return paginaCOMB();
+    if (C.sub === 2) return paginaOFFSET();
+    return [titulo('PROGRESSO', '1/3'),
       L(lr(' PARA     DIST', 'ETE  COMB '), 's'),
       ok ? lr(' ' + o.toId.padEnd(6) + nf(o.dist, o.dist < 10 ? 1 : 0).padStart(6), hhmm(o.ete) + ' ' + comb(o.ete).padStart(4) + ' ') : ' -----',
       L(lr(' DESTINO  DIST', 'ETE  COMB '), 's'),
@@ -310,20 +320,139 @@
       L(lr(' COMB A BORDO', 'FLUXO '), 's'),
       lr(' ' + Math.round(s.fuelQty) + ' KG', Math.round(s.fuelFlow) + ' KG/H ')];
   }
+  // PROGRESSO 2/3: combustível — totalizador (medido nos tanques) × calculado (inicial − queimado pelos motores).
+  function paginaCOMB() {
+    const F = f(), c = FN.comb(s, F), p = perf.previsao(F, s), a = FN.alternado(s, F), X = I();
+    const dif = c.dif, alerta = dif < -FN.P.DISC_KG;
+    return [titulo('COMBUSTÍVEL', '2/3'),
+      L(lr(' TOTALIZADOR', 'CALCULADO '), 's'), lr(' ' + kg(c.tot), kg(c.calc) + ' '),
+      L(lr(' QUEIMADO', 'DIFERENÇA '), 's'), lrc(' ' + kg(c.usado), (dif >= 0 ? '+' : '-') + kg(Math.abs(dif)) + ' ', null, alerta ? 'm' : null),
+      L(lr(' NO DESTINO', 'RESERVA '), 's'), lr(' ' + (p ? kg(p.efob) : '-----'), (X.reserva != null ? kg(X.reserva) : '-----') + ' '),
+      L(lr(' ALTERNADO', 'NO ALTERNADO '), 's'), lr(' ' + (a ? a.id : '----'), (a && a.efob != null ? kg(a.efob) : '-----') + ' '),
+      L(lr(' FLUXO TOTAL', 'AUTONOMIA '), 's'), lr(' ' + Math.round(s.fuelFlow) + ' KG/H', (s.fuelFlow > 1 ? hhmm(s.fuelQty / s.fuelFlow * 60) : '--:--') + ' ')];
+  }
+  // PROGRESSO 3/3: offset lateral (paralelo à rota).
+  function paginaOFFSET() {
+    const F = f(), O = F.offset;
+    return [titulo('OFFSET LATERAL', '3/3'),
+      L(lr(' OFFSET', 'SITUAÇÃO '), 's'), lr(' ' + (O ? (O.lado === 'E' ? 'E' : 'D') + nf(O.nm, O.nm % 1 ? 1 : 0) + ' NM' : caixas(3)), (O ? 'ATIVO' : 'SEM OFFSET') + ' '),
+      L(' E5 = 5 NM à esquerda', 's'), L(' D10 = 10 NM à direita', 's'),
+      L(' termina antes da aproxima-', 's'), L(' ção, da perdida e de uma', 's'), L(' descontinuidade (DELETE', 's'), L(' apaga)', 's'),
+      '', O ? L('<CANCELAR OFFSET', 'c') : ''];
+  }
+
+  // ---------- F4: POS REF, ALTERNADO, MOTOR INOP, FIX INFO ----------
+  const FN = Painel.fmsNav;
+  const coordCurta = p => p ? coord(p.lat, 'NS').replace('°', '') + coord(p.lon, 'EW').replace('°', '') : '-----';
+  const posFonte = e => e && e.valid ? { lat: s.lat + e.err.n / 60, lon: s.lon + e.err.e / 60 / Math.max(0.2, Math.cos(s.lat * Math.PI / 180)) } : null;
+  function paginaPOSREF() {
+    const S = s.sens, Fu = S.fusao, N = FN.nav(f());
+    C.sub = Math.min(C.sub, 1);
+    if (C.sub === 0) {
+      const linha = (nome, chave, e, extra) => [
+        L(lr(` ${nome}${N.inib[chave] ? ' INIBIDO' : ''}${extra ? ' ' + extra : ''}`, e && e.valid ? 'ANP ' + nf(e.anp, 2) + ' ' : 'INVÁLIDO '), N.inib[chave] ? 'm' : 's'),
+        lrc(N.inib[chave] ? '<HABILITAR' : '<INIBIR', e && e.valid && !N.inib[chave] ? 'ATUALIZAR> ' : '', 'c', 'c')];
+      return [titulo('POS REF', '1/2'),
+        L(lr(' POS FMS ' + Fu.fonte, 'RNP/ANP '), 's'),
+        lrc(' ' + coordCurta(pf()), `${nf(Fu.rnp, Fu.rnp < 1 ? 2 : 1)}/${nf(Fu.anp, 2)} `, null, Fu.unable ? 'm' : (N.rnp != null ? null : 's')),
+        ...linha('GPS', 'GPS', S.gps), ...linha('DME/DME', 'DMEDME', S.dmedme, S.dmedme.valid ? S.dmedme.par.join('/') : ''),
+        ...linha('VOR/DME', 'VORDME', S.vordme, S.vordme.valid ? S.vordme.id : ''),
+        L(lr('', 'RNP: DIGITE 0.3 '), 's'), L(lr('', 'POS REF 2> '), 'c')];
+    }
+    const est = k => N.inibEst[k] || '-----';
+    return [titulo('POS REF', '2/2'),
+      L(' ESTAÇÕES INIBIDAS', 's'), lr(' ' + est(0), est(1) + ' '),
+      L(' (DME/DME, VOR/DME e', 's'), L(' sintonia automática)', 's'),
+      L(' SOBREVOO DE FIXO', 's'), L(' <' + caixas(5)),
+      L(' digite o fixo ao passar', 's'), L(' sobre ele: o FMS vai para lá', 's'),
+      '', L('<POS REF 1', 'c')];
+  }
+  function inserirPosRef(lado, n) {
+    const rp = C.rascunho, F = f(), k = lado + n;
+    if (C.sub === 0) {
+      const fonte = { 2: 'GPS', 3: 'DMEDME', 4: 'VORDME' }[n];
+      if (fonte && lado === 'L') return aplicar(FN.inibir(F, fonte));
+      if (fonte && lado === 'R') return aplicar(FN.atualizarPos(s, fonte));
+      if (k === 'R1') { if (!rp) return; return aplicar(FN.setRnp(F, rp)); }
+      if (k === 'R5') { C.sub = 1; return; }
+      return;
+    }
+    if (n === 1) { if (!rp) return; return aplicar(FN.inibirEstacao(F, lado === 'L' ? 0 : 1, rp)); }
+    if (k === 'L3') { if (!rp) return; return aplicar(FN.sobrevoo(s, rp)); }
+    if (k === 'L5') C.sub = 0;
+  }
+  function paginaALTN() {
+    const F = f(), a = FN.alternado(s, F), lista = FN.maisProximos(s, F, 3);
+    C.proximos = lista.map(x => x.id);
+    const linhas = [titulo('ALTERNADO', ''),
+      L(lr(' ALTERNADO  DIST', 'COMB CHEG '), 's'),
+      lrc(' ' + (a ? (a.id + ' ' + (a.d != null ? nf(a.d, 0) + 'NM' : '')) : caixas(4)), (a && a.efob != null ? kg(a.efob) : '') + (a ? ' DESVIAR>' : ' '), null, a && a.efob != null && I().reserva != null && a.efob < I().reserva ? 'm' : 'c')];
+    lista.forEach((x, i) => linhas.push(L(lr(i ? '' : ' MAIS PRÓXIMOS (DIRETO)', ''), 's'),
+      lrc(`<${x.id} ${pad3(x.rumo)}° ${nf(x.d, 0)}NM`, `${kg(x.efob)} DESVIAR> `, null, 'c')));
+    while (linhas.length < 9) linhas.push('');
+    linhas.length = 9;
+    linhas.push(L(' < = ALTN · DESVIAR = EXEC', 's'), L('<ÍNDICE', 'c'));
+    return linhas;
+  }
+  function inserirAltn(lado, n) {
+    const rp = C.rascunho, F = f();
+    if (n === 5 && lado === 'L') return ir('INDEX', 1);
+    if (n === 1) {
+      if (lado === 'L') { if (!rp) return; return aplicar(FN.setAltn(F, rp)); }
+      if (F.altn) { aplicar(FN.desviar(F, s, F.altn)); return ir('LEGS'); }
+      return;
+    }
+    const id = (C.proximos || [])[n - 2]; if (!id) return;
+    if (lado === 'L') return aplicar(FN.setAltn(F, id));
+    aplicar(FN.desviar(F, s, id)); ir('LEGS');
+  }
+  function paginaMOTOR() {
+    const F = f(), gw = perf.gwFms(F, s) || s.gw, inop = FN.motorInop(s), t1 = FN.teto1(gw), vdd = FN.vDriftDown(gw);
+    return [titulo('MOTOR INOP', ''),
+      L(lr(' MOTORES', 'PESO '), 's'), lrc(' ' + (inop ? '1 INOPERANTE' : 'NORMAIS'), kg(gw) + ' ', inop ? 'm' : null, null),
+      L(lr(' TETO 1 MOTOR', 'VEL DRIFT DOWN '), 's'), lr(' ' + fl(t1), vdd + 'KT '),
+      L(lr(' NÍVEL CRZ', 'ALTITUDE '), 's'), lr(' ' + (I().crz != null ? fl(I().crz) : '-----'), Math.round(s.altitude / 100) * 100 + 'FT '),
+      L(' aceitar: o VNAV desce para', 's'), L(' o teto na velocidade de', 's'),
+      L(' drift down (baixe o painel)', 's'), L(lr('<ÍNDICE', inop ? 'ACEITAR DRIFT DOWN>' : ''), 'c')];
+  }
+  function inserirMotor(lado, n) {
+    if (n !== 5) return;
+    if (lado === 'L') return ir('INDEX', 1);
+    if (FN.motorInop(s)) { aplicar(FN.driftDown(f(), s)); ir('VNAV', 1); }
+  }
+  function paginaFIX() {
+    const F = f(), X = FN.nav(F).fix, info = FN.fixInfo(s, F);
+    const cruza = c => c ? `${nf(c.d, 0)}NM ${Painel.vnav.fmtHora(c.eta).slice(0, 4)} ${c.alt != null ? fl(c.alt) : ''}` : '---';
+    return [titulo('FIX INFO', ''),
+      L(lr(' FIXO', 'RAD/DIST AGORA '), 's'), lr(' ' + (X ? X.id : caixas(5)), info ? `${pad3(info.radialAtual)}/${nf(info.distAtual, 0)} ` : '--- '),
+      L(lr(' RADIAL', 'DIST  HORA  ALT '), 's'), lr(' ' + (X && X.radial != null ? pad3(X.radial) : '---'), cruza(info && info.cruzaRadial) + ' '),
+      L(lr(' DISTÂNCIA', ''), 's'), lr(' ' + (X && X.dist != null ? X.dist + ' NM' : '---'), cruza(info && info.cruzaDist) + ' '),
+      L(lr(' TRAVÉS (DO FIXO)', ''), 's'), lr(' ' + (info && info.traves ? nf(info.traves.dFix, 1) + 'NM' : '---'), cruza(info && info.traves) + ' '),
+      L(' cruzamentos pela rota ativa', 's'), L(' (no ND e no mapa, em verde)', 's')];
+  }
+  function inserirFix(lado, n) {
+    const rp = C.rascunho; if (!rp || lado !== 'L') return;
+    const campo = { 1: 'fix', 2: 'radial', 3: 'dist' }[n]; if (!campo) return;
+    aplicar(FN.setFix(f(), campo, rp));
+  }
+
   const idOu = (r, k) => (r && (r.valid || r.dmeValid) ? r.id : '---').padEnd(k);
   function paginaNAVRAD() {
-    const R = s.radios;
+    const R = s.radios, A = FN.nav(f()).auto;
     return [titulo('RÁDIOS DE NAVEGAÇÃO', ''),
       L(lr(' VOR/ILS 1', 'VOR/ILS 2 '), 's'),
       lr(` ${R.nav1.a.toFixed(2)} ${idOu(s.nav1, 3)}`, `${idOu(s.nav2, 3)} ${R.nav2.a.toFixed(2)} `),
       L(lr(' CRS', 'CRS '), 's'), lr(' ' + pad3(s.sel.crs1), pad3(s.sel.crs2) + ' '),
       L(lr(' ADF 1', 'ADF 2 '), 's'),
       lr(` ${R.adf1.a} ${idOu(s.adf1, 3)}`, `${idOu(s.adf2, 3)} ${R.adf2.a} `),
-      '', L(' digite frequência OU', 's'), L(' identificação (ex.: IUC)', 's'), ''];
+      L(lr(' SINTONIA NAV 1', 'NAV 2 '), 's'),
+      lrc(' ' + (A.nav1 ? 'AUTO' : 'MAN') + ' <', '> ' + (A.nav2 ? 'AUTO' : 'MAN') + ' ', A.nav1 ? 'm' : null, A.nav2 ? 'm' : null),
+      L(' digite frequência OU', 's'), L(' identificação (ex.: IUC)', 's')];
   }
   const PAGINAS = { INDEX: paginaINDEX, IDENT: paginaIDENT, POS: paginaPOS, PERF: paginaPERF, TAKEOFF: paginaTAKEOFF, APPROACH: paginaAPPROACH,
     RTE: paginaRTE, LEGS: paginaLEGS, DIR: paginaDIR, PROG: paginaPROG, 'NAV RAD': paginaNAVRAD,
-    DEPARR: paginaDEPARR, DEP: paginaDEP, ARR: paginaARR, HOLD: paginaHOLD, VNAV: paginaVNAV };
+    DEPARR: paginaDEPARR, DEP: paginaDEP, ARR: paginaARR, HOLD: paginaHOLD, VNAV: paginaVNAV,
+    POSREF: paginaPOSREF, ALTN: paginaALTN, MOTOR: paginaMOTOR, FIX: paginaFIX };
   // Teclas de função que abrem páginas com outro nome.
   const TECLA_PAGINA = { INIT: 'INDEX', 'DEP ARR': 'DEPARR', PERF: 'PERF' };
 
@@ -530,12 +659,14 @@
   }
   // NAV RAD: aceita frequência (110.70 / 240) ou identificação (sintoniza a estação mais próxima com esse nome).
   function sintonizar(lado, n) {
+    if (n === 4) return FN.setAuto(f(), s, lado === 'L' ? 'nav1' : 'nav2'); // AUTO ↔ MAN
     const rp = C.rascunho; if (!rp) return;
     const R = s.radios, perto = lista => lista.filter(x => x.id === rp).sort((a, b) => db.distRumo(s.lat, s.lon, a.lat, a.lon).d - db.distRumo(s.lat, s.lon, b.lat, b.lon).d)[0];
     if (n === 1) {
       let fq = +rp.replace(',', '.');
       if (!(fq >= 108 && fq <= 117.95)) { const st = perto([...db.vor, ...db.ils, ...db.dmeSo]); if (!st) return aviso('NÃO CONSTA NA BASE'); fq = st.freq; }
       R[lado === 'L' ? 'nav1' : 'nav2'].a = Math.round(fq * 100) / 100;
+      FN.setAuto(f(), s, lado === 'L' ? 'nav1' : 'nav2', false); // digitada: manual
     } else if (n === 2) {
       const c = +rp; if (!(c >= 0 && c <= 360) || !/^\d{1,3}$/.test(rp)) return aviso('ENTRADA INVÁLIDA');
       s.sel[lado === 'L' ? 'crs1' : 'crs2'] = c % 360;
@@ -553,7 +684,7 @@
   function inserirInit(lado, n) {
     const rp = C.rascunho, F = f(), X = I();
     const p = C.pagina;
-    if (p === 'INDEX') { if (lado === 'L') ir(['IDENT', 'POS', 'PERF', 'TAKEOFF', 'APPROACH'][n - 1]); return; }
+    if (p === 'INDEX') { if (lado === 'L') { const d = (C.sub ? ['POSREF', 'ALTN', 'MOTOR'] : ['IDENT', 'POS', 'PERF', 'TAKEOFF', 'APPROACH'])[n - 1]; if (d) ir(d); } return; }
     if (n === 5) { // rodapé: <ÍNDICE e a próxima página
       if (lado === 'L') return ir('INDEX');
       return ir({ IDENT: 'POS', POS: 'RTE', PERF: 'TAKEOFF', TAKEOFF: 'APPROACH', APPROACH: 'TAKEOFF' }[p]);
@@ -599,6 +730,12 @@
     }
     if (p === 'APPROACH' && lado === 'R' && (n === 2 || n === 3)) aplicar(perf.aceitarVref(F, s, n === 2 ? 20 : 30));
   }
+  function inserirProg(lado, n) {
+    if (C.sub !== 2) return;
+    const rp = C.rascunho, F = f();
+    if (n === 1 && lado === 'L') { if (!rp) return; return aplicar(fms.setOffset(F, rp)); }
+    if (n === 5 && lado === 'L' && F.offset) F.offset = null;
+  }
   const PAG_INIT = ['INDEX', 'IDENT', 'POS', 'PERF', 'TAKEOFF', 'APPROACH'];
 
   function lsk(lado, n) {
@@ -612,6 +749,11 @@
     else if (C.pagina === 'HOLD') inserirHold(lado, n);
     else if (C.pagina === 'NAV RAD') sintonizar(lado, n);
     else if (C.pagina === 'VNAV') inserirVnav(lado, n);
+    else if (C.pagina === 'POSREF') inserirPosRef(lado, n);
+    else if (C.pagina === 'ALTN') inserirAltn(lado, n);
+    else if (C.pagina === 'MOTOR') inserirMotor(lado, n);
+    else if (C.pagina === 'FIX') inserirFix(lado, n);
+    else if (C.pagina === 'PROG') inserirProg(lado, n);
     f().editando = 1;
     render();
   }

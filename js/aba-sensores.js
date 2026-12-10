@@ -158,7 +158,7 @@
       setCls(c, 'use', usado); setCls(c, 'ok', p[0] && !usado); setCls(c, 'perdido', !p[0] && /perdido|falha/.test(p[1]));
       setText(c.querySelector('i'), p[1]);
     });
-    const nomes = { ROTA: 'EM ROTA', TERM: 'TERMINAL', APCH: 'APROXIMAÇÃO' };
+    const nomes = { ROTA: 'EM ROTA', TERM: 'TERMINAL', APCH: 'APROXIMAÇÃO', PILOTO: 'DO PILOTO' };
     setText($('fus-txt'), `ANP ${nf(F.anp, 2)} NM · RNP ${nf(F.rnp, F.rnp < 1 ? 1 : 0)} NM (${nomes[F.fase]})`);
     const bar = $('fus-bar'); bar.style.width = Math.min(100, F.anp / F.rnp * 100).toFixed(0) + '%'; setCls(bar, 'ruim', F.unable);
     setText($('fus-fonte'), F.fonte);

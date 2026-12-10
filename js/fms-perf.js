@@ -259,5 +259,5 @@
   if (sim.state.fms) init(sim.state.fms);
   Painel.fmsPerf = { P, novoInit, ciclo, cicloEm, base, baseVencida, trocarBase, econ, iasCruzeiro, altitudes, vDecolagem, vref,
     gwFms, viagem, prever, previsao, setZfw, setGw, setReserva, setCi, setCrz, lerAltitude, setFlapsDecolagem, aceitarVelocidade,
-    aceitarVref, lerCoord, fmtCoord, update, msgAtual, apagarMsg, evento, preencher, MSGS };
+    aceitarVref, lerCoord, fmtCoord, update, msgAtual, apagarMsg, evento, preencher, MSGS, EVENTOS };
 })();

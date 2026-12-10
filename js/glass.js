@@ -310,6 +310,11 @@
         mk(map, 'path', { d: `M${x} ${y - 7} L${x + 2} ${y - 2} L${x + 7} ${y} L${x + 2} ${y + 2} L${x} ${y + 7} L${x - 2} ${y + 2} L${x - 7} ${y} L${x - 2} ${y - 2} Z`, fill: 'none', stroke: c, 'stroke-width': 1.5 });
         T(map, x + 10, y + 10, p.id, i === 0 ? 'g-m' : 'g-w', 11, 'start');
       });
+      // Offset lateral: a trajetória paralela, tracejada em magenta.
+      for (const [a0, b0] of Painel.fmsNav ? Painel.fmsNav.offsetSegmentos(s, f) : []) {
+        const a = at(a0[0], a0[1]), b = at(b0[0], b0[1]);
+        mk(map, 'line', { x1: a.xy[0], y1: a.xy[1], x2: b.xy[0], y2: b.xy[1], stroke: '#f050f0', 'stroke-width': 1.5, 'stroke-dasharray': '6 5' });
+      }
       // T/C e T/D do VNAV: círculo verde com o nome.
       const V = Painel.vnav && Painel.vnav.estado(s);
       for (const [q, nome] of V ? [[V.tc, 'T/C'], [V.td, 'T/D']] : []) {
@@ -318,6 +323,14 @@
         mk(map, 'circle', { cx: x, cy: y, r: 5, fill: 'none', stroke: '#3fe05a', 'stroke-width': 2 });
         T(map, x + 9, y + 4, nome, 'g-g', 11, 'start');
       }
+    }
+    // FIX INFO: círculo de distância e radial do fixo de referência (verde tracejado).
+    const fx = s.fms && s.fms.nav && s.fms.nav.fix;
+    if (fx) {
+      const c = at(fx.lat, fx.lon), [cx, cy] = c.xy;
+      if (fx.dist != null) { const e = at(...db.destino(fx.lat, fx.lon, 0, fx.dist)); mk(map, 'circle', { cx, cy, r: Math.hypot(e.xy[0] - cx, e.xy[1] - cy), fill: 'none', stroke: '#3fe05a', 'stroke-width': 1.2, 'stroke-dasharray': '5 5' }); }
+      if (fx.radial != null) { const e = at(...db.destino(fx.lat, fx.lon, fx.radial + fx.decl, 400)); mk(map, 'line', { x1: cx, y1: cy, x2: e.xy[0], y2: e.xy[1], stroke: '#3fe05a', 'stroke-width': 1.2, 'stroke-dasharray': '5 5' }); }
+      T(map, cx + 9, cy - 8, fx.id, 'g-g', 11, 'start');
     }
     // Linha de trajetória (para onde o avião está indo de fato, com o vento) e tráfego.
     const [tx, ty] = pol(C[0], C[1], R, s.trk - HT);

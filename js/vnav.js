@@ -112,7 +112,7 @@
   }
   // Gradientes (ft por NM sobre o solo).
   function gradSubida(I, alt, gw) {
-    const ias = velSubida(I, alt), roc = Math.max(300, sim.razaoSubida(ias, alt, gw));
+    const ias = velSubida(I, alt), roc = Math.max(300, sim.razaoSubida(ias, alt, gw, undefined, sim.motoresBons ? Math.max(1, sim.motoresBons()) : 2));
     return roc / Math.max(100, sim.tas(ias, alt)) * 60;
   }
   function gradDescida(I, alt, trkV) {

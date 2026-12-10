@@ -25,6 +25,7 @@
     { k: 'mag', grupo: 'Atitude e dados do ar', nome: 'Magnetômetro (rumo deixa de ser corrigido)' },
     { k: 'pitot', grupo: 'Atitude e dados do ar', nome: 'Pitot principal obstruído (gelo)' },
     { k: 'estatica', grupo: 'Atitude e dados do ar', nome: 'Tomada estática principal obstruída' },
+    { k: 'vazamento', grupo: 'Motores', nome: 'Vazamento de combustível (tanque esquerdo)' },
     { k: 'motor1', grupo: 'Motores', nome: 'Motor 1 apagado' },
     { k: 'motor2', grupo: 'Motores', nome: 'Motor 2 apagado' },
     { k: 'fogo1', grupo: 'Motores', nome: 'Fogo no motor 1' },
@@ -165,8 +166,11 @@
   // D.est: estações ouvidas (as mais próximas primeiro); D.perto: as mais próximas da base, ouvidas ou não, com o
   // motivo (fora de 160 NM ou abaixo do horizonte), para mostrar por que o DME/DME está indisponível.
   const sigmaDme = d => Math.hypot(0.05, Math.max(0.085, 0.00125 * d));
+  // Estações inibidas pelo piloto (FMS, POS REF) ficam de fora.
+  const navFms = s => (s.fms && s.fms.nav) || { inib: {}, inibEst: [] };
   function dmedme(s, D) {
-    const todas = [...db.vor, ...db.dmeSo].filter(x => x.dme !== false).map(x => {
+    const inib = navFms(s).inibEst;
+    const todas = [...db.vor, ...db.dmeSo].filter(x => x.dme !== false && !inib.includes(x.id)).map(x => {
       const r = db.distRumo(s.lat, s.lon, x.lat, x.lon), los = Painel.nav.linhaDeVisada(s.altitude - (x.elev || 0));
       const ouvida = r.d <= Math.min(K.DMEDME_ALC, los) && r.d > 0.5;
       const motivo = ouvida ? '' : r.d <= 0.5 ? 'sobre a estação' : r.d > K.DMEDME_ALC ? `além de ${K.DMEDME_ALC} NM` : 'abaixo do horizonte';
@@ -196,7 +200,8 @@
 
   // ---------- VOR/DME (rho-theta) a partir do NAV 2 (ou do NAV 1) ----------
   function vordme(s, V) {
-    const r = [s.nav2, s.nav1].find(x => x && x.valid && x.tipo === 'VOR' && x.dmeValid);
+    const inib = navFms(s).inibEst;
+    const r = [s.nav2, s.nav1].find(x => x && x.valid && x.tipo === 'VOR' && x.dmeValid && !inib.includes(x.id));
     if (!r) { Object.assign(V, { valid: false, id: null }); return; }
     const st = r.st, bias = ((Math.abs(hash(st.id)) % 200) / 100 - 1) * K.VOR_ERRO; // erro de radial da estação (°)
     const bV = mod(r.radial + st.decl, 360); // direção verdadeira estação → aeronave
@@ -224,7 +229,8 @@
 
   // ---------- Precisão exigida (RNP) pela fase do voo ----------
   function rnpAtual(s) {
-    const o = s.fms && s.fms.out;
+    const o = s.fms && s.fms.out, rp = navFms(s).rnp;
+    if (rp != null) return ['PILOTO', rp]; // RNP digitada (POS REF)
     if (o && o.valid) {
       const dest = s.fms.pontos[s.fms.pontos.length - 1];
       if (dest && dest.tipo === 'APT' && o.distDest < 15 && s.altitude - s.env.terrain < 5000) return ['APCH', 0.3];
@@ -236,10 +242,11 @@
   // ---------- Fusão ----------
   function fusao(s, F, dt) {
     const S = s.sens, I = S.irs;
+    const inib = navFms(s).inib;
     const fontes = [
-      { nome: 'GPS', ok: S.gps.valid, anp: S.gps.anp, err: S.gps.err },
-      { nome: 'DME/DME', ok: S.dmedme.valid, anp: S.dmedme.anp, err: S.dmedme.err },
-      { nome: 'VOR/DME', ok: S.vordme.valid, anp: S.vordme.anp, err: S.vordme.err },
+      { nome: 'GPS', ok: S.gps.valid && !inib.GPS, anp: S.gps.anp, err: S.gps.err },
+      { nome: 'DME/DME', ok: S.dmedme.valid && !inib.DMEDME, anp: S.dmedme.anp, err: S.dmedme.err },
+      { nome: 'VOR/DME', ok: S.vordme.valid && !inib.VORDME, anp: S.vordme.anp, err: S.vordme.err },
     ].filter(f => f.ok).sort((a, b) => a.anp - b.anp);
     const irsErr = I.valid ? { ...I.err } : null;
     if (fontes.length) {
