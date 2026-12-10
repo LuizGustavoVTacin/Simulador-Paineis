@@ -381,6 +381,12 @@
       <div class="card" data-tip="<b>Cenários</b> — Coloca a aeronave numa situação pronta, já compensada (voo equilibrado), com as janelas do painel ajustadas.">
         <h3>Cenários</h3>
         <div class="cen-list" id="cenarios"></div>
+        <div class="salvos montar" data-tip="<b>Montar cenário</b> — Coloca a aeronave em qualquer aeroporto da base do Brasil (indicador ICAO), na pista e na situação escolhidas. Se a pista tiver ILS na base, o NAV 1 já vem sintonizado e o curso ajustado; sem ILS, a final é a rampa de 3° pela geometria.">
+          <h4>Montar cenário</h4>
+          <div class="sv-row"><input id="mc-apt" maxlength="4" value="SBCT" placeholder="ICAO" aria-label="Aeroporto (indicador ICAO)" autocomplete="off" spellcheck="false"><select id="mc-rwy" aria-label="Pista"></select></div>
+          <div class="sv-row"><select id="mc-sit" aria-label="Situação"></select><button id="mc-ok">Aplicar</button></div>
+          <div class="sv-msg" id="mc-msg" role="status" aria-live="polite"></div>
+        </div>
         <div class="salvos" data-tip="<b>Cenários salvos</b> — Guarda a situação atual inteira (posição, voo, rádios, rota do FMS, piloto automático, sensores, tempo, falhas e tráfego) no navegador, para repetir um exercício depois. Exportar gera um arquivo .json que pode ser levado a outro computador e importado.">
           <div class="sv-row"><input id="sv-nome" maxlength="60" placeholder="Nome do cenário" aria-label="Nome do cenário a salvar"><button id="sv-salvar">Salvar atual</button></div>
           <div class="sv-row"><select id="sv-lista" aria-label="Cenários salvos"></select><button id="sv-carregar">Carregar</button><button id="sv-apagar" aria-label="Apagar o cenário salvo selecionado">Apagar</button></div>

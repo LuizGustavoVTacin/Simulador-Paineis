@@ -165,8 +165,32 @@
 
   // ---------- Instrutor ----------
   const cen = $('cenarios');
-  cen.innerHTML = Object.entries(sim.PRESETS).map(([k, p]) => `<button data-cenario="${k}">${p.nome}</button>`).join('');
+  {
+    const grupos = {};
+    for (const [k, p] of Object.entries(sim.PRESETS)) (grupos[p.grupo || 'Outros'] = grupos[p.grupo || 'Outros'] || []).push(`<button data-cenario="${k}">${p.nome}</button>`);
+    cen.innerHTML = Object.entries(grupos).map(([g, l]) => `<h4>${g}</h4>${l.join('')}`).join('');
+  }
   cen.addEventListener('click', ev => { const b = ev.target.closest('[data-cenario]'); if (b) aplicarCenario(b.dataset.cenario); });
+  // Montador de cenário: aeroporto, pista e situação (cenarios.js monta, aplica-se como qualquer outro).
+  const mcApt = $('mc-apt'), mcRwy = $('mc-rwy'), mcSit = $('mc-sit'), mcMsg = $('mc-msg');
+  if (mcApt && Painel.cenarios) {
+    const C = Painel.cenarios;
+    mcSit.innerHTML = Object.entries(C.SITUACOES).map(([k, t]) => `<option value="${k}">${t}</option>`).join('');
+    const pistas = () => {
+      const l = C.pistasDe(mcApt.value);
+      mcRwy.innerHTML = l.length ? l.map(r => `<option>${r}</option>`).join('') : '<option value="">—</option>';
+      const a = l.length && Painel.navdb.buscar(mcApt.value.toUpperCase());
+      mcMsg.textContent = l.length ? a.nome : (mcApt.value.length >= 4 ? 'Aeroporto não encontrado na base' : '');
+      mcMsg.classList.toggle('erro', !l.length);
+    };
+    mcApt.addEventListener('input', pistas); pistas();
+    $('mc-ok').addEventListener('click', () => {
+      const p = C.montar(mcApt.value, mcRwy.value, mcSit.value);
+      if (typeof p === 'string') { mcMsg.textContent = p; mcMsg.classList.add('erro'); return; }
+      sim.PRESETS._montado = p; aplicarCenario('_montado');
+      mcMsg.textContent = p.nome; mcMsg.classList.remove('erro');
+    });
+  }
   // Cenários salvos (salvos.js): armazenamento local e arquivo .json.
   const sv = Painel.salvos, svLista = $('sv-lista'), svMsg = $('sv-msg');
   const svAviso = (txt, erro) => { svMsg.textContent = txt; svMsg.classList.toggle('erro', !!erro); };
@@ -338,16 +362,22 @@
     });
   }
 
+  let falhasCenario = [];
   function aplicarCenario(nome) {
     freioTravado = false;
-    const guiado = s.guiado.on;
+    const guiado = s.guiado.on, p = sim.PRESETS[nome];
+    for (const k of falhasCenario) delete s.falhas[k]; // panes do cenário anterior saem junto com ele
+    falhasCenario = Object.keys(p.falhas || {});
     sim.applyPreset(nome);
     Painel.ap.reset(s);
     Painel.nav.update(s);
     Painel.sensores.reset(s, { tNav: sim.PRESETS[nome].solo ? 0 : 2700 });
     Painel.trafego.aplicar(s.tcas ? s.tcas.preset : 'nenhum', s);
     Painel.guiado.reset(s);
+    if (Painel.fms) Painel.fms.update(s.fms, s);
+    Object.assign(s.falhas, p.falhas || {});
     if (guiado) Painel.guiado.ligar(s, c); // o voo guiado continua ligado no novo cenário
+    else if (p.final) p.final(s);          // cenários de operação: piloto automático já engatado
   }
 
   // Mostra na interface o estado atual dos comandos (também quando mudam pelo teclado).

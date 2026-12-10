@@ -681,3 +681,14 @@ body.mapa-arrasto { user-select: none; cursor: col-resize; }
 #mapa-toggle[aria-pressed="true"] { background: #1f5a7a; color: #fff; border-color: #44d4f4; }
 body.mapa-on .ins { grid-template-columns: 1fr; }
 body.mapa-on .ins-opts { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+
+/* Cenários em grupos e montador de cenário */
+.cen-list h4, .montar h4 { margin: 6px 0 0; font-size: .68rem; letter-spacing: .12em; text-transform: uppercase; color: #8a9099; font-weight: 600; }
+.cen-list h4:first-child { margin-top: 0; }
+.montar #mc-apt { text-transform: uppercase; max-width: 5.5em; font-family: Consolas, monospace; }
+/* O cartão Cenários é alto: ocupa a altura de vários cartões vizinhos em vez de abrir um vazio ao lado. */
+.ins-opts { grid-template-columns: repeat(2, minmax(0, 1fr)); overflow-x: hidden; }
+.ins-opts > .card:first-child { grid-row: span 5; }
+.cen-list button { padding: 5px 9px; font-size: .8rem; }
+body.mapa-on .ins-opts { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+@media (max-width: 1100px) { .ins-opts { grid-template-columns: minmax(0, 1fr); } .ins-opts > .card:first-child { grid-row: auto; } }
