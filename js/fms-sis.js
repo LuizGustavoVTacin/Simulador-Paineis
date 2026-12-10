@@ -1,0 +1,117 @@
+// Integração do FMS (etapa F5 do PLANO.md): sistema duplo (FMS 1 e FMS 2), datalink da companhia (conceitual:
+// rota e ventos) e correção de temperatura fria nas altitudes da aproximação.
+//
+// FMS duplo: os dois computadores trabalham sincronizados (DUAL) com os mesmos dados (s.fms). Cada CDU conversa com
+// o seu (CDU 1 → FMS 1, CDU 2 → FMS 2). Uma falha (s.falhas.fms1/fms2) apaga o CDU daquele lado; se for o FMS que
+// guia o piloto automático (s.fmsSis.fonte, botão FMS 1/2 no painel), o LNAV e o VNAV perdem a orientação até o piloto
+// trocar a fonte para o outro, que tem os mesmos dados.
+//
+// Datalink (AOC, conceitual): pedidos ao "despacho" da companhia fictícia; a resposta chega depois de alguns segundos
+// e fica pendente até o piloto aceitar: a rota entra como alteração (MOD, EXEC confirma); os ventos vão para as
+// páginas VNAV. Sem nenhum produto ou serviço real (o enlace é genérico: VHF ou satélite).
+//
+// Correção de temperatura fria (ICAO Doc 8168, vol. I, parte III, seção 1, cap. 4, fórmula aproximada):
+//   ΔH = H × (15 − t0) / (273 + t0 − 0,5 × L0 × (H + h_aer)),  t0 = temperatura do aeródromo levada ao nível do mar
+//   (t + L0 × h_aer), L0 = 0,00198 °C/ft, H = altura acima do aeródromo. Só corrige para cima (frio).
+(function () {
+  const sim = Painel.sim, db = Painel.navdb, fms = Painel.fms, perf = Painel.fmsPerf;
+  const { clamp } = Painel.util;
+
+  const P = { DL_ATRASO: 20, L0: 0.00198 };
+  const novoSis = () => ({ fonte: 1 });
+  const sis = s => s.fmsSis || (s.fmsSis = novoSis());
+  sim.state.fmsSis = novoSis();
+
+  // ---------- FMS duplo ----------
+  const falhou = (s, n) => !!(s.falhas && s.falhas['fms' + n]);
+  const inop = s => falhou(s, sis(s).fonte);              // o FMS que guia o AP está em pane
+  const modo = s => falhou(s, 1) && falhou(s, 2) ? 'SEM FMS' : falhou(s, 1) || falhou(s, 2) ? `SINGLE (FMS ${falhou(s, 1) ? 2 : 1})` : 'DUAL';
+  function trocarFonte(s) { const S = sis(s); S.fonte = 3 - S.fonte; return S.fonte; }
+
+  // ---------- Datalink ----------
+  // f.dl = { pedidos: { rota, ventos } (cada um { t, orig, dest }), rota: { codigo }, ventos: { crz, des }, log };
+  // s.sens.t é o relógio simulado.
+  const dl = f => f.dl || (f.dl = { pedidos: {}, rota: null, ventos: null, log: [] });
+  const agora = s => (s.sens ? s.sens.t : 0);
+  const linkOk = s => !(s.falhas && s.falhas.datalink);
+  function pedir(f, s, tipo) {
+    if (!linkOk(s)) return 'SEM DATALINK';
+    const D = dl(f), p = f.mod || f.plano;
+    if (tipo === 'rota' && (!p.orig || !p.dest)) return 'ENTRE ORIGEM E DESTINO';
+    if (tipo === 'ventos' && !(f.init && f.init.crz)) return 'ENTRE O NÍVEL DE CRUZEIRO';
+    D.pedidos[tipo] = { tipo, t: agora(s), orig: p.orig, dest: p.dest };
+    D.log.unshift(`${tipo === 'rota' ? 'PEDIDO ROTA' : 'PEDIDO VENTOS'}`);
+    return null;
+  }
+  // Resposta do despacho: a rota da companhia para o par origem/destino e os ventos do modelo de tempo.
+  function responder(f, s) {
+    const D = dl(f);
+    for (const q of Object.values(D.pedidos)) if (q && agora(s) - q.t >= P.DL_ATRASO && linkOk(s)) { D.pedidos[q.tipo] = null; resposta(f, s, D, q); }
+  }
+  function resposta(f, s, D, q) {
+    if (q.tipo === 'rota') {
+      const r = Object.entries(Painel.ROTAS_CIA || {}).find(([, x]) => x.orig === q.orig && x.dest === q.dest);
+      D.rota = r ? { codigo: r[0], orig: q.orig, dest: q.dest } : { erro: 'SEM ROTA DA CIA', orig: q.orig, dest: q.dest };
+      D.log.unshift(r ? `ROTA ${r[0]} RECEBIDA` : 'SEM ROTA DA CIA');
+      perf.evento(f, 'dlRota');
+    } else {
+      const crz = f.init.crz, T = Painel.tempo;
+      const camada = alt => ({ alt, ...arred(T.vento(alt, 0)) });
+      const alts = [crz, Math.round(Math.max(12000, crz * 0.6) / 1000) * 1000, 6000];
+      D.ventos = { crz: arred(T.vento(crz, 0)), des: alts.map(camada) };
+      D.log.unshift('VENTOS RECEBIDOS');
+      perf.evento(f, 'dlVento');
+    }
+  }
+  const arred = w => ({ dir: Math.round(w.dir / 10) * 10 % 360, vel: Math.round(w.vel) });
+  function aceitarRota(f, s) {
+    const D = dl(f); if (!D.rota) return 'SEM ROTA RECEBIDA';
+    if (D.rota.erro) { D.rota = null; return null; }
+    const e = fms.rotaDaCia(f, D.rota.codigo); if (e) return e;
+    D.rota = null; return null;
+  }
+  function aceitarVentos(f) {
+    const D = dl(f); if (!D.ventos) return 'SEM VENTOS RECEBIDOS';
+    const I = f.init || (f.init = perf.novoInit());
+    I.ventoCrz = D.ventos.crz; I.ventosDes = D.ventos.des.map(x => ({ ...x }));
+    D.ventos = null; if (Painel.vnav) Painel.vnav.invalidar();
+    return null;
+  }
+  function recusar(f, tipo) { dl(f)[tipo] = null; return null; }
+
+  // ---------- Correção de temperatura fria ----------
+  function correcaoFrio(H, t, elev) {
+    if (t == null || H <= 0) return 0;
+    const t0 = t + P.L0 * elev;
+    if (t0 >= 15) return 0;
+    return Math.ceil(H * (15 - t0) / (273 + t0 - 0.5 * P.L0 * (H + elev)) / 10) * 10;
+  }
+  // Temperatura do destino (APPROACH REF) e restrição corrigida de um ponto da aproximação (cabeceira não).
+  function setTemp(f, txt) {
+    const I = f.init || (f.init = perf.novoInit());
+    if (txt === 'DELETE') { I.app.temp = null; if (Painel.vnav) Painel.vnav.invalidar(); return null; }
+    const m = /^([+-]?)(\d{1,2})$/.exec(String(txt).replace('M', '-'));
+    if (!m) return 'FORMATO: -15 OU M15';
+    const t = (m[1] === '-' ? -1 : 1) * +m[2];
+    if (t < -60 || t > 50) return 'FORA DA FAIXA';
+    I.app.temp = t; if (Painel.vnav) Painel.vnav.invalidar(); return null;
+  }
+  function elevDestino(f) { const d = db.buscar(((f.mod || f.plano) || {}).dest || ''); return d && d.elev != null ? d.elev : 0; }
+  // r: restrição { tipo, a1, a2, vel }; devolve uma cópia corrigida (ou a mesma, sem temperatura / sem frio).
+  function restrCorrigida(f, r, p) {
+    const t = f.init && f.init.app && f.init.app.temp;
+    if (t == null || !r || !p || p.proc !== 'APP' || p.tipo === 'RWY' || r.a1 == null) return r;
+    const elev = elevDestino(f), c = h => h == null ? h : h + correcaoFrio(h - elev, t, elev);
+    const x = { ...r, a1: c(r.a1), a2: c(r.a2) };
+    return x.a1 === r.a1 && x.a2 === r.a2 ? r : Object.assign(x, { frio: true });
+  }
+
+  function update(s) { if (s.fms) responder(s.fms, s); }
+
+  perf.EVENTOS.dlRota = 'DATALINK: ROTA RECEBIDA';
+  perf.EVENTOS.dlVento = 'DATALINK: VENTOS RECEBIDOS';
+  perf.MSGS.push({ k: 'fmsInop', t: 'FMS FONTE EM PANE: TROQUE', c: s => inop(s) && !(falhou(s, 1) && falhou(s, 2)) });
+
+  Painel.fmsSis = { P, sis, falhou, inop, modo, trocarFonte, dl, pedir, responder, aceitarRota, aceitarVentos, recusar, linkOk,
+    correcaoFrio, setTemp, restrCorrigida, update };
+})();

@@ -147,6 +147,28 @@
       ],
     },
     {
+      id: 'fmsduplo', t: 'Pane de um FMS: CDU 2 e troca da fonte', dur: '≈ 4 min', tab: 'pedestal',
+      setup(ctx, s) {
+        ctx.cenario('cruzeiro');
+        const F = Painel.fms, ap = Painel.ap;
+        Painel.fmsPerf.preencher(s.fms, s, { crz: 25000 });
+        F.update(s.fms, s);
+        s.sel.hsiSrc = 'FMS';
+        ap.reset(s); for (const k of ['AP', 'LNAV', 'ALT', 'AT']) ap.botao(s, k);
+        s.fmsSis = { fonte: 1 };
+        if (Painel.cdu.trocarCdu) Painel.cdu.trocarCdu(1);
+        Object.assign(cdu(), { pagina: 'PROG', rascunho: '', msg: '', sub: 0 });
+        s.falhas.fms1 = true; // a pane acontece agora
+      },
+      steps: [
+        { alvo: '.cdu', texto: 'Cruzeiro em LNAV para o Galeão. Aviões de transporte têm <b>dois FMS</b>, um para cada piloto, que trabalham <b>sincronizados</b> (modo DUAL): a rota, os pesos e as previsões estão nos dois. Acabou de acontecer uma pane do <b>FMS 1</b>: o CDU 1 apagou, e como ele era a <b>fonte</b> do piloto automático, o LNAV caiu para <b>ROL</b> (asas niveladas, sem seguir a rota).' },
+        { alvo: '.cdu-sel', texto: 'No topo do CDU, clique em <b>CDU 2 · DIR</b>: o CDU do copiloto fala com o FMS 2, que continua funcionando com os mesmos dados (confira em <kbd>LEGS</kbd>).', check: () => cdu().num === 2 },
+        { tab: 'principal', alvo: '.fgp', texto: 'Agora diga ao piloto automático para usar o FMS 2: no painel, seção FMS, aperte o botão <b>FMS 1</b> (ele passa a mostrar <b>FMS 2</b>).', check: s => Painel.fmsSis.sis(s).fonte === 2 },
+        { tab: 'principal', alvo: '.fgp', texto: 'Reengate o <b>LNAV</b>. O avião volta para a rota guiado pelo FMS 2.', check: s => s.ap.lat === 'LNAV' && s.fms.out.valid },
+        { tab: 'principal', alvo: '.annun', texto: '<b>Pane contornada!</b> O sistema está em <b>SINGLE (FMS 2)</b> (índice do CDU, página 2/2). Sem o segundo FMS não há mais redundância: com uma nova pane, restam o rumo (HDG) e a navegação convencional (VOR/ILS). No DATALINK (índice 2/2) também dá para pedir a rota e os ventos ao despacho da companhia. Fonte: FAA, <i>Advanced Avionics Handbook</i> (FAA-H-8083-6), capítulo sobre o FMS.' },
+      ],
+    },
+    {
       id: 'qnh', t: 'Ajustando o altímetro (QNH)', dur: '≈ 3 min', tab: 'principal', cabine: 'analogica',
       setup(ctx, s) { ctx.cenario('aproximacao'); s.env.qnh = 1022; Object.assign(s.sel, { qnh: 1013, qnhStby: 1013 }); sim.derived(); },
       steps: [

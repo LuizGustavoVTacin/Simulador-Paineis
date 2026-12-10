@@ -329,6 +329,8 @@
   function update(f, s0) {
     const p = posicao(s0), s = { lat: p.lat, lon: p.lon, varMag: s0.varMag, gs: s0.gs };
     const out = f.out = { valid: false };
+    // FMS que guia o piloto automático em pane (FMS duplo, fms-sis.js): sem orientação até trocar a fonte.
+    if (Painel.fmsSis && Painel.fmsSis.inop(s0)) { out.inop = true; return; }
     if (!f.ativo || !f.pontos[f.idx]) return;
     let para = f.pontos[f.idx];
     // Parado numa descontinuidade: sem orientação até o piloto ligar os pontos (ou fazer direto-para).

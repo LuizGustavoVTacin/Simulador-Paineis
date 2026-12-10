@@ -134,7 +134,9 @@
       const p = f.pontos[k];
       if (p.proc === 'MA') break;
       const r = db.distRumo(ant.lat, ant.lon, p.lat, p.lon);
-      d += r.d; L.push({ id: p.id, d, r: p.alt, trk: r.b, lat: p.lat, lon: p.lon, proc: p.proc, de: ant }); ant = p;
+      // Aproximação com temperatura fria digitada (APPROACH REF): altitudes corrigidas (fms-sis.js).
+      const rr = Painel.fmsSis ? Painel.fmsSis.restrCorrigida(f, p.alt, p) : p.alt;
+      d += r.d; L.push({ id: p.id, d, r: rr, trk: r.b, lat: p.lat, lon: p.lon, proc: p.proc, tipo: p.tipo, de: ant }); ant = p;
     }
     if (!L.length) return null;
     const total = d, n = L.length;
@@ -260,7 +262,7 @@
   // ---------- Estado calculado (cache) ----------
   let cache = { t: -1, f: null, ativo: null, v: null };
   function estado(s) {
-    const f = s.fms; if (!f) return null;
+    const f = s.fms; if (!f || (Painel.fmsSis && Painel.fmsSis.inop(s))) return null;
     const t = s.sens ? s.sens.t : 0;
     if (cache.f !== f || cache.ativo !== f.pontos || cache.idx !== f.idx || Math.abs(t - cache.t) >= P.RECALC || cache.t < 0) {
       const V = calcular(f, s);

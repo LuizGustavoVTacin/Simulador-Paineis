@@ -274,7 +274,7 @@ depois do FMS e da operação.
 | F2 Rota e procedimentos | Aerovias, SID/STAR/aproximações (SBGR, SBSP, SBGL, SBRJ, SBBR, montadas à mão pelo AISWEB), descontinuidades, espera, rotas da companhia, rota secundária, aproximação perdida | ✅ concluída |
 | F3 Vertical | Restrições de altitude/velocidade, T/C e T/D, VNAV no AP e A/T, ventos de descida, RTA | ✅ concluída |
 | F4 Navegação e combustível | Seleção/inibição de sensores, sintonia automática, RNP do piloto, atualização de posição, FIX INFO, offset, monitoramento de combustível, alternado, motor inoperante | ✅ concluída |
-| F5 Integração | Dois CDUs, FMS duplo, datalink conceitual (rota e ventos), correção de temperatura fria | — |
+| F5 Integração | Dois CDUs, FMS duplo, datalink conceitual (rota e ventos), correção de temperatura fria | ✅ concluída |
 | Operação | Preparação da aviônica antes do voo; painel de controle das telas (EFIS), seletores de fonte (ADC/IRS/FMS 1-2, versão simples), TAWS; alerta → procedimento eletrônico | — |
 | Diagnóstico | Componentes, barramentos, barras/disjuntores, aba Manutenção, casos com avaliação | adiado |
 
@@ -410,3 +410,28 @@ aerodinâmico automático); o vento usado é o digitado, não o medido; RTA só 
 
 Limitações conhecidas: a atualização no sobrevoo confia no piloto (só recusa fixo a mais de 10 NM); o teto com um
 motor é de tabela; os mais próximos não consideram tempo nem pista disponível na hora.
+
+### F5: integração (concluída)
+
+1. `js/fms-sis.js` (`Painel.fmsSis`, estado em `s.fmsSis`, `s.fms.dl` e `s.fms.init.app.temp`).
+2. **Dois CDUs**: seletor CDU 1 · ESQ / CDU 2 · DIR no topo do CDU (a mesma tela física alterna); cada um com a sua
+   página e o seu rascunho, os dois editando os mesmos dados. `Painel.cdu` é sempre o CDU mostrado.
+3. **FMS duplo**: FMS 1 e FMS 2 sincronizados (DUAL). Falhas novas **FMS 1** e **FMS 2**: o CDU do lado apaga
+   ("FMS n INOPERANTE"); se for o FMS da **fonte** (botão FMS 1/2 no painel do piloto automático), não há orientação,
+   o LNAV cai para ROL, o VNAV para VS e aparece FMS FONTE EM PANE: TROQUE. Trocar a fonte e reengatar devolve a
+   rota (mesmos dados). Índice 2/2 mostra DUAL / SINGLE (FMS n) / SEM FMS e a fonte.
+4. **Datalink da companhia** (conceitual, índice 2/2): PEDIR ROTA (a rota da companhia para o par origem/destino) e
+   PEDIR VENTOS (vento de cruzeiro e três camadas de descida, do modelo de tempo); a resposta chega em 20 s
+   simulados; rota → CARREGAR (vira MOD, EXEC confirma), ventos → ACEITAR (páginas VNAV). Falha nova **datalink**.
+5. **Correção de temperatura fria** (ICAO Doc 8168, fórmula aproximada): temperatura do destino na APPROACH REF
+   (M20 = −20 °C), com o exemplo da correção a 1.000 ft; as restrições da aproximação (não a cabeceira nem a perdida)
+   aparecem corrigidas na LEGS, marcadas com "*", e o VNAV voa as corrigidas. Ficha educativa nova.
+6. Atividade **Pane de um FMS: CDU 2 e troca da fonte**.
+7. Testes: 3 novos (177 no total). Conferido no navegador: seletor de CDU, tela de pane, DATALINK, índice, APPROACH
+   REF, LEGS corrigida e botão de fonte, sem erros.
+
+Limitações conhecidas: os dois FMS compartilham os mesmos dados (não há modo independente nem dessincronização);
+o altímetro do simulador não tem erro de temperatura (só o FMS corrige); o datalink não tem custo, fila nem perda de
+mensagens.
+
+Com a F5, as etapas do FMS (F1–F5) estão concluídas. Próximas da lista: **Operação** e, depois, **Diagnóstico**.

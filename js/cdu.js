@@ -26,7 +26,22 @@
   const hhmm = min => min == null ? '--:--' : `${Math.floor(min / 60)}:${String(Math.round(min % 60)).padStart(2, '0')}`;
   const coord = (v, ns) => { const a = Math.abs(v), g = Math.floor(a); return `${v < 0 ? ns[1] : ns[0]}${String(g).padStart(ns[0] === 'N' ? 2 : 3, '0')}°${(((a - g) * 60).toFixed(1)).padStart(4, '0')}`; };
 
-  const C = { pagina: 'PROG', sub: 0, rascunho: '', msg: '', foco: false, rota: 1 }; // rota: 1 (ativa) ou 2 (secundária)
+  const C = { pagina: 'PROG', sub: 0, rascunho: '', msg: '', foco: false, rota: 1, num: 1 }; // rota: 1 (ativa) ou 2 (secundária)
+  // Dois CDUs (F5): a mesma tela física alterna entre o CDU 1 (esquerdo, FMS 1) e o CDU 2 (direito, FMS 2). Cada um tem
+  // a sua página e o seu rascunho; os dois editam os mesmos dados (FMS sincronizados). C é sempre o CDU mostrado.
+  const CAMPOS = ['pagina', 'sub', 'rascunho', 'msg', 'rota'];
+  const guardado = { 2: { pagina: 'PROG', sub: 0, rascunho: '', msg: '', rota: 1 } };
+  const seletor = [...cdu.querySelectorAll('[data-cdu]')];
+  function trocarCdu(n) {
+    if (n === C.num) return;
+    guardado[C.num] = Object.fromEntries(CAMPOS.map(k => [k, C[k]]));
+    Object.assign(C, guardado[n], { num: n });
+    seletor.forEach(e => e.classList.toggle('on', +e.dataset.cdu === n));
+    render();
+  }
+  seletor.forEach(e => e.addEventListener('click', () => trocarCdu(+e.dataset.cdu)));
+  seletor.forEach(e => e.classList.toggle('on', +e.dataset.cdu === 1));
+  const emPane = () => Painel.fmsSis && Painel.fmsSis.falhou(s, C.num);
   const f = () => s.fms;
   const plano = () => (C.rota === 2 ? f().rota2 || (f().rota2 = fms.planoVazio()) : f().mod || f().plano);
   const aviso = m => { C.msg = m; };
@@ -48,7 +63,8 @@
     C.sub = Math.min(C.sub, 1);
     if (C.sub === 1) {
       const linhas = [titulo('INIT/REF ÍNDICE', '2/2')];
-      ['<POS REF', '<ALTERNADO', '<MOTOR INOP'].forEach(n => linhas.push('', L(n)));
+      ['<POS REF', '<ALTERNADO', '<MOTOR INOP', '<DATALINK'].forEach(n => linhas.push('', L(n)));
+      linhas.push(L(lr(' SISTEMA', 'FONTE DO AP '), 's'), lr(' ' + Painel.fmsSis.modo(s), 'FMS ' + Painel.fmsSis.sis(s).fonte + ' '));
       return linhas;
     }
     const venc = perf.baseVencida(f());
@@ -118,10 +134,14 @@
   }
   function paginaAPPROACH() {
     const F = f(), X = I(), p = perf.previsao(F, s), gw = p ? p.gwPouso : perf.gwFms(F, s);
-    const linha = fl => gw != null ? lrc('', `${fl}°   ${perf.vref(fl, gw)}KT `, null, X.app.flaps === fl ? null : 's') : lr('', `${fl}°   ---KT `);
+    const linha = (fl, esq = '') => gw != null ? lrc(esq, `${fl}°   ${perf.vref(fl, gw)}KT `, null, X.app.flaps === fl ? null : 's') : lr(esq, `${fl}°   ---KT `);
+    // Temperatura do destino: correção de frio nas altitudes da aproximação (fms-sis.js); exemplo a 1.000 ft AAL.
+    const t = X.app.temp, FS = Painel.fmsSis, dest = db.buscar(plano().dest || ''), el = dest && dest.elev != null ? dest.elev : 0;
+    const corr = t != null ? FS.correcaoFrio(1000, t, el) : null;
     return [titulo('APPROACH REF', '1/1'),
       L(lr(' PESO POUSO', 'FLAPS  VREF '), 's'), lr(' ' + (gw != null ? kg(gw) + ' KG' : '-----'), ''),
-      '', linha(20), '', linha(30),
+      L(' TEMP DESTINO', 's'), linha(20, ' ' + (t != null ? (t < 0 ? '-' : '+') + Math.abs(t) + '°C' : '---°C')),
+      L(' CORR FRIO 1000FT', 's'), linha(30, ' ' + (corr != null ? (corr ? '+' + corr + ' FT' : 'NENHUMA') : '---')),
       L(lr(' VREF SELECIONADA', 'VAPP '), 's'),
       X.app.vref ? lr(` ${X.app.vref} KT FLAPS ${X.app.flaps}`, X.app.vref + 5 + ' KT ') : ' ---',
       '', L(lr('<ÍNDICE', 'TAKEOFF>'), 'c')];
@@ -216,7 +236,10 @@
       }
       const esp = p.espera[it.id] ? (F.hold && F.hold.id === it.id ? 'EM ESPERA ' : 'ESPERA ') : '';
       // Sem restrição: a altitude prevista pelo VNAV, em letra pequena (só na rota ativa, sem alteração pendente).
-      const rt = textoRestr(p.restr[it.id]), pv = !rt && prev && prev[it.id];
+      // Com temperatura fria digitada, as altitudes da aproximação aparecem corrigidas, marcadas com "*".
+      const pt = C.rota === 1 && F.ativo && !F.mod ? F.pontos.find(x => x.id === it.id) : null;
+      const rc = pt ? Painel.fmsSis.restrCorrigida(F, p.restr[it.id], pt) : p.restr[it.id];
+      const rt = textoRestr(rc) + (rc && rc.frio ? '*' : ''), pv = !rt && prev && prev[it.id];
       linhas.push(L(lr(rot, esp), 's'), lrc(' ' + it.id, (rt || (pv != null ? altTxt(pv) : '')) + ' ', it.k === ativoK ? 'm' : null, rt ? 'c' : 's'));
       ant = c;
     }
@@ -436,6 +459,33 @@
     aplicar(FN.setFix(f(), campo, rp));
   }
 
+  // ---------- F5: DATALINK (companhia, conceitual) ----------
+  function paginaDATALINK() {
+    const F = f(), FS = Painel.fmsSis, D = FS.dl(F);
+    const est = tipo => { const q = D.pedidos[tipo]; return q ? `AGUARDANDO ${Math.max(0, Math.ceil(FS.P.DL_ATRASO - (s.sens.t - q.t)))}S` : ''; };
+    const r = D.rota, v = D.ventos;
+    return [titulo('DATALINK CIA', ''),
+      L(lr(' ENLACE', FS.linkOk(s) ? 'DISPONÍVEL ' : 'SEM ENLACE '), FS.linkOk(s) ? 's' : 'm'),
+      lrc('<PEDIR ROTA', est('rota') + ' ', 'c', 's'),
+      L(lr(' ROTA RECEBIDA', ''), 's'),
+      r ? lrc(r.erro ? ' ' + r.erro : ` ${r.codigo} ${r.orig}-${r.dest}`, (r.erro ? 'APAGAR' : 'CARREGAR') + '> ', r.erro ? 'm' : null, 'c') : ' -----',
+      '', lrc('<PEDIR VENTOS', est('ventos') + ' ', 'c', 's'),
+      L(lr(' VENTOS RECEBIDOS', ''), 's'),
+      v ? lrc(` CRZ ${pad3(v.crz.dir)}/${v.crz.vel} +${v.des.length} CAMADAS`, 'ACEITAR> ', null, 'c') : ' -----',
+      L(' ' + (D.log[0] || ''), 's'), L('<ÍNDICE', 'c')];
+  }
+  function inserirDatalink(lado, n) {
+    const F = f(), FS = Painel.fmsSis;
+    if (lado === 'L') {
+      if (n === 1) return aplicar(FS.pedir(F, s, 'rota'));
+      if (n === 3) return aplicar(FS.pedir(F, s, 'ventos'));
+      if (n === 5) return ir('INDEX', 1);
+      return;
+    }
+    if (n === 2) { const e = FS.aceitarRota(F, s); if (e) return aviso(e); if (F.mod) ir('LEGS'); return; }
+    if (n === 4) return aplicar(FS.aceitarVentos(F));
+  }
+
   const idOu = (r, k) => (r && (r.valid || r.dmeValid) ? r.id : '---').padEnd(k);
   function paginaNAVRAD() {
     const R = s.radios, A = FN.nav(f()).auto;
@@ -452,11 +502,17 @@
   const PAGINAS = { INDEX: paginaINDEX, IDENT: paginaIDENT, POS: paginaPOS, PERF: paginaPERF, TAKEOFF: paginaTAKEOFF, APPROACH: paginaAPPROACH,
     RTE: paginaRTE, LEGS: paginaLEGS, DIR: paginaDIR, PROG: paginaPROG, 'NAV RAD': paginaNAVRAD,
     DEPARR: paginaDEPARR, DEP: paginaDEP, ARR: paginaARR, HOLD: paginaHOLD, VNAV: paginaVNAV,
-    POSREF: paginaPOSREF, ALTN: paginaALTN, MOTOR: paginaMOTOR, FIX: paginaFIX };
+    POSREF: paginaPOSREF, ALTN: paginaALTN, MOTOR: paginaMOTOR, FIX: paginaFIX, DATALINK: paginaDATALINK };
   // Teclas de função que abrem páginas com outro nome.
   const TECLA_PAGINA = { INIT: 'INDEX', 'DEP ARR': 'DEPARR', PERF: 'PERF' };
 
   function render() {
+    if (emPane()) { // FMS deste lado em pane: CDU sem dados
+      const o = 3 - C.num, html = [titulo('FMS ' + C.num, ''), '', L(' FMS ' + C.num + ' INOPERANTE', 'm'), '', L(' use o CDU ' + o + ' (FMS ' + o + ')', 's'),
+        L(' e a fonte FMS ' + o + ' no painel', 's'), L(' do piloto automático', 's')].concat(Array(6).fill('')).join('\n');
+      if (screen.innerHTML !== html) screen.innerHTML = html;
+      return;
+    }
     const fn = PAGINAS[C.pagina];
     f().editando = C.rota;
     let linhas;
@@ -684,7 +740,7 @@
   function inserirInit(lado, n) {
     const rp = C.rascunho, F = f(), X = I();
     const p = C.pagina;
-    if (p === 'INDEX') { if (lado === 'L') { const d = (C.sub ? ['POSREF', 'ALTN', 'MOTOR'] : ['IDENT', 'POS', 'PERF', 'TAKEOFF', 'APPROACH'])[n - 1]; if (d) ir(d); } return; }
+    if (p === 'INDEX') { if (lado === 'L') { const d = (C.sub ? ['POSREF', 'ALTN', 'MOTOR', 'DATALINK'] : ['IDENT', 'POS', 'PERF', 'TAKEOFF', 'APPROACH'])[n - 1]; if (d) ir(d); } return; }
     if (n === 5) { // rodapé: <ÍNDICE e a próxima página
       if (lado === 'L') return ir('INDEX');
       return ir({ IDENT: 'POS', POS: 'RTE', PERF: 'TAKEOFF', TAKEOFF: 'APPROACH', APPROACH: 'TAKEOFF' }[p]);
@@ -729,6 +785,7 @@
       return;
     }
     if (p === 'APPROACH' && lado === 'R' && (n === 2 || n === 3)) aplicar(perf.aceitarVref(F, s, n === 2 ? 20 : 30));
+    if (p === 'APPROACH' && lado === 'L' && n === 2 && rp) aplicar(Painel.fmsSis.setTemp(F, rp));
   }
   function inserirProg(lado, n) {
     if (C.sub !== 2) return;
@@ -739,6 +796,7 @@
   const PAG_INIT = ['INDEX', 'IDENT', 'POS', 'PERF', 'TAKEOFF', 'APPROACH'];
 
   function lsk(lado, n) {
+    if (emPane()) return;
     C.msg = '';
     f().editando = C.rota;
     if (PAG_INIT.includes(C.pagina)) inserirInit(lado, n);
@@ -753,11 +811,13 @@
     else if (C.pagina === 'ALTN') inserirAltn(lado, n);
     else if (C.pagina === 'MOTOR') inserirMotor(lado, n);
     else if (C.pagina === 'FIX') inserirFix(lado, n);
+    else if (C.pagina === 'DATALINK') inserirDatalink(lado, n);
     else if (C.pagina === 'PROG') inserirProg(lado, n);
     f().editando = 1;
     render();
   }
   function tecla(nome) {
+    if (emPane()) return;
     if (nome === 'CLR') {
       if (C.msg) C.msg = '';
       else if (C.rascunho) C.rascunho = C.rascunho.slice(0, -1);
@@ -774,6 +834,7 @@
     render();
   }
   function digitar(ch) {
+    if (emPane()) return;
     C.msg = '';
     if (C.rascunho === 'DELETE') C.rascunho = '';
     if (C.rascunho.length < 20) C.rascunho += ch;
@@ -811,5 +872,5 @@
   }
   render();
 
-  Painel.cdu = Object.assign(C, { update, render, lsk, tecla, digitar });
+  Painel.cdu = Object.assign(C, { update, render, lsk, tecla, digitar, trocarCdu });
 })();

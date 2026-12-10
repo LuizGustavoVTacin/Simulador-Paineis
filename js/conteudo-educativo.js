@@ -422,8 +422,29 @@ const EDU = {
     ],
     historia: [['Fim dos anos 1970–início dos 1980', 'Primeiros FMS em aviões comerciais.'], ['Anos 1990+', 'GNSS se torna o sensor principal.']],
     limites: ['“Lixo entra, lixo sai”: rota ou peso digitados errados geram previsões erradas.', 'Base de dados vencida não pode ser usada para procedimentos.'],
-    rel: ['gnss', 'pbn', 'rnpar', 'lpv', 'cpdlc', 'piloto-automatico', 'vnav'],
+    rel: ['gnss', 'pbn', 'rnpar', 'lpv', 'cpdlc', 'piloto-automatico', 'vnav', 'frio'],
     fontes: ['FAA — Advanced Avionics Handbook (FAA-H-8083-6)'],
+  },
+
+  frio: {
+    t: 'Correção de temperatura fria', cat: 'Navegação baseada em performance',
+    resumo: 'O altímetro barométrico supõe a atmosfera padrão. No frio o ar é mais denso, as camadas de pressão ficam mais próximas e o avião está MAIS BAIXO do que o altímetro indica. Nas aproximações, as altitudes mínimas precisam ser corrigidas para cima.',
+    sinais: [
+      ['Temperatura do destino', 'Digitada na APPROACH REF do CDU (ex.: M15 = −15 °C)'],
+      ['Altitudes corrigidas', 'Na LEGS, as restrições da aproximação aparecem corrigidas, marcadas com *'],
+      ['Ordem de grandeza', 'Cerca de 4 % da altura acima do aeródromo a cada 10 °C abaixo da ISA'],
+    ],
+    envia: ['Altitudes corrigidas para o perfil vertical (VNAV) e para a LEGS.'],
+    recebe: ['Temperatura do aeródromo digitada pelo piloto e a elevação do aeródromo da base de dados.'],
+    fisica: [
+      'Fórmula aproximada do ICAO: ΔH = H × (15 − t0) / (273 + t0 − 0,5 × L0 × (H + h)), com H a altura acima do aeródromo, h a elevação, t0 a temperatura levada ao nível do mar e L0 = 0,00198 °C/ft.',
+      'Exemplo: aeródromo ao nível do mar a −20 °C, 1.000 ft acima: corrigir cerca de +140 ft.',
+      'A cabeceira não é corrigida: o altímetro acertado no QNH local indica a elevação certa no solo; o erro cresce com a altura.',
+    ],
+    historia: [['Anos 2010+', 'Aeroportos com restrição de temperatura fria publicados (ex.: no AIM da FAA) e FMS que corrigem automaticamente.']],
+    limites: ['Aqui só o FMS aplica a correção; o altímetro do simulador não tem erro de temperatura.', 'No Brasil o frio intenso é raro, mas acontece no Sul no inverno.'],
+    rel: ['fms', 'vnav'],
+    fontes: ['ICAO — Doc 8168 (PANS-OPS), vol. I, parte III, seção 1, cap. 4', 'FAA — Aeronautical Information Manual (AIM) 7-3 (Cold Temperature Barometric Altimeter Errors)'],
   },
 
   vnav: {
