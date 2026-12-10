@@ -23,7 +23,7 @@
   sim.state.fmsSis = novoSis();
 
   // ---------- FMS duplo ----------
-  const falhou = (s, n) => !!(s.falhas && s.falhas['fms' + n]);
+  const falhou = (s, n) => !!(s.falhas && s.falhas['fms' + n]) || !!(Painel.energia && !Painel.energia.alimentado(s, 'FMS' + n));
   const inop = s => falhou(s, sis(s).fonte);              // o FMS que guia o AP está em pane
   const modo = s => falhou(s, 1) && falhou(s, 2) ? 'SEM FMS' : falhou(s, 1) || falhou(s, 2) ? `SINGLE (FMS ${falhou(s, 1) ? 2 : 1})` : 'DUAL';
   function trocarFonte(s) { const S = sis(s); S.fonte = 3 - S.fonte; return S.fonte; }
@@ -33,7 +33,7 @@
   // s.sens.t é o relógio simulado.
   const dl = f => f.dl || (f.dl = { pedidos: {}, rota: null, ventos: null, log: [] });
   const agora = s => (s.sens ? s.sens.t : 0);
-  const linkOk = s => !(s.falhas && s.falhas.datalink);
+  const linkOk = s => !(s.falhas && s.falhas.datalink) && !(Painel.energia && !Painel.energia.alimentado(s, 'DATALINK'));
   function pedir(f, s, tipo) {
     if (!linkOk(s)) return 'SEM DATALINK';
     const D = dl(f), p = f.mod || f.plano;

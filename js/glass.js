@@ -143,6 +143,14 @@
     fitaAltitude(svg, s);
     variometro(svg, s);
     rosaPfd(svg, s);
+    // ADC escolhido sem dados (pane ou sem energia): fitas cobertas pelas bandeiras vermelhas IAS e ALT.
+    if (I.adcOk === false) {
+      for (const [x, w, t] of [[14, 76, 'IAS'], [316, 62, 'ALT']]) {
+        mk(svg, 'rect', { x, y: 45, width: w, height: 290, fill: '#111' });
+        mk(svg, 'rect', { x: x + w / 2 - 20, y: 178, width: 40, height: 22, fill: 'none', stroke: '#ff3b2b', 'stroke-width': 2 });
+        T(svg, x + w / 2, 190, t, 'g-r', 15, 'middle', B);
+      }
+    }
   }
 
   function fitaVelocidade(svg, s) {
@@ -596,26 +604,37 @@
       T(svg, 200, 456, `TOTAL ${Math.round(s.fuelQty)} KG · ${Math.round(s.fuelFlow)} KG/H`, s.warn.lowFuel ? 'g-a' : 'g-w', 13);
       T(svg, 200, 478, 'linha verde = combustível fluindo', 'g-d', 10);
     } else if (st.syn === 'elec') {
-      T(svg, 200, 20, 'ELÉTRICO', 'g-w', 15, 'middle', B);
-      const algum = ger[0] || ger[1];
+      // Modelo de energia.js: geradores → barras CA → retificadores → barras CC → essencial ← bateria; cargas embaixo.
+      const EN = Painel.energia, R = EN.calcular(s), vivo = v => v ? '#3fe05a' : '#555';
+      T(svg, 200, 18, 'ELÉTRICO', 'g-w', 15, 'middle', B);
+      const caixa = (x, y, w, h, label, on, val) => { mk(svg, 'rect', { x, y, width: w, height: h, fill: '#000', stroke: on ? '#fff' : '#ffb020', 'stroke-width': 1.5 }); T(svg, x + w / 2, y + 13, label, on ? 'g-c' : 'g-a', 10.5); if (val) T(svg, x + w / 2, y + h - 9, val, on ? 'g-g' : 'g-a', 11, 'middle', B); };
       [0, 1].forEach(i => {
-        const x = i ? 270 : 20, cx = x + 55;
-        box(x, 50, 110, 60, 'GER ' + (i + 1), ger[i] ? '115V 400Hz' : 'DESLIG', ger[i] ? 'g-g' : 'g-a', ger[i] ? '#fff' : '#ffb020');
-        line(`M${cx} 110 L${cx} 160`, ger[i]);
-        box(x, 160, 110, 50, 'BARRA CA ' + (i + 1), algum ? null : 'SEM ENERGIA', 'g-a');
-        line(`M${cx} 210 L${cx} 260`, algum);
-        box(x, 260, 110, 50, 'RETIF. ' + (i + 1), algum ? '28V ' + (ger[i] ? 60 : 58) + 'A' : '0V', algum ? 'g-g' : 'g-a');
-        line(`M${cx} 310 L${cx} 360`, algum);
-        box(x, 360, 110, 50, 'BARRA CC ' + (i + 1), null);
+        const x = i ? 260 : 40, cx = x + 50;
+        caixa(x, 32, 100, 38, 'GER ' + (i + 1), R.ger[i], R.ger[i] ? '115V 400Hz' : (EN.el(s).ger[i] === false ? 'DESLIG' : 'FALHA'));
+        line(`M${cx} 70 L${cx} 92`, R.ger[i]);
+        caixa(x, 92, 100, 30, 'BARRA CA ' + (i + 1), R.ca[i]);
+        line(`M${cx} 122 L${cx} 140`, R.ca[i]);
+        caixa(x, 140, 100, 34, 'RETIF. ' + (i + 1), R.tru[i], R.tru[i] ? '28V' : '0V');
+        line(`M${cx} 174 L${cx} 192`, R.tru[i]);
+        caixa(x, 192, 100, 30, 'BARRA CC ' + (i + 1), R.cc[i]);
+        line(`M${cx} 222 L${cx} 246 L200 246 L200 262`, R.cc[i]);
       });
-      box(145, 50, 110, 60, 'GER APU', 'DESLIG', 'g-d');
-      line('M200 110 L200 160', false);
-      // Ligação entre as barras CA: com um gerador só, ele alimenta as duas.
-      line('M130 185 L270 185', ger[0] !== ger[1] && algum);
-      T(svg, 200, 176, ger[0] !== ger[1] && algum ? 'BARRAS INTERLIGADAS' : '', 'g-a', 9);
-      line('M130 385 L150 385 L150 440 L250 440 L250 385 L270 385', algum);
-      box(160, 420, 80, 50, 'BATERIA', algum ? '27V CARGA' : '24V DESCARGA', algum ? 'g-g' : 'g-a');
-      T(svg, 200, 488, 'CA alimenta CC por retificadores; bateria é a reserva', 'g-d', 10);
+      // Ligações automáticas: um gerador (ou um retificador) alimenta os dois lados.
+      const tieCa = R.ger[0] !== R.ger[1] && (R.ger[0] || R.ger[1]), tieCc = R.tru[0] !== R.tru[1] && (R.tru[0] || R.tru[1]);
+      line('M140 107 L260 107', tieCa); if (tieCa) T(svg, 200, 101, 'LIGAÇÃO CA', 'g-a', 8.5);
+      line('M140 207 L260 207', tieCc); if (tieCc) T(svg, 200, 201, 'LIGAÇÃO CC', 'g-a', 8.5);
+      caixa(150, 262, 100, 30, 'BARRA ESSENCIAL', R.ess);
+      line('M200 316 L200 292', R.bat);
+      caixa(160, 316, 80, 34, 'BATERIA', R.bat, !R.bat ? 'DESLIG' : R.soBateria ? 'DESCARGA' : 'CARGA');
+      // Cargas por barra: verde = alimentada; âmbar = sem energia; "CB" = disjuntor aberto.
+      const col = { CC1: 10, ESS: 140, CC2: 270 };
+      const n = { CC1: 0, ESS: 0, CC2: 0 };
+      T(svg, 200, 364, R.rele ? 'CARGAS DA AVIÔNICA' : 'RELÉ DA AVIÔNICA DESLIGADO', R.rele ? 'g-d' : 'g-a', 10);
+      for (const [b, x] of Object.entries(col)) T(svg, x, 380, EN.BARRAS[b], 'g-c', 9, 'start');
+      for (const [id, [barra]] of Object.entries(EN.LRU)) {
+        const y = 395 + n[barra]++ * 13, cb = EN.disjuntorFechado(s, id), on = EN.alimentado(s, id);
+        T(svg, col[barra], y, (cb ? '' : 'CB ') + id, on ? 'g-g' : 'g-a', 10, 'start', B);
+      }
     } else if (st.syn === 'hyd') {
       T(svg, 200, 20, 'HIDRÁULICO', 'g-w', 15, 'middle', B);
       [0, 1].forEach(i => {

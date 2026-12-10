@@ -276,7 +276,7 @@ depois do FMS e da operação.
 | F4 Navegação e combustível | Seleção/inibição de sensores, sintonia automática, RNP do piloto, atualização de posição, FIX INFO, offset, monitoramento de combustível, alternado, motor inoperante | ✅ concluída |
 | F5 Integração | Dois CDUs, FMS duplo, datalink conceitual (rota e ventos), correção de temperatura fria | ✅ concluída |
 | Operação | Preparação da aviônica antes do voo; painel de controle das telas (EFIS), seletores de fonte (ADC/IRS/FMS 1-2, versão simples), TAWS; alerta → procedimento eletrônico | ✅ concluída |
-| Diagnóstico | Componentes, barramentos, barras/disjuntores, aba Manutenção, casos com avaliação | adiado |
+| Diagnóstico | Componentes, barramentos, barras/disjuntores, aba Manutenção, casos com avaliação | em andamento (D1 ✅) |
 
 Os números da aeronave (pesos, velocidades, teto) são fictícios e derivados do próprio modelo de voo (regra 1).
 
@@ -503,4 +503,29 @@ para o alerta de "pouso fora da pista"; sem modo 2 (aproximação do terreno pel
 Limitações: sem barramentos, fonte externa, geradores nem disjuntores (etapa Diagnóstico); os motores continuam
 funcionando na cabine fria (não há partida simulada).
 
-Com a O5, a etapa **Operação** está concluída. Próxima da lista: **Diagnóstico** (adiada até decisão do usuário).
+Com a O5, a etapa **Operação** está concluída. Próxima: **Diagnóstico**.
+
+### Diagnóstico: divisão em partes
+
+- **D1 Arquitetura elétrica** (concluída) — fontes, barras, disjuntores e a alimentação de cada componente.
+- **D2 Barramentos de dados** — quem manda dados para quem (ADC → PFD, AP, FMS…); ligação interrompida = consumidor
+  sem dado, com o componente em si bom.
+- **D3 Aba Manutenção** — painel de disjuntores, estado de cada componente (teste/BITE), registro de falhas com hora
+  e código, sinóticos.
+- **D4 Casos com avaliação** — pane escondida; o aluno investiga pelos sintomas e pela manutenção e aponta a causa
+  (componente, disjuntor, barra ou ligação); nota por acerto, passos e trocas desnecessárias.
+
+### D1: arquitetura elétrica (concluída)
+
+1. `js/energia.js` virou o sistema elétrico: GER 1/2 → barras CA 1/2 (ligação automática) → retificadores 1/2 →
+   barras CC 1/2 (ligação automática) → barra essencial ← bateria. Chave BATERIA (mestra), AVIÔNICA (relé das cargas)
+   e GER 1/2. Cada componente (`LRU`: telas, AHRS 1/2, ADC 1/2, NAV 1/2, ADF, FMS 1/2, IRS, GPS, TAWS, FGC,
+   transponder/TCAS, datalink) numa barra, atrás de um disjuntor (`disjuntor(s, id, fechado)`; falha `cb<ID>` =
+   disparado, não rearma). `alimentado(s, id)` é usado por sensores, receptores, FMS, TAWS, TCAS, datalink e AP.
+2. Componente sem energia = componente em pane: mensagens novas no CAS (ADC 1/2 FALHA, FMS 1/2 FALHA, AP FALHA,
+   TRANSPONDER FALHA, DATALINK FALHA, BARRA CA/CC SEM ENERGIA, RETIF. FALHA, SÓ BATERIA; AHRS, NAV, ADF, IRS e TAWS
+   também por falta de energia). ADC escolhido sem dados: bandeiras IAS/ALT no PFD e nos instrumentos analógicos
+   principais; AP e FD desligam. Procedimentos na lista eletrônica para as mensagens novas.
+3. Falhas novas do instrutor (grupo Elétrica): geradores, retificadores, barras CA/CC/essencial; ADC 1/2 (computador).
+4. Sinótico ELÉTR refeito: fontes, barras, ligações e as cargas de cada barra (verde/âmbar, "CB" = disjuntor aberto).
+5. Testes: 4 novos (195 no total). Conferido no navegador.

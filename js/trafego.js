@@ -46,7 +46,7 @@
     const T = s.tcas, noSolo = s.ra < 50;
     // O TCAS só funciona com o transponder em TA ou TA/RA; em TA, as ordens (RA) viram avisos (TA).
     const modo = s.radios && s.radios.xpdr ? s.radios.xpdr.mode : 'TA/RA';
-    T.ligado = modo === 'TA' || modo === 'TA/RA';
+    T.ligado = (modo === 'TA' || modo === 'TA/RA') && !(Painel.energia && !Painel.energia.alimentado(s, 'XPDR'));
     // Vetor da nossa velocidade (kt) em leste/norte.
     const ve = s.gs * Math.sin(s.trk * D2R), vn = s.gs * Math.cos(s.trk * D2R);
     let ta = false, ra = null;

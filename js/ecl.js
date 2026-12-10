@@ -26,7 +26,10 @@
     ['Pressão do óleo ' + (i + 1), 'CONFERIR', s => s.eng[i].oilP >= 15 || ctl(s, i).corte],
     ['Se continuar baixa: comb. ' + (i + 1), 'CORTAR', s => s.eng[i].oilP >= 15 || ctl(s, i).corte],
   ];
-  const ger = i => [['Gerador ' + (i + 1), 'FORA: O OUTRO ALIMENTA'], ['Cargas elétricas', 'REDUZIR SE NECESSÁRIO'], ['Motor ' + (i + 1), 'CONFERIR SE ESTÁ FUNCIONANDO']];
+  const elt = s => Painel.energia.calcular(s);
+  const ger = i => [['Motor ' + (i + 1), 'CONFERIR SE ESTÁ FUNCIONANDO'], ['Chave GER ' + (i + 1), 'OFF E ON (REARME)'],
+    ['Barras CA', 'ALIMENTADAS PELA LIGAÇÃO', s => elt(s).ca[0] && elt(s).ca[1]], ['Cargas elétricas', 'REDUZIR SE NECESSÁRIO']];
+  const barraCc = i => [['Sinótico ELÉTR', 'CONFERIR CARGAS PERDIDAS'], ['Seletores de fonte', 'LADO QUE FUNCIONA'], ['Pouso', 'AEROPORTO ADEQUADO MAIS PRÓXIMO']];
   const hid = i => [['Sinótico HIDR', 'CONFERIR SISTEMA ' + (i + 1)], ['Motor ' + (i + 1), 'CONFERIR N2'], ['Pouso', 'PREVER DISTÂNCIA MAIOR']];
   const adc = q => [
     [q, 'COMPARAR COM A RESERVA'],
@@ -78,6 +81,19 @@
     rnp: [['Controle', 'AVISAR "UNABLE RNP"'], ['Navegação', 'CONVENCIONAL OU VETORES']],
     nav1: [['Fonte do HSI', 'NAV 2 OU FMS', s => s.sel.hsiSrc !== 'NAV1']],
     nav2: [['Fonte do HSI', 'NAV 1 OU FMS', s => s.sel.hsiSrc !== 'NAV2']],
+    adc1f: [['Seletor ADC', '2', s => s.sel.adc === 2], ['Velocidade e altitude', 'CONFERIR COM A RESERVA']],
+    adc2f: [['Seletor ADC', '1', s => s.sel.adc !== 2], ['Velocidade e altitude', 'CONFERIR COM A RESERVA']],
+    fms1f: [['Fonte FMS do AP', 'FMS 2', s => Painel.fmsSis.sis(s).fonte === 2], ['CDU', 'USAR O CDU 2']],
+    fms2f: [['Fonte FMS do AP', 'FMS 1', s => Painel.fmsSis.sis(s).fonte !== 2], ['CDU', 'USAR O CDU 1']],
+    fgc: [['Voo', 'MANUAL'], ['Diretor de voo', 'INDISPONÍVEL']],
+    xpdr: [['Controle', 'AVISAR: SEM TRANSPONDER E TCAS'], ['Tráfego', 'VIGILÂNCIA VISUAL']],
+    dl: [['Rota e ventos', 'PEDIR PELA VOZ (RÁDIO)']],
+    ca1: [['Gerador e ligação CA', 'CONFERIR NO SINÓTICO'], ['Retificador 1', 'SEM ENTRADA']],
+    ca2: [['Gerador e ligação CA', 'CONFERIR NO SINÓTICO'], ['Retificador 2', 'SEM ENTRADA']],
+    tru1: [['Barra CC 1', 'ALIMENTADA PELA LIGAÇÃO', s => elt(s).cc[0]], ['Cargas', 'REDUZIR SE NECESSÁRIO']],
+    tru2: [['Barra CC 2', 'ALIMENTADA PELA LIGAÇÃO', s => elt(s).cc[1]], ['Cargas', 'REDUZIR SE NECESSÁRIO']],
+    cc1: barraCc(0), cc2: barraCc(1),
+    soBat: [['Cargas', 'REDUZIR AO MÍNIMO'], ['Geradores', 'TENTAR REARMAR'], ['Pouso', 'O MAIS CEDO POSSÍVEL']],
     taws: [['Relevo', 'ALTITUDES MÍNIMAS DAS CARTAS'], ['Voo à noite/IMC', 'REDOBRAR A ATENÇÃO']],
   };
 
