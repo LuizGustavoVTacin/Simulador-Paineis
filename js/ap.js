@@ -10,7 +10,9 @@
 //   ap, fd, yd:   piloto automático, diretor de voo e amortecedor de guinada ligados
 //   lat:          modo lateral ativo: 'ROL' | 'HDG' | 'VOR' | 'LOC' | 'BC' | 'LNAV' | ''
 //   latArm:       modo lateral armado (aguardando captura): 'VOR' | 'LOC' | 'BC' | 'LNAV' | ''
-//   vert:         modo vertical ativo: 'PIT' | 'ALT' | 'ALTS' (capturando a altitude selecionada) | 'VS' | 'IAS' | 'GS' | ''
+//   vert:         modo vertical ativo: 'PIT' | 'ALT' | 'ALTS' (capturando a altitude selecionada) | 'VS' | 'IAS' | 'GS' |
+//                 'VNAV' (perfil vertical do FMS, vnav.js; submodo vnavSub: 'SPD' | 'PTH' | 'ALT') | ''
+//   vnavArm:      VNAV armado (engata a 400 ft do solo, com rota ativa); vnavIas: velocidade pedida pelo FMS
 //   altsArm:      captura da altitude selecionada armada; gsArm: rampa armada (modo APP)
 //   cmdPitch, cmdRoll: comandos do FD (°); aviso: segundos restantes do aviso de desligamento do AP
 //   at, atModo:   autoacelerador ligado e o modo dele: 'SPD' | 'THR CLB' | 'THR DES' | 'THR TO' | 'IDLE'
@@ -33,7 +35,7 @@
   function novo() {
     return { ap: false, fd: false, yd: false, lat: '', latArm: '', vert: '', altsArm: false, gsArm: false,
       rollHold: 0, pitchHold: 0, altHold: 0, hdgHold: 0, cmdPitch: 0, cmdRoll: 0, acel: 0, iasAnt: null, aviso: 0,
-      at: false, atModo: '', atTO: false, atInt: 0, gcAnt: null };
+      at: false, atModo: '', atTO: false, atInt: 0, gcAnt: null, vnavArm: false, vnavSub: '', vnavAlvo: null, vnavIas: null };
   }
   sim.state.ap = novo();
   sim.state.fd = { on: false, pitch: 0, roll: 0 };
@@ -97,7 +99,7 @@
     if (!a.lat) { a.lat = 'ROL'; a.rollHold = Math.abs(s.roll) < 6 ? 0 : s.roll; }
     if (!a.vert) { a.vert = 'PIT'; a.pitchHold = s.pitch; }
   }
-  function limpar(a) { Object.assign(a, { lat: '', latArm: '', vert: '', altsArm: false, gsArm: false }); }
+  function limpar(a) { Object.assign(a, { lat: '', latArm: '', vert: '', altsArm: false, gsArm: false, vnavArm: false }); }
   function desligarAP(a, aviso = true) {
     if (!a.ap) return;
     a.ap = false;
@@ -166,7 +168,31 @@
         if (a.vert === 'IAS' && tinhaFD) PIT(a, s);
         else { a.vert = 'IAS'; s.sel.ias = clamp(Math.round(iasInd(s)), 100, 340); }
         break;
+      case 'VNAV':
+        if (a.vert === 'VNAV') { a.vert = 'VS'; s.sel.vs = clamp(Math.round(s.vs / 100) * 100, -LIM.VS_MAX, LIM.VS_MAX); a.vnavArm = false; }
+        else if (a.vnavArm) a.vnavArm = false;
+        else if (Painel.vnav && Painel.vnav.disponivel(s)) entrarVnav(a);
+        else a.vnavArm = true;
+        break;
     }
+  }
+
+  function entrarVnav(a) { Object.assign(a, { vert: 'VNAV', vnavArm: false, vnavSub: '', vnavAlvo: null, gcAnt: null }); }
+  // Velocidade pela arfagem (modos IAS e VNAV SPD): escolhe o ângulo de trajetória que deixa sobrar a aceleração
+  // desejada. excesso = empuxo − arrasto (kt/s), estimado pela aceleração atual + componente do peso na trajetória.
+  function arfagemVelocidade(s, a, ias, erroAlt, dt) {
+    const g = sim.K.G_KTS, gamma = s.pitch - s.aoa;
+    const excesso = a.acel + g * Math.sin(gamma * D2R);
+    const desejada = clamp((ias - iasInd(s)) / 8, -1.5, 1.5);
+    let gc = Math.asin(clamp((excesso - desejada) / g, -0.3, 0.3)) * R2D;
+    // Sobe ou desce sempre em direção à altitude-alvo (nunca o contrário).
+    gc = erroAlt >= 0 ? Math.max(0, gc) : Math.min(0, gc);
+    // Trajetória comandada muda no máximo 0,5°/s: entradas e trocas de velocidade suaves, sem "mergulho".
+    // Acima da velocidade-alvo (ex.: retomando a subida com potência de subida) cabe a puxar até 1°/s.
+    const ant = a.gcAnt != null ? a.gcAnt : s.pitch - s.aoa, sobe = iasInd(s) > ias + 2 && gc > ant ? 1 : 0.5;
+    gc = ant + clamp(gc - ant, -0.5 * dt, sobe * dt);
+    a.gcAnt = gc;
+    return gc + s.aoa;
   }
 
   // ---------- Lógica dos modos, a cada passo ----------
@@ -180,6 +206,8 @@
     if (a.gsArm && a.lat === 'LOC' && r && r.gsValid && Math.abs(r.gsDev) < 0.4) {
       a.vert = 'GS'; a.gsArm = false;
     }
+    // VNAV armado: engata no ar, com rota ativa (o GS da aproximação tem prioridade).
+    if (a.vnavArm && a.vert !== 'GS' && Painel.vnav && Painel.vnav.disponivel(s)) entrarVnav(a);
     a.altsArm = ['PIT', 'VS', 'IAS'].includes(a.vert);
     const erroAlt = s.sel.alt - s.altInd;
     if (a.altsArm && erroAlt * s.vs > 0 && Math.abs(erroAlt) <= Math.abs(s.vs) / LIM.K_ALT + 30) {
@@ -228,24 +256,18 @@
         pitch = arfagemPara(s, clamp(nominal + erroPes * LIM.K_ALT, -2500, 1000));
         break;
       }
-      case 'IAS': {
-        // Velocidade pela arfagem: escolhe o ângulo de trajetória que deixa sobrar a aceleração desejada.
-        // excesso = empuxo − arrasto (kt/s), estimado pela aceleração atual + componente do peso na trajetória.
-        const g = sim.K.G_KTS, gamma = s.pitch - s.aoa;
-        const excesso = a.acel + g * Math.sin(gamma * D2R);
-        const desejada = clamp((s.sel.ias - iasInd(s)) / 8, -1.5, 1.5);
-        let gc = Math.asin(clamp((excesso - desejada) / g, -0.3, 0.3)) * R2D;
-        // Sobe ou desce sempre em direção à altitude selecionada (nunca o contrário).
-        gc = erroAlt >= 0 ? Math.max(0, gc) : Math.min(0, gc);
-        // Trajetória comandada muda no máximo 0,5°/s: entradas e trocas de velocidade suaves, sem "mergulho".
-        const ant = a.gcAnt != null ? a.gcAnt : s.pitch - s.aoa;
-        gc = ant + clamp(gc - ant, -0.5 * dt, 0.5 * dt);
-        a.gcAnt = gc;
-        pitch = gc + s.aoa;
+      case 'IAS': pitch = arfagemVelocidade(s, a, s.sel.ias, erroAlt, dt); break;
+      case 'VNAV': {
+        const v = Painel.vnav && Painel.vnav.guiar(s, a, LIM.K_ALT);
+        if (!v) { a.vert = 'VS'; s.sel.vs = clamp(Math.round(s.vs / 100) * 100, -LIM.VS_MAX, LIM.VS_MAX); a.vnavIas = null; pitch = arfagemPara(s, s.sel.vs); break; }
+        a.vnavIas = v.ias;
+        if (v.sub === 'SPD') pitch = arfagemVelocidade(s, a, v.ias, v.alvo - s.altInd, dt);
+        else { a.gcAnt = null; pitch = arfagemPara(s, v.vs); }
         break;
       }
     }
-    if (a.vert !== 'IAS') a.gcAnt = null;
+    if (a.vert !== 'IAS' && !(a.vert === 'VNAV' && a.vnavSub === 'SPD')) a.gcAnt = null;
+    if (a.vert !== 'VNAV') { a.vnavIas = null; a.vnavSub = ''; }
     a.cmdPitch = clamp(pitch, LIM.PITCH_MIN, LIM.PITCH_MAX);
     if (a.vert !== 'PIT') a.pitchHold = s.pitch;
   }
@@ -255,7 +277,8 @@
   // devagar (20 %/s), como um servo de verdade. Um termo integral pequeno corrige o que o modelo não prevê.
   const DES_VS = -2000; // razão de descida pretendida no THR DES (ft/min); a arfagem cuida da velocidade
   function velocidadeAlvo(s) {
-    return clamp(s.sel.ias, sim.vEstol(s.flaps, s.roll) * 1.25, sim.vmoAt(s.altitude) - 5);
+    const a = s.ap, v = a && a.vert === 'VNAV' && (a.fd || a.ap) && a.vnavIas ? a.vnavIas : s.sel.ias;
+    return clamp(v, sim.vEstol(s.flaps, s.roll) * 1.25, sim.vmoAt(s.altitude) - 5);
   }
   function autoacelerador(s, c, dt) {
     const a = s.ap, g = sim.K.G_KTS;
@@ -264,6 +287,7 @@
     if (a.atTO) { a.atModo = 'THR TO'; alvo = 1; }
     else if (a.atRetard) { a.atModo = 'RETARD'; alvo = 0; } // pouso: manete toda atrás no arredondamento
     else if (noSolo(s)) { a.atModo = 'IDLE'; alvo = 0; }
+    else if ((a.fd || a.ap) && a.vert === 'VNAV' && a.vnavSub === 'SPD') { a.atModo = 'THR CLB'; alvo = 1; a.atInt = 0; }
     else if ((a.fd || a.ap) && a.vert === 'IAS') {
       if (erroAlt >= 0) { a.atModo = 'THR CLB'; alvo = 1; }
       else {

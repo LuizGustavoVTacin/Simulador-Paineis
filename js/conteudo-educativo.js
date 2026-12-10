@@ -422,8 +422,33 @@ const EDU = {
     ],
     historia: [['Fim dos anos 1970–início dos 1980', 'Primeiros FMS em aviões comerciais.'], ['Anos 1990+', 'GNSS se torna o sensor principal.']],
     limites: ['“Lixo entra, lixo sai”: rota ou peso digitados errados geram previsões erradas.', 'Base de dados vencida não pode ser usada para procedimentos.'],
-    rel: ['gnss', 'pbn', 'rnpar', 'lpv', 'cpdlc', 'piloto-automatico'],
+    rel: ['gnss', 'pbn', 'rnpar', 'lpv', 'cpdlc', 'piloto-automatico', 'vnav'],
     fontes: ['FAA — Advanced Avionics Handbook (FAA-H-8083-6)'],
+  },
+
+  vnav: {
+    t: 'VNAV — navegação vertical do FMS', cat: 'Navegação baseada em performance',
+    resumo: 'O FMS calcula o perfil vertical da rota inteira — subida, cruzeiro e descida — com as restrições de altitude e velocidade das cartas, e o piloto automático e o autoacelerador o seguem. A descida é planejada de trás para a frente, a partir da pista.',
+    sinais: [
+      ['T/C e T/D', 'Topo de subida (fim da subida) e topo de descida (início da descida), desenhados no mapa'],
+      ['VNAV SPD', 'Subida: a arfagem mantém a velocidade, o autoacelerador dá potência de subida'],
+      ['VNAV PTH', 'Mantém o nível ou segue a trajetória de descida; a velocidade fica com o autoacelerador'],
+      ['VNAV ALT', 'Parado na altitude do painel: o VNAV nunca a atravessa (por isso se baixa o painel perto do T/D)'],
+      ['VDEV', 'Desvio vertical da trajetória, mostrado no PFD durante a descida'],
+      ['RTA', 'Hora pedida para cruzar um fixo: o FMS ajusta a velocidade de cruzeiro'],
+    ],
+    envia: ['Velocidade e razão vertical (ou alvo de altitude) para o piloto automático e o autoacelerador; T/C, T/D e VDEV para as telas.'],
+    recebe: ['Rota e restrições (LEGS), nível de cruzeiro e cost index (PERF), ventos digitados, posição, altitude, velocidade e vento medido.'],
+    fisica: [
+      'Em marcha lenta um jato desce cerca de <b>3 NM a cada 1.000 ft</b> sem vento (regra prática do "3 para 1"). Vento de cauda aumenta a velocidade no solo e alonga a descida (o T/D vem antes); vento de proa encurta.',
+      'Restrições "ou abaixo" e "na altitude" da chegada puxam o T/D para trás; "ou acima" podem obrigar a um trecho mais raso.',
+      'Abaixo de 10.000 ft o limite de 250 kt (regra do espaço aéreo) entra no perfil de velocidade; a desaceleração para cada restrição começa alguns NM antes do fixo.',
+      'Se o avião fica alto em relação à trajetória com o motor já em marcha lenta, só há como perder energia com arrasto: freio aerodinâmico ou configuração (mensagem de "mais arrasto").',
+    ],
+    historia: [['Anos 1980', 'FMS com perfil vertical e cálculo de T/D nos jatos comerciais.'], ['Anos 2000+', 'Descidas contínuas (CDO) e chegadas com hora controlada (RTA) para economizar combustível e ordenar o tráfego.']],
+    limites: ['Perfil calculado com o vento DIGITADO: vento real diferente deixa o avião alto ou baixo.', 'Aqui o perfil é simplificado (velocidades e razões do modelo de voo do simulador, números fictícios).'],
+    rel: ['fms', 'piloto-automatico', 'pbn'],
+    fontes: ['FAA — Instrument Procedures Handbook (FAA-H-8083-16), cap. 3 (chegadas)', 'FAA — Advanced Avionics Handbook (FAA-H-8083-6)', 'DECEA — AIP Brasil, ENR 1.4/1.5 (limite de 250 kt abaixo do FL100)'],
   },
 
   gnss: {

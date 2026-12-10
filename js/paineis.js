@@ -32,6 +32,7 @@
       case 'BC': case 'LNAV': return a.lat === k ? 'on' : a.latArm === k ? 'arm' : '';
       case 'ALT': return a.vert === 'ALT' || a.vert === 'ALTS' ? 'on' : '';
       case 'IAS': case 'VS': return a.vert === k ? 'on' : '';
+      case 'VNAV': return a.vert === 'VNAV' ? 'on' : a.vnavArm ? 'arm' : '';
     }
     return '';
   }
@@ -43,6 +44,7 @@
     if (!a.fd && !a.ap) return '';
     if (k === 'ROL' || k === 'HDG' || NAVS.includes(k)) return a.lat === k ? 'g' : a.latArm === k ? 'w' : '';
     if (k === 'ALT') return a.vert === 'ALT' || a.vert === 'ALTS' ? 'g' : a.altsArm ? 'w' : '';
+    if (k === 'VNAV') return a.vert === 'VNAV' ? 'g' : a.vnavArm ? 'w' : '';
     if (k === 'GS') return a.vert === 'GS' ? 'g' : a.gsArm ? 'w' : '';
     return a.vert === k ? 'g' : '';
   }
@@ -102,11 +104,11 @@
     ['Flaps · trem', s => `${nf(s.flaps)}° · ${s.gearPos >= 1 ? 'embaixo' : s.gearPos <= 0 ? 'recolhido' : 'em trânsito'}`],
   ];
   const rec = r => !r ? '—' : r.valid || r.dmeValid ? `${r.id} ${r.dist != null ? nf(r.dist, 1) + ' NM' : ''}${r.valid ? '' : ' (só DME)'}` : 'sem sinal';
-  const NOMES = { ROL: 'ROL', HDG: 'HDG', VOR: 'NAV (VOR)', LOC: 'LOC', BC: 'BC', LNAV: 'LNAV', PIT: 'PIT', ALT: 'ALT', ALTS: 'ALT (capturando)', VS: 'VS', IAS: 'IAS', GS: 'GS' };
+  const NOMES = { ROL: 'ROL', HDG: 'HDG', VOR: 'NAV (VOR)', LOC: 'LOC', BC: 'BC', LNAV: 'LNAV', PIT: 'PIT', ALT: 'ALT', ALTS: 'ALT (capturando)', VS: 'VS', IAS: 'IAS', GS: 'GS', VNAV: 'VNAV' };
   function modosTexto(a) {
     if (!a || (!a.ap && !a.fd)) return 'AP e FD desligados';
-    const arm = [a.latArm && NOMES[a.latArm], a.altsArm && 'ALT', a.gsArm && 'GS'].filter(Boolean);
-    return `${a.ap ? 'AP' : 'só FD'} · ${NOMES[a.lat] || '—'} / ${NOMES[a.vert] || '—'}${arm.length ? ' · armados: ' + arm.join(', ') : ''}`;
+    const arm = [a.latArm && NOMES[a.latArm], a.altsArm && 'ALT', a.gsArm && 'GS', a.vnavArm && 'VNAV'].filter(Boolean);
+    return `${a.ap ? 'AP' : 'só FD'} · ${NOMES[a.lat] || '—'} / ${a.vert === 'VNAV' ? 'VNAV ' + (a.vnavSub || '') : NOMES[a.vert] || '—'}${arm.length ? ' · armados: ' + arm.join(', ') : ''}`;
   }
   const autonomia = h => `${Math.floor(h)} h ${String(Math.floor((h % 1) * 60)).padStart(2, '0')} min`;
   let celulas = [];

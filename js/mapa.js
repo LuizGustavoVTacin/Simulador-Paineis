@@ -167,6 +167,14 @@
         el('line', { x1: a, y1: b, x2: c, y2: d, class: 'm-rota-ativa' }, vivo);
       }
       F.pontos.forEach((p, i) => { const [x, y] = pts[i]; if (p.tipo === 'APT') return; t(vivo, x + 8, y - 8, p.id, 'm-rota-t'); });
+      // Topo de subida e topo de descida previstos pelo VNAV.
+      const V = Painel.vnav && Painel.vnav.estado(s);
+      for (const [q, nome] of V ? [[V.tc, 'T/C'], [V.td, 'T/D']] : []) {
+        if (!q || q.lat == null) continue;
+        const [qx, qy] = xy(q.lat, q.lon);
+        el('circle', { cx: qx, cy: qy, r: 5, class: 'm-vnav' }, vivo);
+        t(vivo, qx + 8, qy + 14, nome, 'm-vnav-t');
+      }
     }
     // Aeronave (gira com a trajetória verdadeira).
     const [x, y] = xy(s.lat, s.lon);

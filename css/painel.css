@@ -129,10 +129,10 @@ svg text { font-family: Arial, Helvetica, sans-serif; user-select: none; }
 .lsk span { height: 14px; background: linear-gradient(#5a5e65, #33363b); border: 1px solid #111; border-radius: 2px; cursor: help; }
 .screen { background: #020a04; border: 3px solid #111; border-radius: 4px; font-family: Consolas, "Courier New", monospace; color: var(--green); font-size: 13px; line-height: 1.5; padding: 6px 8px; white-space: pre; min-height: 300px; text-shadow: 0 0 4px #36d15a66; cursor: help; }
 .screen .c { color: #fff; } .screen .s { color: var(--cyan); font-size: 11px; } .screen .m { color: #e040e0; }
-.keys { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; margin-top: 10px; }
+.keys { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; margin-top: 10px; }
 .keys span { background: linear-gradient(#4a4e55, #2f3236); color: #eee; font-size: .62rem; font-weight: 700; text-align: center; padding: 6px 2px; border-radius: 3px; border: 1px solid #111; cursor: help; }
 .keys span.fn { background: linear-gradient(#55595f, #3a3d41); }
-.keys span.ex { color: var(--green); }
+.keys span.ex { color: var(--green); grid-column: span 2; }
 .alpha { display: grid; grid-template-columns: repeat(3, 1fr) 6px repeat(5, 1fr); gap: 4px; margin-top: 10px; }
 .alpha span { background: #222; color: #ddd; font-size: .7rem; text-align: center; padding: 5px 0; border-radius: 50%; border: 1px solid #000; cursor: help; aspect-ratio: 1; display: flex; align-items: center; justify-content: center; }
 .alpha i { display: block; }
@@ -472,6 +472,7 @@ table.estado td:first-child { font-family: inherit; color: var(--dim); }
 .m-vor { fill: none; stroke: #44c8f0; stroke-width: 1.6; } .m-vor-t { fill: #44c8f0; }
 .m-ndb { fill: #c46be0; } .m-ndb-t { fill: #c46be0; font-size: 10px !important; }
 .m-rota { fill: none; stroke: #e040e0; stroke-width: 2; opacity: .6; } .m-perdida { stroke-dasharray: 6 5; stroke: #44c8f0; } .m-rota2 { stroke: #44c8f0; stroke-dasharray: 3 6; opacity: .45; } .m-rota-ativa { stroke: #ff6aff; stroke-width: 3; } .m-rota-t { fill: #ff8aff; }
+.m-vnav { fill: none; stroke: #3fe05a; stroke-width: 2; } .m-vnav-t { fill: #3fe05a; font-weight: 700; }
 .m-alc1 { fill: #36d15a10; stroke: #36d15a; stroke-dasharray: 4 5; } .m-alc1l { stroke: #36d15a88; stroke-dasharray: 2 4; }
 .m-alc2 { fill: #44c8f010; stroke: #44c8f0; stroke-dasharray: 4 5; } .m-alc2l { stroke: #44c8f088; stroke-dasharray: 2 4; }
 .m-rastro circle { fill: #ffe066; opacity: .85; } .m-rastro circle.m-rastro-o { fill: none; stroke: #ffe066; stroke-width: 2; } .m-rastro-t { fill: #ffe066; font-size: 11px; }

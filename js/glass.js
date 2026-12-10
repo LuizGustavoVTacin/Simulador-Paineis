@@ -39,8 +39,8 @@
     if (a.ap || a.fd) {
       T(g, 150, 12, NOME_LAT[a.lat] || '', 'g-g', 13, 'middle', B);
       T(g, 150, 25, a.latArm ? NOME_LAT[a.latArm] || a.latArm : '', 'g-w', 10);
-      T(g, 250, 12, a.vert === 'ALTS' ? 'ALT*' : a.vert || '', 'g-g', 13, 'middle', B);
-      const arm = [a.altsArm && 'ALT', a.gsArm && 'GS'].filter(Boolean).join(' ');
+      T(g, 250, 12, a.vert === 'ALTS' ? 'ALT*' : a.vert === 'VNAV' ? 'VNAV ' + (a.vnavSub || '') : a.vert || '', 'g-g', 13, 'middle', B);
+      const arm = [a.altsArm && 'ALT', a.gsArm && 'GS', a.vnavArm && 'VNAV'].filter(Boolean).join(' ');
       T(g, 250, 25, arm, 'g-w', 10);
     }
     const pisca = (performance.now() / 400 | 0) % 2;
@@ -113,6 +113,13 @@
       mk(svg, 'circle', { cx: 200 + d, cy: 345, r: 3.5, class: 'gs-w' });
       mk(svg, 'circle', { cx: 316 - 8, cy: 190 + d, r: 3.5, class: 'gs-w' });
     }
+    // VDEV: na descida VNAV (sem ILS na fonte), o losango magenta mostra a trajetória (escala ±400 ft por 2 pontos).
+    const V = !(h.ils && h.valid) && s.ap && s.ap.vert === 'VNAV' && Painel.vnav && Painel.vnav.estado(s);
+    if (V && V.fase === 'DES') {
+      const gy = 190 + clamp(V.vdev / 200, -2.4, 2.4) * 20;
+      mk(svg, 'rect', { x: 302, y: gy - 6, width: 12, height: 12, fill: 'none', stroke: '#f050f0', 'stroke-width': 2, transform: `rotate(45 308 ${gy})` });
+      T(svg, 308, 60, 'VDEV', 'g-m', 9, 'middle');
+    }
     if (h.ils && h.valid) {
       const lx = 200 + clamp(h.dev, -2.4, 2.4) * 20;
       mk(svg, 'path', { d: `M${lx} 338 L${lx + 7} 345 L${lx} 352 L${lx - 7} 345 Z`, fill: '#f050f0' });
@@ -153,8 +160,10 @@
     // No solo, com as marcas ainda fora da fita, os valores aparecem escritos no pé da fita.
     if (s.ra < 5 && s.sel.v1 != null && s.sel.v1 > ias + 45)
       [['V1', s.sel.v1], ['VR', s.sel.vr], ['V2', s.sel.v2]].forEach(([n, v], i) => { if (v != null) T(sp, 24, 282 + i * 16, `${n} ${v}`, 'g-c', 12, 'start'); });
-    const yb = clamp(sy(s.sel.ias), 45, 335);
-    mk(sp, 'path', { d: `M84 ${yb - 7} L76 ${yb - 7} L76 ${yb + 7} L84 ${yb + 7}`, class: 'gs-c', 'stroke-width': 2 });
+    // Alvo de velocidade: o selecionado (ciano) ou, com o VNAV comandando, o do FMS (magenta).
+    const a = s.ap || {}, vfms = a.vert === 'VNAV' && (a.ap || a.fd) && a.vnavIas, alvo = vfms || s.sel.ias;
+    const yb = clamp(sy(alvo), 45, 335);
+    mk(sp, 'path', { d: `M84 ${yb - 7} L76 ${yb - 7} L76 ${yb + 7} L84 ${yb + 7}`, class: vfms ? 'gs-m' : 'gs-c', 'stroke-width': 2 });
     // Tendência: onde a velocidade estará em 10 s (seta verde).
     if (Math.abs(st.tend) > 2) {
       const y1 = sy(ias + clamp(st.tend, -40, 40));
@@ -163,7 +172,7 @@
     }
     mk(svg, 'path', { d: 'M18 174 L74 174 L74 182 L84 190 L74 198 L74 206 L18 206 Z', fill: '#000', stroke: '#fff', 'stroke-width': 1.5 });
     T(svg, 46, 190, Math.round(ias), ias > vmo || (ias < vs * 1.05 && s.altitude > s.env.terrain + 20) ? 'g-r' : 'g-w', 21, 'middle', B);
-    T(svg, 51, 38, s.sel.ias, 'g-c', 13);
+    T(svg, 51, 38, alvo, vfms ? 'g-m' : 'g-c', 13);
     if (s.mach >= 0.4) T(svg, 51, 347, 'M ' + nf(s.mach, 3).slice(1), 'g-w', 13);
   }
 
@@ -301,6 +310,14 @@
         mk(map, 'path', { d: `M${x} ${y - 7} L${x + 2} ${y - 2} L${x + 7} ${y} L${x + 2} ${y + 2} L${x} ${y + 7} L${x - 2} ${y + 2} L${x - 7} ${y} L${x - 2} ${y - 2} Z`, fill: 'none', stroke: c, 'stroke-width': 1.5 });
         T(map, x + 10, y + 10, p.id, i === 0 ? 'g-m' : 'g-w', 11, 'start');
       });
+      // T/C e T/D do VNAV: círculo verde com o nome.
+      const V = Painel.vnav && Painel.vnav.estado(s);
+      for (const [q, nome] of V ? [[V.tc, 'T/C'], [V.td, 'T/D']] : []) {
+        if (!q || q.lat == null) continue;
+        const [x, y] = at(q.lat, q.lon).xy;
+        mk(map, 'circle', { cx: x, cy: y, r: 5, fill: 'none', stroke: '#3fe05a', 'stroke-width': 2 });
+        T(map, x + 9, y + 4, nome, 'g-g', 11, 'start');
+      }
     }
     // Linha de trajetória (para onde o avião está indo de fato, com o vento) e tráfego.
     const [tx, ty] = pol(C[0], C[1], R, s.trk - HT);
