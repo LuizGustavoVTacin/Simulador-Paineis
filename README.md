@@ -12,7 +12,7 @@
 
 <p align="center">
   <b>HTML + CSS + JavaScript puro</b> · zero dependências · sem build · abre com dois cliques no <code>index.html</code><br>
-  Interface em português · 222 testes automatizados · base de navegação real do Brasil
+  Interface em português · 227 testes automatizados · base de navegação real do Brasil
 </p>
 
 > [!WARNING]
@@ -107,7 +107,9 @@ mesmo estado: dá para mudar o curso, o rumo ou o radar numa e ver o resultado n
 - Navegação vertical (**VNAV**): T/C e T/D, restrições de altitude e velocidade, ventos de descida, RTA
 - Sensores (inibir, atualizar posição, RNP do piloto), sintonia automática, FIX INFO, offset lateral,
   combustível calculado × totalizador, alternado e mais próximos, motor inoperante
-- Dois CDUs, FMS duplo com troca de fonte, datalink conceitual (rota e ventos), correção de temperatura fria
+- Dois CDUs, FMS duplo com troca de fonte e modo independente, datalink conceitual (rota e ventos), correção de temperatura fria
+- V1 limitada pelo comprimento da pista, vento medido nas previsões, RTA também na subida e na descida, pernas em arco (RF)
+- Arremetida manual (botão TOGA) com a aproximação perdida do FMS
 
 **Comunicações por dados**
 - **CPDLC**: logon no centro, autorizações em texto padronizado com WILCO/UNABLE/STANDBY, carga direta no FMS e
@@ -376,7 +378,7 @@ flowchart LR
 
 ## 🧪 Testes
 
-São 222 testes sem dependências, cobrindo modelo de voo, navegação, FMS (rota, procedimentos, VNAV, combustível,
+São 227 testes sem dependências, cobrindo modelo de voo, navegação, FMS (rota, procedimentos, VNAV, combustível,
 FMS duplo), piloto automático, sensores, TCAS, TAWS, alertas e lista eletrônica, sistema elétrico, barramentos,
 manutenção, casos de diagnóstico, cenários salvos e o percurso completo das atividades do tutorial.
 

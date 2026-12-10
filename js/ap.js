@@ -16,7 +16,8 @@
 //   altsArm:      captura da altitude selecionada armada; gsArm: rampa armada (modo APP)
 //   cmdPitch, cmdRoll: comandos do FD (°); aviso: segundos restantes do aviso de desligamento do AP
 //   at, atModo:   autoacelerador ligado e o modo dele: 'SPD' | 'THR CLB' | 'THR DES' | 'THR TO' | 'IDLE'
-//   atTO:         potência de decolagem pedida (modo guiado, no solo)
+//   atTO:         potência de decolagem pedida (modo guiado, no solo; arremetida)
+//   ga:           arremetida manual (botão TOGA) em andamento, até 400 ft do solo
 // }
 // Saída para os instrumentos: s.fd = { on, pitch, roll } (diferenças comando − atitude, lidas pelo ADI).
 (function () {
@@ -143,6 +144,16 @@
       case 'AT':
         a.at = !a.at; a.atInt = 0; if (!a.at) { a.atModo = ''; a.atTO = false; }
         return;
+      case 'TOGA': { // arremetida: potência máxima, 10° de arfagem, mantém o rumo e libera a perdida do FMS (LNAV armado)
+        if (noSolo(s) || !atitudeOk(s)) return;
+        if (s.fms && Painel.fms) Painel.fms.arremeter(s.fms);
+        Object.assign(a, { fd: true, at: true, atTO: true, atRetard: false, atInt: 0, gsArm: false, latArm: '', vnavArm: false, ga: true });
+        a.lat = 'HDG'; s.sel.hdg = Math.round(mod(rumoInd(s), 360)) || 360;
+        a.vert = 'PIT'; a.pitchHold = 10;
+        if (s.sel.alt < s.altInd + 500) s.sel.alt = Math.ceil((s.env.terrain + 3000) / 100) * 100;
+        if (s.fms && (s.fms.pontos || []).some(p => p.proc === 'MA')) a.latArm = 'LNAV';
+        return;
+      }
     }
     // Os demais botões ligam o FD se estiver desligado.
     const tinhaFD = a.fd || a.ap;
@@ -211,6 +222,11 @@
     }
     // VNAV armado: engata no ar, com rota ativa (o GS da aproximação tem prioridade).
     if (a.vnavArm && a.vert !== 'GS' && Painel.vnav && Painel.vnav.disponivel(s)) entrarVnav(a);
+    // Arremetida (TOGA): a 400 ft do solo passa para IAS com potência de subida; qualquer outro modo vertical encerra.
+    if (a.ga) {
+      if (a.vert !== 'PIT') { a.ga = false; a.atTO = false; }
+      else if (s.ra > 400) { a.ga = false; a.atTO = false; a.vert = 'IAS'; s.sel.ias = clamp(Math.round(iasInd(s)), 100, 340); }
+    }
     a.altsArm = ['PIT', 'VS', 'IAS'].includes(a.vert);
     const erroAlt = s.sel.alt - s.altInd;
     if (a.altsArm && erroAlt * s.vs > 0 && Math.abs(erroAlt) <= Math.abs(s.vs) / LIM.K_ALT + 30) {
@@ -242,6 +258,8 @@
         const alvo = g.crs + clamp(Math.atan2(g.y, L) * R2D, -45, 45);
         a.hdgHold = alvo;
         roll = inclinarTrajetoria(s, alvo);
+        // Perna em arco (RF): soma a inclinação que mantém o raio.
+        if (a.lat === 'LNAV' && s.fms.out.rf) roll = clamp(roll + s.fms.out.rf.bank, -LIM.BANK, LIM.BANK);
       } else {
         // Sem sinal (ex.: cone sobre o VOR): mantém a última trajetória comandada.
         roll = inclinarTrajetoria(s, a.hdgHold);

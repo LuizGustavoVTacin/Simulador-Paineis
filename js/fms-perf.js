@@ -22,6 +22,7 @@
     TETO: 41000,                      // teto fictício da aeronave (ft)
     MAX_K: 0.55,                      // ft de teto perdidos por kg acima de 26.000 kg (tabela fictícia)
     OPT_MARGEM: 2000,                 // altitude ótima ≈ 2.000 ft abaixo da máxima
+    VENTO_MED_NM: 200, VENTO_MED_FT: 2000, // vento medido: vale até esta distância, se a esta margem do nível de cruzeiro
     VR_MIN: 120, VREF_MIN: 120,       // mínimos fictícios (controle no solo e no ar)
     VERIF_POS_NM: 5,                  // diferença IRS × GPS que dispara VERIFIQUE POSIÇÃO
     DESC_NM_POR_1000: 3,              // descida: 3 NM por 1.000 ft
@@ -76,9 +77,36 @@
     const max = Math.min(P.TETO, Math.floor((P.TETO - Math.max(0, gw - 26000) * P.MAX_K) / 100) * 100);
     return { max, opt: Math.floor((max - P.OPT_MARGEM) / 100) * 100 };
   }
-  function vDecolagem(flaps, gw) {
+  // Pista de decolagem do plano (origem + pista escolhida em DEP/ARR): comprimento entre as cabeceiras, em metros.
+  const numPista = k => +String(k).replace(/\D/g, '');
+  function pistaDecolagem(f) {
+    const p = f.mod || f.plano, rw = p && p.procs && p.procs.pistaDep, apt = p && p.orig && db.buscar(p.orig);
+    const pis = apt && apt.pistas; if (!rw || !pis || !pis[rw]) return null;
+    const n = (numPista(rw) + 17) % 36 + 1, lado = { L: 'R', R: 'L', C: 'C' }[String(rw).slice(-1)] || '';
+    const op = Object.keys(pis).find(k => numPista(k) === n && k.replace(/[\d~]/g, '') === lado); if (!op) return null;
+    const d = db.distRumo(pis[rw][0], pis[rw][1], pis[op][0], pis[op][1]).d;
+    return { apt: apt.id, rw, m: Math.round(d * 1852), elev: pis[rw][2] != null ? pis[rw][2] : apt.elev || 0 };
+  }
+  // Distância de aceleração e parada (m): acelera com os dois motores até V1, 2 s de reação e freia com a manete
+  // atrás. Mesmas contas do modelo de voo no solo (sim.js), sem vento nem reversores.
+  function acelParada(v1, flaps, gw, elev = 0) {
+    const fp = sim.fatorPeso(gw), tf = sim.tasFactor(elev), dt = 0.1, KM = 1852 / 3600;
+    let d = 0;
+    for (let v = 0; v < v1;) { d += v * tf * dt * KM; v += (sim.K.THRUST_MAX * sim.lapse(elev) - sim.dragAt(v, 0, flaps, 1) - sim.K.GROUND_FRICTION) / fp * dt; }
+    d += v1 * tf * 2 * KM;
+    for (let v = v1; v > 0;) { d += v * tf * dt * KM; v -= (sim.dragAt(v, 0, flaps, 1) + sim.K.GROUND_FRICTION + sim.K.BRAKE) / fp * dt; }
+    return Math.round(d);
+  }
+  // V1 normal = VR − 3. Com a pista conhecida, a V1 baixa até a aceleração-parada caber (piso: VR − 25); se nem assim
+  // couber, "curta" = true (peso demais para a pista).
+  function vDecolagem(flaps, gw, pista) {
     const vr = Math.max(P.VR_MIN, Math.round(sim.vEstol(flaps, 0, gw) * 1.35));
-    return { v1: vr - 3, vr, v2: vr + 8 };
+    const r = { v1: vr - 3, vr, v2: vr + 8 };
+    if (pista) {
+      while (r.v1 > vr - 25 && acelParada(r.v1, flaps, gw, pista.elev) > pista.m) r.v1--;
+      r.asd = acelParada(r.v1, flaps, gw, pista.elev); r.curta = r.asd > pista.m; r.limitada = r.v1 < vr - 3;
+    }
+    return r;
   }
   // VREF: 1,45 × o estol do modelo (o estol do sim.js é o do ângulo de ataque crítico, sem margem de rajada), o que
   // deixa a aproximação compatível com o voo guiado e com a estabilidade do modelo.
@@ -132,6 +160,18 @@
     let d = 0; for (let k = 0; k < pts.length - 1; k++) d += db.distRumo(pts[k].lat, pts[k].lon, pts[k + 1].lat, pts[k + 1].lon).d;
     return d;
   }
+  // Vento que o FMS mede agora (TAS e rumo × velocidade e trajetória no solo): só em voo. Direção verdadeira, de onde sopra.
+  const ventoMedido = s => noSolo(s) || !(s.windSpd >= 1) ? null : { dir: s.windDir, vel: s.windSpd };
+  // Componente de proa (+) para uma previsão de "dist" NM no rumo verdadeiro "trk". Perto do nível de cruzeiro, o
+  // vento MEDIDO vale para os próximos 200 NM e o digitado (VNAV CRZ) para o resto; sem vento digitado, o medido
+  // vale para tudo. Longe do nível de cruzeiro (subida/descida), só o digitado.
+  function ventoPrevisto(f, s, trk, dist, crz) {
+    const I = init(f), comp = w => (w ? w.vel * Math.cos((w.dir - trk) * Math.PI / 180) : 0);
+    const med = crz != null && s.altitude >= crz - P.VENTO_MED_FT ? ventoMedido(s) : null;
+    if (!med) return comp(I.ventoCrz);
+    if (!I.ventoCrz || !(dist > P.VENTO_MED_NM)) return comp(med);
+    return (comp(med) * P.VENTO_MED_NM + comp(I.ventoCrz) * (dist - P.VENTO_MED_NM)) / dist;
+  }
   // Previsão no destino: distância, tempo (min), combustível previsto na chegada (EFOB) e peso de pouso.
   function prever(f, s) {
     const I = init(f), gw = gwFms(f, s), p = f.mod || f.plano;
@@ -139,9 +179,9 @@
     if (dist == null || gw == null) return null;
     const dest = p.dest && db.buscar(p.dest), elev = dest && dest.elev != null ? dest.elev : 0;
     const crz = I.crz != null ? I.crz : Math.max(s.altitude, 10000);
-    // Vento de cruzeiro digitado (VNAV CRZ): componente na direção do destino.
+    // Vento de cruzeiro: componente na direção do destino (ver ventoPrevisto).
     let proa = 0;
-    if (I.ventoCrz && dest) { const pos = s.posFms || s, b = db.distRumo(pos.lat, pos.lon, dest.lat, dest.lon).b; proa = I.ventoCrz.vel * Math.cos((I.ventoCrz.dir - b) * Math.PI / 180); }
+    if (dest) { const pos = s.posFms || s; proa = ventoPrevisto(f, s, db.distRumo(pos.lat, pos.lon, dest.lat, dest.lon).b, dist, crz); }
     const v = viagem(dist, s.altitude, crz, gw, I.ci, elev, { proa, iasCrz: I.vcrz });
     return { dist, min: v.min, kg: v.kg, efob: s.fuelQty - v.kg, gwPouso: gw - v.kg };
   }
@@ -180,7 +220,9 @@
     const I = init(f), gw = gwFms(f, s);
     if (valor == null) {
       if (gw == null || !I.to.flaps) return 'FALTA ZFW OU FLAPS';
-      valor = vDecolagem(I.to.flaps, gw)[qual];
+      const d = vDecolagem(I.to.flaps, gw, pistaDecolagem(f));
+      if (d.curta) evento(f, 'pistaCurta');
+      valor = d[qual];
     }
     if (!(valor >= 80 && valor <= 200)) return 'FORA DA FAIXA';
     s.sel[qual] = Math.round(valor);
@@ -229,7 +271,7 @@
     { k: 'maxAlt', t: 'NÍVEL ACIMA DO MÁXIMO', c: (s, f) => init(f).crz != null && gwFms(f, s) != null && init(f).crz > altitudes(gwFms(f, s)).max },
     { k: 'comb', t: 'COMBUSTÍVEL INSUFICIENTE', c: (s, f) => { const p = init(f).reserva != null && previsao(f, s); return !!p && p.efob < init(f).reserva; } },
   ];
-  const EVENTOS = { vDel: 'VELOCIDADES DE DECOLAGEM APAGADAS' };
+  const EVENTOS = { vDel: 'VELOCIDADES DE DECOLAGEM APAGADAS', pistaCurta: 'PISTA CURTA PARA O PESO' };
   const fila = f => f.msgs || (f.msgs = { lista: [], apagadas: {} });
   function evento(f, k) { const M = fila(f); if (!M.lista.includes(k)) M.lista.unshift(k); }
   function update(s) {
@@ -257,7 +299,7 @@
   }
 
   if (sim.state.fms) init(sim.state.fms);
-  Painel.fmsPerf = { P, novoInit, ciclo, cicloEm, base, baseVencida, trocarBase, econ, iasCruzeiro, altitudes, vDecolagem, vref,
+  Painel.fmsPerf = { P, novoInit, ciclo, cicloEm, base, baseVencida, trocarBase, econ, iasCruzeiro, altitudes, ventoMedido, ventoPrevisto, vDecolagem, pistaDecolagem, acelParada, vref,
     gwFms, viagem, prever, previsao, setZfw, setGw, setReserva, setCi, setCrz, lerAltitude, setFlapsDecolagem, aceitarVelocidade,
     aceitarVref, lerCoord, fmtCoord, update, msgAtual, apagarMsg, evento, preencher, MSGS, EVENTOS };
 })();

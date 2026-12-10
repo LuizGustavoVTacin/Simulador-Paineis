@@ -73,6 +73,7 @@
       case 't': if (!ev.repeat) compensar(); break;
       case 'p': if (!ev.repeat) pausar(); break;
       case 'a': if (!ev.repeat) Painel.ap.botao(s, 'AP'); break;
+      case 'o': if (!ev.repeat) Painel.ap.botao(s, 'TOGA'); break;
       case 'm': if (!ev.repeat) Painel.guiado.alternar(s, c); break;
       default: return;
     }
@@ -374,6 +375,7 @@
     Painel.sensores.reset(s, { tNav: sim.PRESETS[nome].solo ? 0 : 2700 });
     Painel.trafego.aplicar(s.tcas ? s.tcas.preset : 'nenhum', s);
     Painel.guiado.reset(s);
+    if (Painel.fmsSis) Painel.fmsSis.independente(s, false); // cenário novo: os dois FMS voltam a DUAL
     if (Painel.cpdlc) Painel.cpdlc.reset(s); // conexão com o controle cai; voo e modo do instrutor ficam
     if (Painel.fms) Painel.fms.update(s.fms, s);
     Object.assign(s.falhas, p.falhas || {});

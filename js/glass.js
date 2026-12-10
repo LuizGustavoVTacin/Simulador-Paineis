@@ -335,7 +335,9 @@
       for (let i = 0; i + 1 < lista.length; i++) {
         if (lista[i + 1].disc) continue; // descontinuidade: sem linha
         const a = at(lista[i].lat, lista[i].lon), b = at(lista[i + 1].lat, lista[i + 1].lon);
-        mk(map, 'line', { x1: a.xy[0], y1: a.xy[1], x2: b.xy[0], y2: b.xy[1], stroke: i === 0 ? '#f050f0' : '#fff', 'stroke-width': i === 0 ? 2.5 : 1.6 });
+        // Perna em arco (RF): desenhada como curva (a ativa só se "de" for mesmo o ponto anterior da rota).
+        const k = f.idx + i, arco = (i > 0 || de === f.pontos[f.idx - 1]) && Painel.fms.pontosDoArco ? Painel.fms.pontosDoArco(f, k).map(q => at(q[0], q[1]).xy) : [];
+        mk(map, 'polyline', { points: [a.xy, ...arco, b.xy].map(p => p.join(',')).join(' '), fill: 'none', stroke: i === 0 ? '#f050f0' : '#fff', 'stroke-width': i === 0 ? 2.5 : 1.6 });
       }
       lista.slice(1).forEach((p, i) => {
         const q = at(p.lat, p.lon), [x, y] = q.xy, c = i === 0 ? '#f050f0' : '#fff';

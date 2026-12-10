@@ -427,5 +427,5 @@
   const fluxoMinimo = alt => fuelFlowAt(K.IDLE_N1, alt);
   const tas = (ias, alt) => ias * tasFactor(alt, isaDev());
 
-  Painel.sim = { razaoSubida, velMenorArrasto, motoresBons, fluxoNivelado, fluxoMax, fluxoMinimo, tas, fatorPeso, manetePara, iasParaMach, arrastoAtual, vEstol, descarregar, semComb, K, state, controls, ambiente, step, systems, warnings, trim, applyPreset, vmoAt, speedOfSound, derived, PRESETS };
+  Painel.sim = { dragAt, lapse, tasFactor, razaoSubida, velMenorArrasto, motoresBons, fluxoNivelado, fluxoMax, fluxoMinimo, tas, fatorPeso, manetePara, iasParaMach, arrastoAtual, vEstol, descarregar, semComb, K, state, controls, ambiente, step, systems, warnings, trim, applyPreset, vmoAt, speedOfSound, derived, PRESETS };
 })();

@@ -129,6 +129,47 @@
     v.ok(perf.prever(F, s).efob < 1200, 'chega abaixo da reserva');
   });
 
+  teste('TAKEOFF REF: a V1 baixa quando a aceleração-parada não cabe na pista; pista curta demais avisa', v => {
+    cenario('solo');
+    const F = s.fms;
+    v.igual(perf.pistaDecolagem(F), null, 'sem pista escolhida');
+    fms.editar(F, m => { m.orig = 'SBGR'; m.dest = 'SBRJ'; }); fms.escolher(F, 'pistaDep', '10L'); fms.executar(F, s);
+    const gr = perf.pistaDecolagem(F);
+    v.ok(gr && gr.rw === '10L' && gr.m > 3000 && gr.m < 4200, `Guarulhos 10L: ${gr && gr.m} m`);
+    const longa = perf.vDecolagem(10, 34000, gr);
+    v.igual(longa.v1, longa.vr - 3, 'pista longa: V1 normal'); v.ok(!longa.limitada && !longa.curta && longa.asd < gr.m, `A-P ${longa.asd} m`);
+    v.maior(perf.acelParada(130, 10, 34000), perf.acelParada(115, 10, 34000), 'V1 maior, mais pista');
+    v.maior(perf.acelParada(120, 10, 36000), perf.acelParada(120, 10, 28000), 'mais peso, mais pista');
+    v.maior(perf.acelParada(120, 10, 30000, 8000), perf.acelParada(120, 10, 30000, 0), 'mais alto, mais pista');
+    fms.editar(F, m => { m.orig = 'SBRJ'; m.dest = 'SBGR'; }); fms.escolher(F, 'pistaDep', '20L'); fms.executar(F, s);
+    const sd = perf.pistaDecolagem(F);
+    v.ok(sd && sd.m > 1100 && sd.m < 1500, `Santos Dumont 20L: ${sd && sd.m} m`);
+    const leve = perf.vDecolagem(20, 30000, sd);
+    v.ok(leve.limitada && !leve.curta && leve.asd <= sd.m && leve.v1 < leve.vr - 3, `V1 reduzida para ${leve.v1} (VR ${leve.vr})`);
+    const pesada = perf.vDecolagem(10, 38000, sd);
+    v.ok(pesada.curta, 'peso demais para a pista');
+    perf.setZfw(F, s, 38000 - s.fuelQty > sim.K.MZFW ? sim.K.MZFW : 38000 - s.fuelQty); perf.setFlapsDecolagem(F, s, 10);
+    if (perf.vDecolagem(10, perf.gwFms(F, s), sd).curta) { perf.aceitarVelocidade(F, s, 'v1', null); v.ok(F.msgs.lista.includes('pistaCurta'), 'mensagem PISTA CURTA'); }
+  });
+
+  teste('Previsões: sem vento digitado, o FMS usa o vento medido no cruzeiro; com digitado, mistura pela distância', v => {
+    cenario('cruzeiro');
+    const F = s.fms; perf.preencher(F, s, { crz: Math.round(s.altitude / 100) * 100 }); fms.update(F, s);
+    const trk = 60;
+    s.windDir = trk; s.windSpd = 60; // proa pura
+    v.perto(perf.ventoPrevisto(F, s, trk, 500, F.init.crz), 60, 0.01, 'sem digitado: medido para tudo');
+    F.init.ventoCrz = { dir: trk + 180, vel: 40 }; // digitado: cauda de 40
+    v.perto(perf.ventoPrevisto(F, s, trk, 100, F.init.crz), 60, 0.01, 'perto: só o medido');
+    v.perto(perf.ventoPrevisto(F, s, trk, 400, F.init.crz), (60 * 200 - 40 * 200) / 400, 0.01, 'longe: média pela distância');
+    v.perto(perf.ventoPrevisto(F, s, trk, 400, F.init.crz + 10000), -40, 0.01, 'longe do nível de cruzeiro: só o digitado');
+    F.init.ventoCrz = null;
+    const dest = db.buscar(F.plano.dest), b = db.distRumo(s.lat, s.lon, dest.lat, dest.lon).b;
+    s.windDir = b; s.windSpd = 80; const contra = perf.prever(F, s);
+    s.windDir = b + 180; const favor = perf.prever(F, s);
+    v.maior(contra.min, favor.min, 'vento de proa medido aumenta o tempo'); v.maior(contra.kg, favor.kg, 'e o consumo');
+    s.windSpd = 0;
+  });
+
   teste('TAKEOFF REF: velocidades pelo peso DIGITADO; mudar ZFW ou flaps apaga as aceitas', v => {
     cenario('solo');
     const F = s.fms;

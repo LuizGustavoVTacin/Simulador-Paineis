@@ -159,12 +159,14 @@
       F.pontos.forEach((p, i) => {
         if (p.disc) fecha('m-rota');
         if (p.proc === 'MA' && F.pontos[i - 1] && F.pontos[i - 1].proc !== 'MA') { fecha('m-rota'); trecho.push(pts[i - 1]); }
+        if (Painel.fms.pontosDoArco) Painel.fms.pontosDoArco(F, i).forEach(q => trecho.push(xy(q[0], q[1])));
         trecho.push(pts[i]);
         if (i === F.pontos.length - 1) fecha(p.proc === 'MA' ? 'm-rota m-perdida' : 'm-rota');
       });
       if (F.out && F.out.valid) {
         const de = F.de || F.pontos[F.idx - 1], [a, b] = xy(de.lat, de.lon), [c, d] = pts[F.idx];
-        el('line', { x1: a, y1: b, x2: c, y2: d, class: 'm-rota-ativa' }, vivo);
+        const arco = de === F.pontos[F.idx - 1] && Painel.fms.pontosDoArco ? Painel.fms.pontosDoArco(F, F.idx).map(q => xy(q[0], q[1])) : [];
+        el('polyline', { points: [[a, b], ...arco, [c, d]].map(p => p.join(',')).join(' '), class: 'm-rota-ativa', fill: 'none' }, vivo);
       }
       F.pontos.forEach((p, i) => { const [x, y] = pts[i]; if (p.tipo === 'APT') return; t(vivo, x + 8, y - 8, p.id, 'm-rota-t'); });
       // Offset lateral: trajetória paralela tracejada.

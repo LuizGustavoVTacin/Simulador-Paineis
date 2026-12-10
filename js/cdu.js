@@ -45,6 +45,9 @@
   const semEnergia = () => !!(Painel.energia && !Painel.energia.ok(s));
   const emPane = () => semEnergia() || (Painel.fmsSis && Painel.fmsSis.falhou(s, C.num));
   const f = () => s.fms;
+  // FMS independentes (fms-sis.js): este CDU trabalha com o FMS do seu lado; s.fms é trocado enquanto a página roda.
+  const noLado = fn => (...a) => (Painel.fmsSis ? Painel.fmsSis.comLado(s, C.num, () => fn(...a)) : fn(...a));
+  const render = noLado(() => render0()), lsk = noLado((l, n) => lsk0(l, n)), tecla = noLado(k => tecla0(k)), digitar = noLado(ch => digitar0(ch));
   const plano = () => (C.rota === 2 ? f().rota2 || (f().rota2 = fms.planoVazio()) : f().mod || f().plano);
   const aviso = m => { C.msg = m; };
 
@@ -65,8 +68,11 @@
     C.sub = Math.min(C.sub, 1);
     if (C.sub === 1) {
       const linhas = [titulo('INIT/REF ÍNDICE', '2/2')];
-      ['<POS REF', '<ALTERNADO', '<MOTOR INOP', '<DATALINK'].forEach(n => linhas.push('', L(n)));
-      linhas.push(L(lr(' SISTEMA', 'FONTE DO AP '), 's'), lr(' ' + Painel.fmsSis.modo(s), 'FMS ' + Painel.fmsSis.sis(s).fonte + ' '));
+      const FS = Painel.fmsSis, ind = FS.indep(s);
+      const dir = [ind ? 'DUAL>' : 'INDEPENDENTE>', ind ? `COPIAR P/ ${3 - C.num}>` : '', '', ''];
+      const rot = [' FMS 1 E 2', ind ? (FS.diferentes(s) ? ' DADOS DIFERENTES' : ' dados iguais') : '', '', ''];
+      ['<POS REF', '<ALTERNADO', '<MOTOR INOP', '<DATALINK'].forEach((n, i) => linhas.push(L(lr('', rot[i] ? rot[i].trim() + ' ' : ''), i === 1 && ind && FS.diferentes(s) ? 'm' : 's'), L(lr(n, dir[i]))));
+      linhas.push(L(lr(' SISTEMA', 'FONTE DO AP '), 's'), lr(' ' + FS.modo(s), 'FMS ' + FS.sis(s).fonte + ' '));
       return linhas;
     }
     const venc = perf.baseVencida(f());
@@ -124,15 +130,15 @@
   }
   function paginaTAKEOFF() {
     const F = f(), X = I(), gw = perf.gwFms(F, s);
-    const calc = gw != null && X.to.flaps ? perf.vDecolagem(X.to.flaps, gw) : null;
+    const pista = perf.pistaDecolagem(F), calc = gw != null && X.to.flaps ? perf.vDecolagem(X.to.flaps, gw, pista) : null;
     const v = k => s.sel[k] != null ? [String(s.sel[k]) + ' ', null] : calc ? [String(calc[k]) + ' ', 's'] : ['--- ', null];
     const linha = (esq, k) => { const [txt, cl] = v(k); return lrc(esq, txt, null, cl); };
     return [titulo('TAKEOFF REF', '1/1'),
       L(lr(' FLAPS', 'V1 '), 's'), linha(' ' + (X.to.flaps ? X.to.flaps + '°' : caixas(2)), 'v1'),
       L(lr(' OAT', 'VR '), 's'), linha(' ' + Math.round(s.sat) + '°C', 'vr'),
       L(lr(' PESO DECOLAGEM', 'V2 '), 's'), linha(' ' + (gw != null ? kg(gw) + ' KG' : '-----'), 'v2'),
-      L(' letra pequena = calculada', 's'), lr(' ', calc && !toOk() ? 'ACEITAR TODAS>' : ''),
-      '', L(lr('<ÍNDICE', 'APPROACH>'), 'c')];
+      L(pista ? lr(` RW${pista.rw} ${pista.m}M`, calc ? `A-P ${calc.asd}M ` : '') : ' PISTA: ESCOLHA EM DEP', calc && calc.curta ? 'm' : 's'), lr(calc && calc.curta ? ' PISTA CURTA' : calc && s.sel.v1 != null && s.sel.v1 > calc.v1 ? ' V1 ALTA P/ PISTA' : calc && calc.limitada ? ' V1 PELA PISTA' : ' ', calc && !toOk() ? 'ACEITAR TODAS>' : ''),
+      L(' letra pequena = calculada', 's'), L(lr('<ÍNDICE', 'APPROACH>'), 'c')];
   }
   function paginaAPPROACH() {
     const F = f(), X = I(), p = perf.previsao(F, s), gw = p ? p.gwPouso : perf.gwFms(F, s);
@@ -283,12 +289,12 @@
     }
     if (C.sub === 1) {
       const alts = perf.gwFms(f(), s) != null ? perf.altitudes(perf.gwFms(f(), s)) : null, R = V && V.rta, cfg = X.rta;
-      const w = X.ventoCrz;
+      const w = X.ventoCrz, wm = perf.ventoMedido(s);
       return [titulo(`CRUZEIRO ${sel('vcrz') ? 'SEL' : 'ECON'}`, pg),
         L(lr(' NÍVEL CRZ', 'ÓTIMA/MÁX '), 's'), lr(' ' + (X.crz != null ? fl(X.crz) : caixas(5)), alts ? `${fl(alts.opt)}/${fl(alts.max)} ` : '----- '),
         L(lr(' VEL ' + (sel('vcrz') ? 'SEL' : 'ECON'), 'T/D '), 's'),
         lrc(' ' + (sel('vcrz') ? String(X.vcrz) : `${X.crz != null ? Math.round(perf.iasCruzeiro(X.crz, X.ci)) : '---'}/${d2(E.crzMach)}`), (V && V.td ? distHora(V.dTD) : '---') + ' ', null, 's'),
-        L(lr(' VENTO CRZ', 'HORA (UTC) '), 's'), lr(' ' + (w ? `${pad3(w.dir)}/${w.vel}` : '---/--'), VN.fmtHora(VN.hora(s), true) + ' '),
+        L(lr(wm ? ` VENTO (MED ${pad3(wm.dir)}/${Math.round(wm.vel)})` : ' VENTO CRZ', 'UTC '), 's'), lr(' ' + (w ? `${pad3(w.dir)}/${w.vel}` : '---/--'), VN.fmtHora(VN.hora(s), true) + ' '),
         L(lr(' RTA FIXO', 'HORA RTA '), 's'), lr(' ' + (cfg ? cfg.fix : caixas(5)), (cfg && cfg.t != null ? VN.fmtHora(cfg.t) : caixas(4)) + ' '),
         L(lr(' ETA  ERRO', 'VEL RTA '), 's'),
         R && !R.passou ? lrc(` ${VN.fmtHora(R.eta).slice(0, 4)} ${R.erro >= 0 ? '+' : '-'}${Math.abs(R.erro) < 600 ? Math.round(Math.abs(R.erro)) + 'S' : Math.round(Math.abs(R.erro) / 60) + 'MIN'}`, (R.impossivel ? 'IMPOSSÍVEL' : R.ias != null ? R.ias + 'KT' : '---') + ' ', null, R.impossivel ? 'm' : null)
@@ -638,7 +644,7 @@
   // Teclas de função que abrem páginas com outro nome.
   const TECLA_PAGINA = { INIT: 'INDEX', 'DEP ARR': 'DEPARR', PERF: 'PERF', CIA: 'DATALINK' };
 
-  function render() {
+  function render0() {
     if (semEnergia()) { if (screen.innerHTML) screen.innerHTML = ''; keyEl('EXEC').classList.remove('lit'); return; }
     if (emPane()) { // FMS deste lado em pane: CDU sem dados
       const o = 3 - C.num, html = [titulo('FMS ' + C.num, ''), '', L(' FMS ' + C.num + ' INOPERANTE', 'm'), '', L(' use o CDU ' + o + ' (FMS ' + o + ')', 's'),
@@ -873,6 +879,12 @@
   function inserirInit(lado, n) {
     const rp = C.rascunho, F = f(), X = I();
     const p = C.pagina;
+    if (p === 'INDEX' && C.sub && lado === 'R') { // modo dos dois FMS
+      const FS = Painel.fmsSis;
+      if (n === 1) aplicar(FS.independente(s, !FS.indep(s)));
+      else if (n === 2 && FS.indep(s)) aplicar(FS.copiar(s, C.num));
+      return;
+    }
     if (p === 'INDEX') { if (lado === 'L') { const d = (C.sub ? ['POSREF', 'ALTN', 'MOTOR', 'DATALINK'] : ['IDENT', 'POS', 'PERF', 'TAKEOFF', 'APPROACH'])[n - 1]; if (d) ir(d); } return; }
     if (n === 5) { // rodapé: <ÍNDICE e a próxima página
       if (lado === 'L') return ir('INDEX');
@@ -928,7 +940,7 @@
   }
   const PAG_INIT = ['INDEX', 'IDENT', 'POS', 'PERF', 'TAKEOFF', 'APPROACH'];
 
-  function lsk(lado, n) {
+  function lsk0(lado, n) {
     if (emPane()) return;
     C.msg = '';
     f().editando = C.rota;
@@ -950,7 +962,7 @@
     f().editando = 1;
     render();
   }
-  function tecla(nome) {
+  function tecla0(nome) {
     if (emPane()) return;
     if (nome === 'CLR') {
       if (C.msg) C.msg = '';
@@ -967,7 +979,7 @@
     else { C.pagina = TECLA_PAGINA[nome] || nome; C.sub = 0; if (nome !== 'DEP ARR') C.rota = 1; } // DEP ARR segue a rota da página
     render();
   }
-  function digitar(ch) {
+  function digitar0(ch) {
     if (emPane()) return;
     C.msg = '';
     if (C.rascunho === 'DELETE') C.rascunho = '';

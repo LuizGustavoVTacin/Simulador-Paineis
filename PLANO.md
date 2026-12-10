@@ -583,7 +583,7 @@ junte o mapa aos painéis (protótipo aprovado antes de executar).
 | U1 Mapa ao lado | Botão no cabeçalho: o mapa do instrutor vira uma coluna fixa à esquerda, em qualquer aba | ✅ concluída |
 | U2 Cenários | 9 cenários de operação, em grupos, e o montador de cenário | ✅ concluída |
 | C1 CPDLC e ADS-C | Enlace, logon, mensagens, pedidos, troca de centro, ADS-C, SELCAL; páginas ATC; cartão do controle | ✅ concluída |
-| F6 Refinamentos do FMS | FMS independentes, RTA fora do cruzeiro, arcos RF, vento medido, V1 com pista, arremetida manual | pendente |
+| F6 Refinamentos do FMS | FMS independentes, RTA fora do cruzeiro, arcos RF, vento medido, V1 com pista, arremetida manual | ✅ concluída |
 
 ### U1: mapa ao lado dos painéis (concluída)
 
@@ -624,4 +624,26 @@ junte o mapa aos painéis (protótipo aprovado antes de executar).
 
 Limitações: conjunto reduzido de mensagens; sem ATN, temporizadores reais, contratos de ADS-C por evento de desvio nem
 modo de emergência; HF sem voz nem sintonia; frequências de HF fictícias.
+
+### F6: refinamentos do FMS (concluída)
+
+1. **Arremetida manual**: botão **TOGA** no painel do piloto automático (tecla O). Potência máxima, 10° de arfagem,
+   mantém o rumo, desarma a aproximação e libera a aproximação perdida do FMS (LNAV armado); a 400 ft do solo passa
+   para IAS com potência de subida. O cenário de curta final passou a servir para treinar a perdida sem o voo guiado.
+2. **V1 pela pista**: com a pista escolhida em DEP/ARR, a TAKEOFF REF mostra o comprimento e a distância de
+   aceleração e parada (as contas do modelo de voo no solo); a V1 baixa até caber (piso VR − 25) e, se não couber,
+   avisa PISTA CURTA. Não há cálculo de aceleração e decolagem com um motor.
+3. **Vento medido nas previsões**: perto do nível de cruzeiro, o vento medido vale para os próximos 200 NM e o
+   digitado para o resto; sem vento digitado, o medido vale para tudo. Também entra na conta do RTA.
+4. **RTA na subida e na descida**: acima de 10.000 ft, a velocidade pode sair até 20 kt da econômica para cumprir a
+   hora; restrições da rota continuam mandando.
+5. **Pernas em arco (RF)**: voadas como arco de raio constante, com a inclinação que mantém o raio somada à correção
+   do desvio; desenhadas como curva no mapa e no ND. O centro e o raio não são transcritos da carta: o arco é o que
+   liga os dois fixos e termina tangente à perna seguinte. Só o ILS R 10R de Guarulhos tem perna RF por enquanto.
+6. **FMS independentes**: no índice 2/2 do CDU, INDEPENDENTE separa os dados dos dois FMS (cada CDU altera só o seu);
+   o botão da fonte troca qual deles guia o piloto automático; COPIAR leva os dados de um lado para o outro; DUAL
+   volta a sincronizar com os dados da fonte. Aviso FMS INDEPENDENTES no CAS e mensagem FMS 1 E 2 DIFERENTES.
+7. Testes: 5 novos (227 no total). Conferido no navegador a 2560 e 1280 px, duas cabines, com e sem modo educativo.
+
+Fica para depois: procedimentos em mais aeroportos (depende de escolher quais cartas transcrever).
 

@@ -3,7 +3,8 @@
 // só a sequência, as restrições e as esperas. Uso DIDÁTICO: não usar para navegação real; confira sempre a carta.
 //
 // Simplificações (o FMS daqui só tem pernas ponto a ponto):
-//  - pernas em arco (RF) são voadas em linha reta entre os fixos;
+//  - pernas em arco (RF, 6º item da perna) são voadas como arco de raio constante que termina TANGENTE à perna seguinte, calculado
+//    dos dois fixos (o centro e o raio da carta não são transcritos); as distâncias das previsões usam a corda;
 //  - pernas "rumo até altitude" viram um ponto condicional "(6000)" no rumo publicado, a uma distância estimada
 //    pela subida (≈ 400 ft por NM a partir da altitude de decisão);
 //  - restrições: 'A' = na altitude ou acima, 'B' = na ou abaixo, '@' = na altitude, 'W' = janela (a1 máx., a2 mín.).
@@ -41,8 +42,8 @@
           pernas: [['LOMEN', 'A', 6000], ['VUTBU', 'A', 5100, null, 210], ['ISNAP', '@', 4250], ['RW10L', '@', 2500]],
           perdida: [{ id: '(6000)', de: 'RW10L', rumo: 95, nm: 8.9, tipo: 'A', a1: 6000 }, 'DISC'] },
         { nome: 'ILS10R', rotulo: 'ILS R 10R', pista: '10R', ils: 'IGH', fonte: 'SBGR_IAC_05Z, AIRAC AMDT 2504A1 17 APR 25',
-          nota: 'GR009 → GR008 é um arco (RF) na carta.',
-          pernas: [['GR283', 'A', 7000], ['GR009', 'A', 5500, null, 180], ['GR008', 'A', 4800], ['GR007', 'W', 4100, 4000],
+          nota: 'GR009 → GR008 é um arco (RF) na carta; aqui, o arco que termina tangente à perna GR008 → GR007.',
+          pernas: [['GR283', 'A', 7000], ['GR009', 'A', 5500, null, 180], ['GR008', 'A', 4800, null, null, 'RF'], ['GR007', 'W', 4100, 4000],
             ['GR006', '@', 3620], ['RW10R', '@', 2500]],
           perdida: [{ id: '(3300)', de: 'RW10R', rumo: 95, nm: 1.6, tipo: 'A', a1: 3300 }, ['ISIMU', 'A', 6000, null, 230]],
           esperaPerdida: { ISIMU: { crs: 130, lado: 'D' } } },

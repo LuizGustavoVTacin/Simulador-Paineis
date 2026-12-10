@@ -44,6 +44,7 @@
     ['fmsFgc', 'c', 'AP SEM DADOS DO FMS', s => !!(Painel.fmsSis && Painel.fmsSis.inop(s) && !Painel.fmsSis.falhou(s, Painel.fmsSis.sis(s).fonte))],
     ['adc1f', 'c', 'ADC 1 FALHA', s => !!(s.ind && s.ind.adc && !s.ind.adc[0].ok)],
     ['adc2f', 'c', 'ADC 2 FALHA', s => !!(s.ind && s.ind.adc && !s.ind.adc[1].ok)],
+    ['fmsInd', 'a', 'FMS INDEPENDENTES', s => !!(Painel.fmsSis && Painel.fmsSis.indep(s))],
     ['fms1f', 'c', 'FMS 1 FALHA', s => !!(Painel.fmsSis && Painel.fmsSis.falhou(s, 1))],
     ['fms2f', 'c', 'FMS 2 FALHA', s => !!(Painel.fmsSis && Painel.fmsSis.falhou(s, 2))],
     ['fgc', 'c', 'AP FALHA', s => !pw(s, 'FGC')],

@@ -131,4 +131,53 @@
     const x = db.ils.find(i => i.apt === 'SBCT');
     if (x) { aplicar(C.montar('SBCT', x.rwy, 'final10')); voar(2); v.perto(s.radios.nav1.a, x.freq, 0.01, 'ILS no NAV 1'); v.ok(s.nav1.valid && s.nav1.ils, 'ILS recebido'); }
   });
+
+  teste('TOGA na curta final: potência máxima, sobe, libera a perdida do FMS e captura a altitude', v => {
+    aplicar('curta'); voar(3);
+    v.ok(s.ap.vert === 'GS' && s.ap.lat === 'LOC', `no ILS (${s.ap.lat}/${s.ap.vert})`);
+    const alt0 = s.altitude;
+    ap.botao(s, 'TOGA');
+    v.ok(s.ap.ga && s.ap.atTO && s.ap.vert === 'PIT' && s.ap.lat === 'HDG' && !s.ap.gsArm, 'modos da arremetida');
+    v.ok(s.fms.arremetida, 'FMS liberou a perdida'); v.ok(s.ap.ap, 'AP continua ligado');
+    c.gearDown = false; c.flapsCmd = 10;
+    voar(8); v.ok(s.ap.atModo === 'THR TO' || !s.ap.ga, `potência (${s.ap.atModo})`); v.ok(s.vs > 500, `subindo (${Math.round(s.vs)} ft/min)`);
+    let minAlt = s.altitude; voar(240, () => { minAlt = Math.min(minAlt, s.altitude); return s.ap.vert === 'ALT'; });
+    v.ok(alt0 - minAlt < 150, `perdeu pouca altura (${Math.round(alt0 - minAlt)} ft)`);
+    v.ok(!s.ap.ga && !s.ap.atTO, 'fim do TOGA'); v.ok(s.ap.vert === 'ALT' && Math.abs(s.altInd - 5000) < 100, `nivelou em ${Math.round(s.altInd)} (${s.ap.vert})`);
+    v.ok(s.ap.lat === 'LNAV', `LNAV na perdida (${s.ap.lat}, para ${s.fms.out.toId})`);
+    v.ok(s.fms.pontos[s.fms.idx].proc === 'MA', 'ponto ativo é da perdida');
+    aplicar('solo'); ap.botao(s, 'TOGA'); v.ok(!s.ap.ga, 'no solo não faz nada');
+  });
+
+  teste('Perna em arco (RF) do ILS 10R de Guarulhos: geometria, voo em LNAV sobre o arco e saída alinhada', v => {
+    aplicar('aproximacao');
+    const f = s.fms = fms.novo();
+    fms.editar(f, m => { m.orig = 'SBGL'; m.dest = 'SBGR'; }); fms.escolher(f, 'app', 'ILS10R'); fms.executar(f, s);
+    const k = f.pontos.findIndex(p => p.id === 'GR008'), de = f.pontos[k - 1], para = f.pontos[k], prox = f.pontos[k + 1];
+    const A = fms.arcoDaPerna(f, k);
+    v.ok(A, 'GR009 → GR008 é arco'); v.ok(!fms.arcoDaPerna(f, k - 1) && !fms.arcoDaPerna(f, k + 1), 'as outras pernas são retas');
+    v.perto(db.distRumo(A.lat, A.lon, de.lat, de.lon).d, A.r, 0.01, 'início no círculo');
+    v.perto(db.distRumo(A.lat, A.lon, para.lat, para.lon).d, A.r, 0.01, 'fim no círculo');
+    v.perto(Painel.util.angDiff(A.cursoFim, db.distRumo(para.lat, para.lon, prox.lat, prox.lon).b), 0, 0.5, 'termina alinhado com a perna seguinte');
+    v.maior(A.comp, db.distRumo(de.lat, de.lon, para.lat, para.lon).d, 'arco mais longo que a corda');
+    const pts = fms.pontosDoArco(f, k);
+    v.ok(pts.length >= 2 && pts.every(q => Math.abs(db.distRumo(A.lat, A.lon, q[0], q[1]).d - A.r) < 0.01), 'pontos de desenho sobre o arco');
+    // Voa: 4 NM antes de GR009, no curso de entrada do arco, 180 kt.
+    const ini = db.destino(de.lat, de.lon, A.cursoIni + 180, 4);
+    Object.assign(s, { lat: ini[0], lon: ini[1], altitude: 5500, ias: 180 }); s.heading = Painel.util.mod(A.cursoIni - db.varMag(s.lat, s.lon), 360);
+    Object.assign(c, { flapsCmd: 0, gearDown: false }); s.flaps = 0; s.gearPos = 0;
+    f.idx = k - 1; f.de = { id: 'INI', lat: ini[0], lon: ini[1] }; s.posFms = null; s.sel.hsiSrc = 'FMS'; s.sel.ias = 180; s.sel.alt = 5500;
+    ap.reset(s); voar(0.5); for (const b of ['AP', 'LNAV', 'ALT', 'AT']) ap.botao(s, b);
+    let maxXtk = 0, noArco = 0, bank = 0;
+    voar(400, () => {
+      const o = f.out;
+      if (o.valid && o.toId === 'GR008' && o.rf) { noArco++; maxXtk = Math.max(maxXtk, Math.abs(o.xtk)); bank = Math.max(bank, Math.abs(s.roll)); }
+      return o.valid && o.toId === 'GR006';
+    });
+    v.ok(s.ap.lat === 'LNAV', `LNAV (${s.ap.lat})`);
+    v.ok(noArco > 600, `voou o arco (${Math.round(noArco / 60)} s)`);
+    v.menor(maxXtk, 0.3, `desvio máximo no arco ${maxXtk.toFixed(2)} NM`);
+    v.ok(bank > 8, `inclinou para manter o raio (${bank.toFixed(0)}°)`);
+    v.igual(f.out.toId, 'GR006', 'seguiu para a final');
+  });
 })();

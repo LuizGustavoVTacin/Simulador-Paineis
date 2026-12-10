@@ -26,6 +26,7 @@
       case 'AP': return a.ap ? 'on' : '';
       case 'YD': return a.yd ? 'on' : '';
       case 'AT': return a.at ? 'on' : '';
+      case 'TOGA': return a.ga ? 'on' : '';
       case 'HDG': return a.lat === 'HDG' ? 'on' : '';
       case 'NAV': return a.gsArm || a.vert === 'GS' ? '' : (a.lat === 'VOR' || a.lat === 'LOC') ? 'on' : (a.latArm === 'VOR' || a.latArm === 'LOC') ? 'arm' : '';
       case 'APP': return a.vert === 'GS' ? 'on' : a.gsArm ? 'arm' : '';

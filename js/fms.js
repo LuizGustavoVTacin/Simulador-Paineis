@@ -189,10 +189,10 @@
     for (const p of lista || []) {
       if (p === 'DISC') { out.ids.push('DISC'); continue; }
       if (Array.isArray(p)) {
-        const [id, tipo, a1, a2, vel] = p;
+        const [id, tipo, a1, a2, vel, rf] = p; // rf = 'RF': chega-se a este ponto por um arco de raio constante
         out.ids.push(id); out.proc[id] = tag; out.via[id] = nome;
         if (/^RW/.test(id)) { const c = coordPista(apt, id.slice(2)); if (c) out.coords[id] = c; }
-        if (tipo || vel) out.restr[id] = { tipo: tipo || null, a1: a1 != null ? a1 : null, a2: a2 != null ? a2 : null, vel: vel || null };
+        if (tipo || vel || rf) out.restr[id] = { tipo: tipo || null, a1: a1 != null ? a1 : null, a2: a2 != null ? a2 : null, vel: vel || null, ...(rf === 'RF' ? { rf: true } : {}) };
       } else { // pseudo-ponto no rumo publicado a partir de outro
         const base = out.coords[p.de] || (db.buscar(p.de) && [db.buscar(p.de).lat, db.buscar(p.de).lon]);
         if (!base) continue;
@@ -325,6 +325,32 @@
   // Raio de curva (NM) com 25° de inclinação, na velocidade verdadeira.
   const raio = tas => Math.max(1, tas) ** 2 / (11.26 * Math.tan(25 * D2R) * 6076);
 
+  // ---------- Perna em arco (RF) ----------
+  // Arco de raio constante de "de" até "para". Com os dois pontos e uma tangente, o centro e o raio ficam
+  // determinados: usa-se a tangente de SAÍDA (o curso da perna seguinte, para a aeronave terminar o arco alinhada,
+  // como na final de uma aproximação); sem perna seguinte, a de chegada (o curso da perna anterior). Devolve null se
+  // a perna não é RF ou a geometria não fecha (pontos quase alinhados ou curva de mais de 200°): aí é voada reta.
+  function arcoRF(ant, de, para, prox) {
+    if (!de || !para || de.disc || !(para.alt && para.alt.rf)) return null;
+    const ch = db.distRumo(de.lat, de.lon, para.lat, para.lon);
+    const saida = prox && !prox.disc && prox.proc !== 'MA' ? db.distRumo(para.lat, para.lon, prox.lat, prox.lon).b : null;
+    if (saida == null && (!ant || ant.disc)) return null;
+    const a = saida != null ? angDiff(ch.b, saida) : angDiff(db.distRumo(ant.lat, ant.lon, de.lat, de.lon).b, ch.b), aa = Math.abs(a);
+    if (aa < 3 || aa > 100) return null;
+    const r = ch.d / (2 * Math.sin(aa * D2R)), sent = a > 0 ? 1 : -1; // sent: +1 = curva à direita
+    const cursoIni = mod(ch.b - a, 360), cursoFim = mod(ch.b + a, 360);
+    const c = db.destino(de.lat, de.lon, cursoIni + 90 * sent, r);
+    return { lat: c[0], lon: c[1], r, sent, ang: 2 * aa, comp: r * 2 * aa * D2R, cursoIni, cursoFim };
+  }
+  // Arco da perna que chega a f.pontos[i] (null se for reta) e os pontos dele para desenhar (sem as pontas).
+  const arcoDaPerna = (f, i) => (i >= 1 ? arcoRF(f.pontos[i - 2], f.pontos[i - 1], f.pontos[i], f.pontos[i + 1]) : null);
+  function pontosDoArco(f, i) {
+    const A = arcoDaPerna(f, i); if (!A) return [];
+    const n = Math.max(2, Math.ceil(A.ang / 6)), ini = A.cursoIni - 90 * A.sent, out = [];
+    for (let k = 1; k < n; k++) out.push(db.destino(A.lat, A.lon, ini + A.sent * A.ang * k / n, A.r));
+    return out;
+  }
+
   // Orientação ao longo da perna DE → PARA (fórmulas de círculo máximo), a partir da posição ESTIMADA.
   function update(f, s0) {
     const p = posicao(s0), s = { lat: p.lat, lon: p.lon, varMag: s0.varMag, gs: s0.gs };
@@ -343,9 +369,16 @@
     const off = offsetNaPerna(f, de, para);
     if (f.offset && off == null) { f.offset = null; if (Painel.fmsPerf) Painel.fmsPerf.evento(f, 'offFim'); }
     // Desvio lateral (cross-track): positivo = aeronave à direita da perna (com offset, da trajetória paralela).
-    const xtk = desvio(de.lat, de.lon, perna.b, s) - (off || 0);
+    let xtk = desvio(de.lat, de.lon, perna.b, s) - (off || 0), cursoV = perna.b;
     // Sequenciamento: passou do ponto (ele ficou para trás) ou chegou a menos de 0,3 NM.
-    const passou = Math.abs(angDiff(perna.b, ac.b)) > 90 && ac.d < 5 + Math.abs(off || 0);
+    let passou = Math.abs(angDiff(perna.b, ac.b)) > 90 && ac.d < 5 + Math.abs(off || 0);
+    // Perna em arco (RF): o curso é a tangente ao círculo aqui e o desvio é a diferença para o raio.
+    const rf = de === f.pontos[f.idx - 1] ? arcoDaPerna(f, f.idx) : null;
+    if (rf) {
+      const rc = db.distRumo(rf.lat, rf.lon, s.lat, s.lon);
+      cursoV = mod(rc.b + 90 * rf.sent, 360); xtk = rf.sent * (rf.r - rc.d);
+      passou = Math.abs(angDiff(rf.cursoFim, ac.b)) > 90 && ac.d < 5;
+    }
     if (ac.d < 0.3 || passou) {
       const prox = f.pontos[f.idx + 1];
       if (para.espera && !(f.hold && f.hold.feita === para.id)) { // chegou ao fixo de espera: entra na espera
@@ -359,7 +392,9 @@
         return update(f, s0);
       } else f.fim = true;
     }
-    Object.assign(out, guia(f, s, para, de.id, perna.b, xtk, ac), { offset: off || 0 });
+    Object.assign(out, guia(f, s, para, de.id, cursoV, xtk, ac), { offset: off || 0 });
+    // Inclinação que mantém o arco nesta velocidade (o piloto automático soma à correção do desvio).
+    if (rf) out.rf = { r: rf.r, sent: rf.sent, bank: rf.sent * Math.atan(Math.pow(Math.max(s.gs || 0, 80) * 0.5144, 2) / (9.81 * rf.r * 1852)) / D2R };
   }
   // ---------- Offset lateral ----------
   // f.offset = { lado: 'E' | 'D', nm }: deslocamento paralelo, à esquerda ou à direita da rota (1 a 20 NM).
@@ -471,5 +506,5 @@
 
   Painel.fms = { novo, editar, cancelar, executar, diretoPara, update, resolve, copia, apagar, inserirEm, restringir,
     viaAerovia, posicaoEmRota, procedimentos, pistas, escolher, montar, programarEspera, cancelarEspera, sairEspera,
-    esperaPublicada, arremeter, planoVazio, tipoEntrada, rotaDaCia, planoDaCia, ativarRota2, setOffset, pernaComOffset };
+    esperaPublicada, arremeter, planoVazio, tipoEntrada, rotaDaCia, planoDaCia, ativarRota2, setOffset, pernaComOffset, arcoRF, arcoDaPerna, pontosDoArco };
 })();

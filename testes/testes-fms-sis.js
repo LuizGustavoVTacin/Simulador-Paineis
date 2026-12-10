@@ -113,4 +113,36 @@
     FS.setTemp(s.fms, 'DELETE');
     v.igual(V.estado(s).L.find(p => p.id === app.id).r.a1, antes, 'sem temperatura: altitudes da carta');
   });
+
+  teste('FMS independentes: o que se altera num lado não vai para o outro; trocar a fonte muda a rota do AP; copiar iguala', v => {
+    chegadaGaleao();
+    s.sel.hsiSrc = 'FMS';
+    for (const k of ['AP', 'LNAV', 'ALT', 'AT']) ap.botao(s, k);
+    voar(5);
+    const ativo0 = s.fms.out.toId;
+    v.igual(FS.independente(s, true), null, 'entra em independente');
+    v.igual(FS.modo(s), 'INDEPENDENTE', 'modo'); v.ok(!FS.diferentes(s), 'começam iguais');
+    v.ok(FS.doLado(s, 1) === s.fms && FS.doLado(s, 2) !== s.fms, 'FMS 1 é o da fonte; o 2 é outro objeto');
+    // No CDU 2 (FMS 2): direto para um ponto mais à frente e outro nível de cruzeiro.
+    const alvo = s.fms.pontos[s.fms.idx + 2].id;
+    FS.comLado(s, 2, () => { fms.diretoPara(s.fms, s, alvo); fms.executar(s.fms, s); perf.setCrz(s.fms, 'FL230'); });
+    v.igual(s.fms.init.crz, 25000, 'o FMS 1 manteve o nível'); v.igual(FS.doLado(s, 2).init.crz, 23000, 'o FMS 2 mudou');
+    voar(3);
+    v.igual(s.fms.out.toId, ativo0, 'o AP continua na rota do FMS 1');
+    v.igual(FS.doLado(s, 2).out.toId, alvo, 'o FMS 2 navega para o direto dele');
+    v.ok(FS.diferentes(s), 'diferentes'); perf.update(s); v.ok(s.fms.msgs.lista.includes('fmsDif'), 'mensagem FMS 1 E 2 DIFERENTES');
+    v.ok(Painel.alertas.lista(s).some(m => m.id === 'fmsInd'), 'aviso FMS INDEPENDENTES no CAS');
+    // Trocar a fonte: o AP passa a seguir o FMS 2.
+    ap.botao(s, 'FMSSRC'); voar(3);
+    v.igual(FS.sis(s).fonte, 2, 'fonte 2'); v.igual(s.fms.out.toId, alvo, 'o AP segue o direto do FMS 2'); v.igual(s.fms.init.crz, 23000, 'dados do FMS 2');
+    v.igual(FS.doLado(s, 1).out.toId, ativo0, 'o FMS 1 ficou com a rota dele');
+    // Copiar do FMS 2 (fonte) para o 1: iguais de novo, ainda independentes.
+    v.igual(FS.copiar(s, 2), null, 'copia'); v.ok(!FS.diferentes(s) && FS.indep(s), 'iguais e independentes');
+    v.igual(FS.doLado(s, 1).init.crz, 23000, 'o FMS 1 recebeu os dados');
+    // Pane do FMS 1 em independente: o 2 segue; voltar a DUAL descarta o outro.
+    s.falhas.fms1 = true; v.ok(FS.copiar(s, 2), 'não copia com um FMS em pane'); s.falhas.fms1 = false;
+    FS.independente(s, false); v.igual(FS.modo(s), 'DUAL', 'volta a DUAL'); v.ok(!FS.indep(s) && FS.doLado(s, 1) === s.fms, 'um só conjunto de dados');
+    v.igual(FS.copiar(s, 1), 'FMS JÁ SINCRONIZADOS', 'copiar em DUAL não faz sentido');
+    s.fmsSis = { fonte: 1 };
+  });
 })();

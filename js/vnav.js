@@ -28,6 +28,7 @@
 
   const P = {
     DES_NM_1000: perf.P.DESC_NM_POR_1000, // 3 NM por 1.000 ft sem vento
+    RTA_MARGEM: 20,                       // RTA fora do cruzeiro: quanto a velocidade pode sair da econômica (kt)
     LIM_VEL: 250, LIM_ALT: 10000,         // limite de velocidade abaixo de 10.000 ft
     K_PTH: 4,                             // ft/min por pé de desvio da trajetória
     VS_DES_MAX: 4000,                     // razão máxima de descida comandada (ft/min)
@@ -224,11 +225,15 @@
     let v;
     if (F === 'SUB') {
       v = velSubida(I, alt);
+      const vr = alt > P.LIM_ALT && rtaIas(f, s, V); // RTA na subida: acima do limite de velocidade, até ±20 kt da econômica
+      if (vr) v = clamp(vr, v - P.RTA_MARGEM, v + P.RTA_MARGEM);
       const r = V.L.find(p => p.r && p.r.vel && !p.des);
       if (r) v = Math.min(v, r.r.vel);
     } else if (F === 'CRZ') v = rtaIas(f, s, V) || velCruzeiro(I, alt);
     else {
       v = velDescida(I, alt);
+      const vr = alt > P.LIM_ALT && rtaIas(f, s, V); // RTA na descida: idem (as restrições da chegada continuam mandando)
+      if (vr) v = clamp(vr, v - P.RTA_MARGEM, v + P.RTA_MARGEM);
       // Restrições à frente (começa a reduzir antes) e as já passadas na chegada.
       for (const p of V.L) if (p.r && p.r.vel && p.d - (v - p.r.vel) * P.DESACEL_NM - 2 <= 0) v = Math.min(v, p.r.vel);
       for (let k = 0; k < f.idx; k++) { const p = f.pontos[k]; if (p.alt && p.alt.vel && (p.proc === 'STAR' || p.proc === 'APP')) v = Math.min(v, p.alt.vel); }
@@ -249,7 +254,7 @@
     const eta = agora + p.d / gs * 3600;
     let ias = null, impossivel = false;
     if (falta > 30) {
-      const w = I.ventoCrz ? proa(I.ventoCrz, p.trk) : 0;
+      const w = perf.ventoPrevisto(f, s, p.trk, p.d, V.crz);
       const tasReq = p.d / (falta / 3600) + w;
       const alt = s.altitude, vMin = Math.max(sim.vEstol(0, 0, s.gw) * 1.3, 180), vMax = sim.vmoAt(alt) - 10;
       const i0 = iasDeTas(tasReq, alt);
