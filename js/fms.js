@@ -337,10 +337,13 @@
     const de = f.de || f.pontos[f.idx - 1];
     const perna = db.distRumo(de.lat, de.lon, para.lat, para.lon);
     const ac = db.distRumo(s.lat, s.lon, para.lat, para.lon);
-    // Desvio lateral (cross-track): positivo = aeronave à direita da perna.
-    const xtk = desvio(de.lat, de.lon, perna.b, s);
+    // Offset lateral (F4): voa paralelo à rota; termina antes da aproximação, da perdida e de uma descontinuidade.
+    const off = offsetNaPerna(f, de, para);
+    if (f.offset && off == null) { f.offset = null; if (Painel.fmsPerf) Painel.fmsPerf.evento(f, 'offFim'); }
+    // Desvio lateral (cross-track): positivo = aeronave à direita da perna (com offset, da trajetória paralela).
+    const xtk = desvio(de.lat, de.lon, perna.b, s) - (off || 0);
     // Sequenciamento: passou do ponto (ele ficou para trás) ou chegou a menos de 0,3 NM.
-    const passou = Math.abs(angDiff(perna.b, ac.b)) > 90 && ac.d < 5;
+    const passou = Math.abs(angDiff(perna.b, ac.b)) > 90 && ac.d < 5 + Math.abs(off || 0);
     if (ac.d < 0.3 || passou) {
       const prox = f.pontos[f.idx + 1];
       if (para.espera && !(f.hold && f.hold.feita === para.id)) { // chegou ao fixo de espera: entra na espera
@@ -354,7 +357,27 @@
         return update(f, s0);
       } else f.fim = true;
     }
-    Object.assign(out, guia(f, s, para, de.id, perna.b, xtk, ac));
+    Object.assign(out, guia(f, s, para, de.id, perna.b, xtk, ac), { offset: off || 0 });
+  }
+  // ---------- Offset lateral ----------
+  // f.offset = { lado: 'E' | 'D', nm }: deslocamento paralelo, à esquerda ou à direita da rota (1 a 20 NM).
+  // Vale nas pernas em rota, SID e STAR; não na aproximação, na perdida, saindo de uma pista nem numa descontinuidade.
+  const pernaComOffset = (de, para) => !!de && !!para && !para.disc && !['APP', 'MA'].includes(para.proc) && de.tipo !== 'RWY' && para.tipo !== 'RWY' && para.tipo !== 'APT';
+  function offsetNaPerna(f, de, para) {
+    if (!f.offset || !pernaComOffset(de, para) || (f.hold && f.hold.id === para.id)) return null;
+    return f.offset.lado === 'D' ? f.offset.nm : -f.offset.nm;
+  }
+  // "L5", "R12", "E5", "D12" (lado + NM) ou DELETE.
+  function setOffset(f, txt) {
+    if (txt === 'DELETE') { f.offset = null; return null; }
+    const m = /^([LREDl])(\d{1,2}(?:\.\d)?)$/.exec(String(txt).toUpperCase());
+    if (!m) return 'FORMATO: E5 OU D10';
+    const nm = +m[2]; if (!(nm >= 1 && nm <= 20)) return 'FORA DA FAIXA';
+    if (!f.ativo || !f.pontos[f.idx]) return 'SEM ROTA ATIVA';
+    const de = f.de || f.pontos[f.idx - 1];
+    if (!pernaComOffset(de, f.pontos[f.idx])) return 'OFFSET NÃO PERMITIDO AQUI';
+    f.offset = { lado: m[1] === 'L' || m[1] === 'E' ? 'E' : 'D', nm };
+    return null;
   }
   function guia(f, s, para, deId, cursoV, xtk, ac) {
     let distDest = ac.d;
@@ -446,5 +469,5 @@
 
   Painel.fms = { novo, editar, cancelar, executar, diretoPara, update, resolve, copia, apagar, inserirEm, restringir,
     viaAerovia, posicaoEmRota, procedimentos, pistas, escolher, montar, programarEspera, cancelarEspera, sairEspera,
-    esperaPublicada, arremeter, planoVazio, tipoEntrada, rotaDaCia, planoDaCia, ativarRota2 };
+    esperaPublicada, arremeter, planoVazio, tipoEntrada, rotaDaCia, planoDaCia, ativarRota2, setOffset, pernaComOffset };
 })();

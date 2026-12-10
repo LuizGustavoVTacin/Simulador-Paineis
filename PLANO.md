@@ -273,7 +273,7 @@ depois do FMS e da operação.
 | F1 Inicialização e desempenho | Peso no modelo de voo; IDENT (ciclos AIRAC), POS INIT (posição do IRS), PERF INIT (ZFW, reservas, cost index, nível), altitudes ótima/máxima, TAKEOFF REF (V1/VR/V2 no PFD e no velocímetro), APPROACH REF (VREF), previsão de combustível, fila de mensagens; atividade "Inicializando o FMS" | ✅ concluída |
 | F2 Rota e procedimentos | Aerovias, SID/STAR/aproximações (SBGR, SBSP, SBGL, SBRJ, SBBR, montadas à mão pelo AISWEB), descontinuidades, espera, rotas da companhia, rota secundária, aproximação perdida | ✅ concluída |
 | F3 Vertical | Restrições de altitude/velocidade, T/C e T/D, VNAV no AP e A/T, ventos de descida, RTA | ✅ concluída |
-| F4 Navegação e combustível | Seleção/inibição de sensores, sintonia automática, RNP do piloto, atualização de posição, FIX INFO, offset, monitoramento de combustível, alternado, motor inoperante | — |
+| F4 Navegação e combustível | Seleção/inibição de sensores, sintonia automática, RNP do piloto, atualização de posição, FIX INFO, offset, monitoramento de combustível, alternado, motor inoperante | ✅ concluída |
 | F5 Integração | Dois CDUs, FMS duplo, datalink conceitual (rota e ventos), correção de temperatura fria | — |
 | Operação | Preparação da aviônica antes do voo; painel de controle das telas (EFIS), seletores de fonte (ADC/IRS/FMS 1-2, versão simples), TAWS; alerta → procedimento eletrônico | — |
 | Diagnóstico | Componentes, barramentos, barras/disjuntores, aba Manutenção, casos com avaliação | adiado |
@@ -379,3 +379,34 @@ o modelo de voo não tem teto físico realista, por isso a altitude máxima vem 
 
 Limitações conhecidas: perfil de descida simplificado (sem trechos de desaceleração desenhados, sem freio
 aerodinâmico automático); o vento usado é o digitado, não o medido; RTA só no cruzeiro.
+
+### F4: navegação e combustível (concluída)
+
+1. `js/fms-nav.js` (`Painel.fmsNav`), estado em `s.fms.nav`, `s.fms.comb` e `s.fms.altn`; atualizado a cada passo
+   da física (combustível calculado e sintonia automática).
+2. **POS REF** (índice 2/2): posição do FMS e fonte, RNP/ANP, cada fonte (GPS, DME/DME com o par, VOR/DME com a
+   estação) com ANP, **INIBIR/HABILITAR** e **ATUALIZAR** (a posição do FMS salta para a da fonte); RNP digitada
+   pelo piloto (vale sobre a da fase, aparece como "DO PILOTO"); página 2: até duas **estações inibidas** (fora do
+   DME/DME, do VOR/DME e da sintonia automática) e **atualização no sobrevoo** de um fixo.
+3. **Sintonia automática** (NAV RAD, AUTO/MAN em cada NAV): VOR com DME perto e à frente na rota (NAV 1 e NAV 2
+   diferentes); a 40 NM do destino o NAV 1 vai para o ILS da aproximação escolhida, com o curso. Frequência mudada à
+   mão (CDU ou pedestal) passa para MAN.
+4. Tecla **FIX** (FIX INFO): fixo de referência, radial e distância; o FMS mostra onde a rota cruza a radial e o
+   círculo e o través do fixo (distância pela rota, hora e altitude prevista pelo VNAV); desenho no ND e no mapa.
+5. **Offset lateral** (PROG 3/3, "E5"/"D10", 1–20 NM): o LNAV voa paralelo; termina sozinho antes da aproximação, da
+   perdida, de uma descontinuidade ou de uma pista (mensagem OFFSET TERMINADO); trajetória tracejada no ND e no mapa.
+6. **Combustível** (PROG 2/3): totalizador × calculado (inicial − queimado pelos motores), diferença, previsto no
+   destino e no alternado, autonomia. Falha nova **vazamento** (tanque esquerdo, 900 kg/h): mensagem DISCREPÂNCIA DE
+   COMBUSTÍVEL. Abastecimento ou ajuste do instrutor (salto num passo) reajusta o calculado.
+7. **ALTERNADO** (índice 2/2): alternado com distância do destino e combustível na chegada (mensagem COMB
+   INSUFICIENTE ALTN abaixo da reserva); três **mais próximos** (pista ≥ 1.600 m entre cabeceiras) com rumo,
+   distância e combustível; **DESVIAR** monta a rota direto para o aeroporto (EXEC confirma).
+8. **MOTOR INOP** (índice 2/2): teto com um motor e velocidade de drift down (tabela fictícia: o modelo de voo é
+   generoso com um motor), mensagem MOTOR INOP: DRIFT DOWN e ACEITAR (o VNAV desce para o teto nessa velocidade).
+   A subida do VNAV usa o empuxo dos motores que funcionam (`sim.razaoSubida(..., motores)`).
+9. CDU: tecla **FIX** nova; índice INIT/REF em duas páginas; PROGRESSO em três.
+10. Atividade **Vazamento de combustível e desvio pelo FMS**.
+11. Testes: 8 novos (173 no total). Conferido no navegador: páginas novas, ND e mapa, sem erros.
+
+Limitações conhecidas: a atualização no sobrevoo confia no piloto (só recusa fixo a mais de 10 NM); o teto com um
+motor é de tabela; os mais próximos não consideram tempo nem pista disponível na hora.

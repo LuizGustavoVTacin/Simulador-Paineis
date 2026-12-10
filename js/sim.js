@@ -18,6 +18,7 @@
     FLAPS_RATE: 3,        // °/s
     GEAR_TIME: 6,         // s
     IDLE_N1: 20,          // %
+    VAZAMENTO: 900,       // kg/h perdidos com a falha de vazamento
     VMO: 340,             // kt
     MMO: 0.81,           // valores de propósito diferentes dos de aeronaves reais (regra 1 do CLAUDE.md)
     // Pesos (kg) da aeronave fictícia. As acelerações acima valem no PESO_REF; com outro peso, empuxo e arrasto
@@ -167,8 +168,14 @@
     return true;
   }
 
+  // Vazamento de combustível (falha do instrutor, F4 do FMS): o tanque da asa esquerda perde K.VAZAMENTO kg/h.
+  // Os medidores mostram a queda; o FMS percebe pela diferença entre o totalizador e o combustível calculado.
+  function vazamento(dt) {
+    if (state.falhas.vazamento && state.tanks.l > 0) state.tanks.l = Math.max(0, state.tanks.l - K.VAZAMENTO / 3600 * dt);
+  }
   function systems(dt) {
     extintores(dt);
+    vazamento(dt);
     if (state.radios.xpdr.ident > 0) state.radios.xpdr.ident = Math.max(0, state.radios.xpdr.ident - dt);
     state.flaps = approachLinear(state.flaps, controls.flapsCmd, K.FLAPS_RATE * dt);
     state.gearPos = approachLinear(state.gearPos, controls.gearDown ? 1 : 0, dt / K.GEAR_TIME);
@@ -390,12 +397,24 @@
   // Desempenho (para o FMS calcular a partir do mesmo modelo, sem números de aeronaves reais).
   // Razão de subida (ft/min) com empuxo máximo, limpo, numa IAS/altitude/peso; e o fluxo de combustível (kg/h) para
   // manter voo nivelado nessas condições (ou null, se não houver empuxo).
-  function razaoSubida(ias, alt, gw, dev = isaDev()) {
+  // motores: quantos funcionando (2 = normal; 1 = motor inoperante, metade do empuxo).
+  function razaoSubida(ias, alt, gw, dev = isaDev(), motores = 2) {
     const fp = fatorPeso(gw), aoa = Math.min(aoaRequired(ias, 0, 0, gw), K.AOA_MAX);
-    const exc = (K.THRUST_MAX * lapse(alt) - dragAt(ias, aoa, 0, 0)) / fp;
+    const exc = (K.THRUST_MAX * lapse(alt) * motores / 2 - dragAt(ias, aoa, 0, 0)) / fp;
     const sinG = clamp(exc / K.G_KTS, -1, 1);
     return ias * tasFactor(alt, dev) * 101.27 * sinG;
   }
+  // Velocidade (IAS) de menor arrasto, limpo: a de maior razão de planeio e a de "drift down" com um motor.
+  function velMenorArrasto(gw) {
+    let melhor = null;
+    for (let v = 140; v <= 330; v += 1) {
+      const d = dragAt(v, Math.min(aoaRequired(v, 0, 0, gw), K.AOA_MAX), 0, 0);
+      if (!melhor || d < melhor.d) melhor = { v, d };
+    }
+    return melhor.v;
+  }
+  // Motores funcionando (com combustível chegando).
+  const motoresBons = () => state.eng.filter((e, i) => !semComb(i)).length;
   function fluxoNivelado(ias, alt, gw) {
     const aoa = Math.min(aoaRequired(ias, 0, 0, gw), K.AOA_MAX), T = dragAt(ias, aoa, 0, 0);
     const r = Math.pow(T / (K.THRUST_MAX * lapse(alt)), 2 / 3);
@@ -406,5 +425,5 @@
   const fluxoMinimo = alt => fuelFlowAt(K.IDLE_N1, alt);
   const tas = (ias, alt) => ias * tasFactor(alt, isaDev());
 
-  Painel.sim = { razaoSubida, fluxoNivelado, fluxoMax, fluxoMinimo, tas, fatorPeso, manetePara, iasParaMach, arrastoAtual, vEstol, descarregar, semComb, K, state, controls, ambiente, step, systems, warnings, trim, applyPreset, vmoAt, speedOfSound, derived, PRESETS };
+  Painel.sim = { razaoSubida, velMenorArrasto, motoresBons, fluxoNivelado, fluxoMax, fluxoMinimo, tas, fatorPeso, manetePara, iasParaMach, arrastoAtual, vEstol, descarregar, semComb, K, state, controls, ambiente, step, systems, warnings, trim, applyPreset, vmoAt, speedOfSound, derived, PRESETS };
 })();

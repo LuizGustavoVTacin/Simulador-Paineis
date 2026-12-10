@@ -167,6 +167,11 @@
         el('line', { x1: a, y1: b, x2: c, y2: d, class: 'm-rota-ativa' }, vivo);
       }
       F.pontos.forEach((p, i) => { const [x, y] = pts[i]; if (p.tipo === 'APT') return; t(vivo, x + 8, y - 8, p.id, 'm-rota-t'); });
+      // Offset lateral: trajetória paralela tracejada.
+      for (const [a, b] of Painel.fmsNav ? Painel.fmsNav.offsetSegmentos(s, F) : []) {
+        const [x1, y1] = xy(a[0], a[1]), [x2, y2] = xy(b[0], b[1]);
+        el('line', { x1, y1, x2, y2, class: 'm-offset' }, vivo);
+      }
       // Topo de subida e topo de descida previstos pelo VNAV.
       const V = Painel.vnav && Painel.vnav.estado(s);
       for (const [q, nome] of V ? [[V.tc, 'T/C'], [V.td, 'T/D']] : []) {
@@ -175,6 +180,14 @@
         el('circle', { cx: qx, cy: qy, r: 5, class: 'm-vnav' }, vivo);
         t(vivo, qx + 8, qy + 14, nome, 'm-vnav-t');
       }
+    }
+    // FIX INFO: círculo de distância e radial do fixo de referência.
+    const fx = F && F.nav && F.nav.fix;
+    if (fx) {
+      const [cx, cy] = xy(fx.lat, fx.lon);
+      if (fx.dist != null) { const [ex, ey] = xy(...db.destino(fx.lat, fx.lon, 0, fx.dist)); el('circle', { cx, cy, r: Math.hypot(ex - cx, ey - cy), class: 'm-fix' }, vivo); }
+      if (fx.radial != null) { const [ex, ey] = xy(...db.destino(fx.lat, fx.lon, fx.radial + fx.decl, 400)); el('line', { x1: cx, y1: cy, x2: ex, y2: ey, class: 'm-fix' }, vivo); }
+      t(vivo, cx + 8, cy - 8, fx.id, 'm-vnav-t');
     }
     // Aeronave (gira com a trajetória verdadeira).
     const [x, y] = xy(s.lat, s.lon);

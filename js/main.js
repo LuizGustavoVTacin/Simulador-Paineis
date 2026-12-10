@@ -97,6 +97,7 @@
         Painel.rastro.registrar(sim.state);
         Painel.tempo.update(sim.state, DT);
         Painel.sensores.update(sim.state, DT);
+        Painel.fmsNav.update(sim.state, DT); // combustível calculado e sintonia automática
         Painel.trafego.update(sim.state, DT);
         acc -= DT;
       }

@@ -123,6 +123,30 @@
       ],
     },
     {
+      id: 'desvio', t: 'Vazamento de combustível e desvio pelo FMS', dur: '≈ 5 min', tab: 'pedestal',
+      setup(ctx, s) {
+        ctx.cenario('cruzeiro');
+        const F = Painel.fms, ap = Painel.ap;
+        Painel.fmsPerf.preencher(s.fms, s, { crz: 25000 });
+        F.update(s.fms, s);
+        ap.reset(s); for (const k of ['AP', 'LNAV', 'ALT', 'AT']) ap.botao(s, k);
+        // O vazamento começou há uns 20 minutos: o totalizador já está 300 kg abaixo do calculado.
+        s.falhas.vazamento = true;
+        s.fms.comb = { inicial: s.fuelQty + 300, usado: 0, tot: s.fuelQty };
+        Painel.fmsPerf.update(s);
+        Object.assign(cdu(), { pagina: 'PROG', rascunho: '', msg: '', sub: 0 });
+      },
+      steps: [
+        { alvo: '.cdu', texto: 'Cruzeiro a FL250 de Guarulhos para o Galeão. O rascunho do CDU mostra <b>DISCREPÂNCIA DE COMBUSTÍVEL</b>. O FMS compara dois números: o <b>totalizador</b> (o que os medidores dos tanques dizem) e o <b>calculado</b> (combustível inicial menos o que os motores queimaram, pelo fluxo). Combustível que some sem passar pelos motores é sinal de <b>vazamento</b>.' },
+        { alvo: '.cdu .keys', texto: 'Pressione <kbd>PROG</kbd> e depois <kbd>NEXT</kbd>: a página <b>COMBUSTÍVEL</b> (2/3) mostra o totalizador, o calculado e a <b>diferença</b> (em magenta), além do previsto no destino e da autonomia.', check: () => cdu().pagina === 'PROG' && cdu().sub === 1 },
+        { alvo: '.cdu', texto: 'Acompanhe a diferença por alguns segundos: ela <b>continua crescendo</b> (cerca de 15 kg por minuto). Confira também os medidores na aba Motores e sistemas: o tanque esquerdo cai mais rápido. Decisão da tripulação: <b>pousar no aeroporto adequado mais próximo</b>.', check: s => Painel.fmsNav.comb(s, s.fms).dif < -320 },
+        { alvo: '.cdu .keys', texto: 'Pressione <kbd>INIT</kbd>, depois <kbd>NEXT</kbd> (índice 2/2) e <kbd>&lt;ALTERNADO</kbd> (2ª tecla esquerda). A página lista os <b>mais próximos</b> com pista de pelo menos 1.600 m, com rumo, distância e combustível na chegada.', check: () => cdu().pagina === 'ALTN' },
+        { alvo: '.cdu', texto: 'Na linha do primeiro aeroporto da lista, pressione <kbd>DESVIAR&gt;</kbd> (tecla direita). O FMS monta uma rota <b>provisória</b> direto para ele e abre a LEGS. Pressione <kbd>EXEC</kbd> para confirmar.',
+          check: s => !s.fms.mod && s.fms.ativo && s.fms.plano.dest !== 'SBGL' && s.fms.plano.dest === (cdu().proximos || [])[0] },
+        { alvo: '.cdu', texto: '<b>Desvio feito!</b> O LNAV já curva para o aeroporto novo. Depois: avise o controle, escolha a aproximação em <kbd>DEP ARR</kbd> e baixe a altitude. Num vazamento real a lista de verificação também pede para isolar o lado que vaza e <b>não</b> usar alimentação cruzada sem conferir. Fonte: FAA, <i>Advanced Avionics Handbook</i> (FAA-H-8083-6), cap. sobre o FMS e o gerenciamento de combustível.' },
+      ],
+    },
+    {
       id: 'qnh', t: 'Ajustando o altímetro (QNH)', dur: '≈ 3 min', tab: 'principal', cabine: 'analogica',
       setup(ctx, s) { ctx.cenario('aproximacao'); s.env.qnh = 1022; Object.assign(s.sel, { qnh: 1013, qnhStby: 1013 }); sim.derived(); },
       steps: [
