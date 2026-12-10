@@ -50,7 +50,7 @@
     flaps: 0, gearPos: 0, aoa: 0, stall: false,
     // Valores selecionados pelo piloto (janelas do painel do piloto automático, bugs e ajustes).
     // v1/vr/v2: velocidades de decolagem aceitas no FMS (TAKEOFF REF); null = não selecionadas.
-    sel: { hdg: 0, crs1: 0, crs2: 0, ias: 160, alt: 3000, vs: 0, qnh: 1013, qnhStby: 1013, dh: 200, vref: 140, v1: null, vr: null, v2: null,
+    sel: { hdg: 0, crs1: 0, crs2: 0, ias: 160, alt: 3000, vs: 0, qnh: 1013, qnhStby: 1013, dh: 200, adc: 1, ahrs: 1, std: false, minModo: 'RA', da: 1000, vref: 140, v1: null, vr: null, v2: null,
       hsiSrc: 'NAV1', rmi: ['ADF', 'VOR'] },
     // Rádios: frequência ativa (a) e de espera (s). COM e NAV em MHz, ADF em kHz.
     radios: {
@@ -298,7 +298,7 @@
     s.gs = v.gs; s.trk = v.trk;
     s.ra = Math.max(0, s.altitude - s.env.terrain);
     // Altímetro barométrico: cada hPa de diferença entre o ajuste e o QNH real ≈ 27 ft.
-    s.altInd = s.altitude + (s.sel.qnh - s.env.qnh) * 27;
+    s.altInd = s.altitude + ((s.sel.std ? 1013 : s.sel.qnh) - s.env.qnh) * 27; // STD: ajuste padrão (1013)
     s.altIndStby = s.altitude + (s.sel.qnhStby - s.env.qnh) * 27;
   }
 

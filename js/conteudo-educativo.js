@@ -175,6 +175,49 @@ const EDU = {
     fontes: ['FAA — Advanced Avionics Handbook (FAA-H-8083-6)'],
   },
 
+  efis: {
+    t: 'Painel EFIS (controle das telas)', cat: 'Instrumentos de voo',
+    resumo: 'Cada piloto tem um painel pequeno para escolher o que as suas telas mostram: modo e alcance do ND, camadas do mapa, os mínimos da aproximação e o ajuste do altímetro.',
+    sinais: [
+      ['ARCO / ROSA', 'ND com 90° à frente (planejamento) ou rosa completa de 360°'],
+      ['ARPT · STA · WPT', 'Aeroportos, estações VOR/DME e fixos das aerovias no mapa'],
+      ['MÍN RA / BARO', 'Altura de decisão pelo rádio-altímetro (CAT II/III) ou altitude barométrica (DA/MDA)'],
+      ['STD', 'Ajuste padrão 1013 hPa: acima da altitude de transição se voa em níveis de voo'],
+    ],
+    envia: ['Escolhas de exibição para o PFD e o ND; o ajuste do altímetro também vai para o piloto automático.'],
+    recebe: ['Comandos do piloto.'],
+    fisica: [
+      'Ao passar a altitude de transição na subida, a tripulação aperta STD; na descida, ao cruzar o nível de transição, volta ao QNH. No Brasil a altitude de transição é publicada para cada terminal (AIP/cartas do DECEA).',
+      'Mínimos BARO: o alerta MIN acende quando o altímetro chega à DA/MDA. RA: quando o rádio-altímetro chega à DH.',
+    ],
+    historia: [['Anos 1980+', 'Com as telas, um único painel substitui vários seletores dos instrumentos analógicos.']],
+    limites: ['No simulador o painel só existe na cabine glass; a cabine analógica usa o botão de DH do rádio-altímetro.', 'O ALT do piloto automático segura a altitude de pressão ao trocar STD/QNH.'],
+    rel: ['pfd', 'nd', 'alt', 'ra'],
+    fontes: ['FAA — Advanced Avionics Handbook (FAA-H-8083-6)', 'DECEA — AIP Brasil, ENR 1.7 (procedimentos de ajuste de altímetro)'],
+  },
+
+  reversao: {
+    t: 'Seletores de fonte (ADC e AHRS 1/2)', cat: 'Instrumentos de voo',
+    resumo: 'Os dados que as telas mostram vêm de computadores duplicados: dois ADC (dados do ar) e dois AHRS/IRS (atitude e rumo). Normalmente cada piloto vê o seu lado; um seletor de reversão troca a fonte quando um deles falha ou fica suspeito.',
+    sinais: [
+      ['ADC', 'Pitot e estática próprios: velocidade, altitude, razão vertical, Mach'],
+      ['AHRS', 'Atitude (arfagem e inclinação) e rumo'],
+      ['Comparador', 'IAS / ALT / HDG DIFERENTE quando os dois lados discordam'],
+      ['Reversão', 'Botão âmbar e ADC 2 / AHRS 2 no PFD = lado 2 em uso'],
+    ],
+    envia: ['Velocidade, altitude, razão vertical, atitude e rumo para PFD, piloto automático, FMS e alertas.'],
+    recebe: ['Pressões do pitot e da estática de cada lado; sensores inerciais e magnetômetro.'],
+    fisica: [
+      'Com dois lados, o sistema percebe que algo está errado (discordância), mas não sabe qual está certo: é a tripulação, com o terceiro instrumento (reserva), quem decide. Com três fontes é possível "votar".',
+      'Pitot congelado com o dreno também obstruído: a velocidade passa a variar com a altitude, como um altímetro. Estática obstruída: altímetro congelado e variômetro em zero.',
+      'Depois de trocar a fonte, o piloto automático passa a usar o lado escolhido.',
+    ],
+    historia: [['Anos 1980+', 'Cabines com telas: comparadores e seletores de reversão substituem a comparação visual entre instrumentos.']],
+    limites: ['Aqui há um só PFD (o do comandante); o seletor escolhe o que ele mostra.', 'O AHRS 2 é uma reversão simples, sem modos nem erro acumulado.'],
+    rel: ['adi', 'asi', 'alt', 'standby', 'pfd', 'alertas'],
+    fontes: ['FAA — Advanced Avionics Handbook (FAA-H-8083-6)', 'FAA — Instrument Flying Handbook (FAA-H-8083-15), cap. sobre falhas de sistemas'],
+  },
+
   taws: {
     t: 'TAWS e GPWS (alerta de proximidade do terreno)', cat: 'Instrumentos de voo',
     resumo: 'Avisa a tripulação antes de uma colisão com o terreno em voo controlado (CFIT). O GPWS olha para baixo pelo rádio-altímetro; o TAWS acrescenta um mapa de relevo e a posição do GPS para olhar À FRENTE da trajetória.',

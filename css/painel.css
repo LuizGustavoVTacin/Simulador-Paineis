@@ -586,6 +586,10 @@ table.estado td { padding: 3px 0; }
 }
 
 /* TAWS: lâmpadas e botões */
+.fontes-pnl { display: flex; gap: 5px; justify-content: center; margin-bottom: 8px; }
+.fontes-pnl span { font-size: .62rem; font-weight: 800; padding: 6px 10px; border-radius: 3px; border: 2px solid #000; background: #2a2d31; color: #ccc; cursor: pointer; user-select: none; }
+.fontes-pnl span.on { color: #ffcf40; border-color: #6b5420; }
+.fontes-pnl.lado span { font-size: .55rem; padding: 4px 8px; }
 .taws-pnl { display: flex; gap: 5px; justify-content: center; align-items: stretch; margin-bottom: 8px; flex-wrap: wrap; }
 .taws-pnl span { font-size: .62rem; font-weight: 800; padding: 6px 8px; border-radius: 3px; border: 2px solid #000; text-align: center; line-height: 1.1; user-select: none; }
 .taws-pnl .tl-pu { background: #3a0d0d; color: #6b2a2a; } .taws-pnl .tl-gp { background: #3a2a05; color: #6b5420; }
@@ -595,3 +599,11 @@ table.estado td { padding: 3px 0; }
 .taws-pnl .tb.on { color: #ffcf40; border-color: #6b5420; }
 .taws-pnl.lado { margin: 0 0 8px; gap: 4px; }
 .taws-pnl.lado span { font-size: .55rem; padding: 4px 6px; }
+
+/* Painel EFIS (cabine glass) */
+.efis { background: #1d2024; border: 1px solid #000; border-radius: 4px; padding: 6px; margin-bottom: 8px; display: grid; gap: 4px; }
+.efis-l { display: flex; align-items: center; gap: 3px; }
+.efis-l span { width: 34px; font-size: .55rem; color: #8a9099; font-weight: 700; }
+.efis-l button { font: 700 .58rem system-ui, sans-serif; background: #2a2d31; color: #ccc; border: 1px solid #000; border-radius: 3px; padding: 3px 5px; cursor: pointer; }
+.efis-l button.on { color: var(--green); border-color: #2c6b38; }
+.efis-l b { font: 700 .6rem monospace; color: #44d4f4; min-width: 50px; text-align: center; }

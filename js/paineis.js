@@ -81,6 +81,11 @@
     if (b.dataset.taws === 'inib') Painel.taws.inibir(s);
     if (b.dataset.taws === 'teste') Painel.taws.testar(s);
   });
+  // Seletores de fonte: ADC 1/2 e AHRS 1/2 (âmbar = lado 2 em uso).
+  const fonteEls = $$('[data-fonte]');
+  document.addEventListener('click', ev => {
+    const b = ev.target.closest('[data-fonte]'); if (b) Painel.sensores.fonte(Painel.sim.state, b.dataset.fonte);
+  });
   // Painel de fogo.
   const punhos = $$('[data-punho]'), descargas = $$('[data-descarga]'), cortes = $$('[data-corte]');
 
@@ -154,6 +159,11 @@
     for (const c of ['r', 'a']) reconhecidos[c] = new Set([...reconhecidos[c]].filter(k => atual[c].has(k)));
     const mwOn = [...atual.r].some(k => !reconhecidos.r.has(k)), mcOn = [...atual.a].some(k => !reconhecidos.a.has(k));
     mws.forEach(e => setCls(e, 'on', mwOn)); mcs.forEach(e => setCls(e, 'on', mcOn));
+    fonteEls.forEach(e => {
+      const k = e.dataset.fonte, n = s.sel[k] === 2 ? 2 : 1;
+      if (e.textContent !== k.toUpperCase() + ' ' + n) e.textContent = k.toUpperCase() + ' ' + n;
+      setCls(e, 'on', n === 2);
+    });
     const T = s.taws || {};
     tawsEls.forEach(e => {
       const k = e.dataset.taws;

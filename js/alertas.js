@@ -1,8 +1,8 @@
 // Alertas da tripulação (CAS), calculados a partir do estado. Uma lista só, usada pelo EICAS (cabine glass) e
 // pelos alertas gerais (MASTER WARNING / MASTER CAUTION) das duas cabines.
 // Níveis: 'w' = alerta (vermelho, ação imediata), 'c' = atenção (âmbar), 'a' = aviso (branco, informação).
-// Observação didática: pitot ou estática obstruídos NÃO geram mensagem — o sistema não "sabe" que o dado está
-// errado; só a comparação com os instrumentos de reserva revela o problema.
+// Observação didática: pitot ou estática obstruídos não geram mensagem de FALHA — o sistema não "sabe" qual dado está
+// errado. O comparador só avisa que os dois ADC discordam (IAS/ALT DIFERENTE); a reserva ajuda a decidir qual usar.
 (function () {
   const noAr = s => s.altitude > s.env.terrain + 50;
 
@@ -25,8 +25,12 @@
     ['hid1', 'c', 'HIDR 1 PRESSÃO BAIXA', s => s.eng[0].n2 < 45],
     ['hid2', 'c', 'HIDR 2 PRESSÃO BAIXA', s => s.eng[1].n2 < 45],
     ['comb', 'c', 'COMBUSTÍVEL BAIXO', s => s.warn.lowFuel],
-    ['ahrs', 'c', 'AHRS FALHA', s => !!s.falhas.ahrs],
-    ['mag', 'c', 'AHRS SEM MAGNETÔMETRO', s => !!s.falhas.mag && !s.falhas.ahrs],
+    ['ahrs', 'c', 'AHRS 1 FALHA', s => !!s.falhas.ahrs],
+    ['ahrs2', 'c', 'AHRS 2 FALHA', s => !!s.falhas.ahrs2],
+    ['cmpIas', 'c', 'IAS DIFERENTE', s => !!(s.ind && s.ind.cmp && s.ind.cmp.ias)],
+    ['cmpAlt', 'c', 'ALT DIFERENTE', s => !!(s.ind && s.ind.cmp && s.ind.cmp.alt)],
+    ['cmpHdg', 'c', 'HDG DIFERENTE', s => !!(s.ind && s.ind.cmp && s.ind.cmp.hdg)],
+    ['mag', 'c', 'AHRS 1 SEM MAGNETÔMETRO', s => !!s.falhas.mag && !s.falhas.ahrs],
     ['irs', 'c', 'IRS FALHA', s => s.sens && (s.sens.irs.estado === 'FAULT' || (noAr(s) && s.sens.irs.estado === 'SEM ALINH.'))],
     ['gps', 'c', 'GPS SEM POSIÇÃO', s => s.sens && !s.sens.gps.valid],
     ['raim', 'c', 'GPS SEM INTEGRIDADE', s => s.sens && s.sens.gps.valid && !s.sens.gps.raim],
@@ -44,6 +48,8 @@
     ['irsAl', 'a', 'IRS ALINHANDO', s => s.sens && s.sens.irs.estado === 'ALIGN' && s.sens.irs.alinh < 1],
     ['ahrsLivre', 'a', 'AHRS EM GIRO LIVRE', s => s.sens && s.sens.ahrs.modo === 'LIVRE' && !s.falhas.ahrs],
     ['terrInib', 'a', 'TERR INIBIDO', s => !!(s.taws && s.taws.inib)],
+    ['adc2', 'a', 'ADC 2 EM USO', s => s.sel.adc === 2],
+    ['ahrsSel2', 'a', 'AHRS 2 EM USO', s => s.sel.ahrs === 2],
     ['yd', 'a', 'YD DESLIGADO', s => noAr(s) && !!s.ap && !s.ap.yd],
   ];
 
