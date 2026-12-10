@@ -199,4 +199,14 @@
     v.perto(s.altitude, s.fms.init.crz, 80, 'desceu e nivelou no teto com um motor');
     v.igual(s.ap.vert, 'VNAV', 'em VNAV');
   });
+  // Regressão: com o GPS inibido o FMS ia para VOR/DME (ANP menor perto do VOR) em vez de DME/DME.
+  MiniTeste.teste('FMS: GPS inibido → DME/DME tem prioridade sobre VOR/DME', v => {
+    const sim = Painel.sim, s = sim.state, sens = Painel.sensores;
+    sim.applyPreset('subida'); sens.reset(s);
+    for (let i = 0; i < 120; i++) { Painel.nav.update(s); sim.step(1 / 60); sens.update(s, 0.5); }
+    Painel.fmsNav.inibir(s.fms, 'GPS'); sens.update(s, 1);
+    v.ok(s.sens.dmedme.valid && s.sens.vordme.valid, 'as duas fontes disponíveis');
+    v.ok(s.sens.fusao.fonte.startsWith('DME/DME'), 'fonte: ' + s.sens.fusao.fonte);
+    Painel.fmsNav.inibir(s.fms, 'GPS', false); sim.applyPreset('cruzeiro'); sens.reset(s);
+  });
 })();

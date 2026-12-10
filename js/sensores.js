@@ -273,11 +273,13 @@
   function fusao(s, F, dt) {
     const S = s.sens, I = S.irs;
     const inib = navFms(s).inib;
+    // Prioridade fixa, como nos FMS: GPS, depois DME/DME, e VOR/DME só quando não houver DME/DME (a ANP do
+    // VOR/DME perto da estação pode ser pequena, mas o erro angular cresce depressa com a distância).
     const fontes = [
       { nome: 'GPS', ok: S.gps.valid && !inib.GPS && lk(s, 'GPS-FMS'), anp: S.gps.anp, err: S.gps.err },
       { nome: 'DME/DME', ok: S.dmedme.valid && !inib.DMEDME, anp: S.dmedme.anp, err: S.dmedme.err },
       { nome: 'VOR/DME', ok: S.vordme.valid && !inib.VORDME, anp: S.vordme.anp, err: S.vordme.err },
-    ].filter(f => f.ok).sort((a, b) => a.anp - b.anp);
+    ].filter(f => f.ok);
     const irsOk = I.valid && lk(s, 'IRS-FMS'); // o FMS só usa o IRS se o dado chegar
     const irsErr = irsOk ? { ...I.err } : null;
     if (fontes.length) {

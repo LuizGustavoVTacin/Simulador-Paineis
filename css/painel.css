@@ -663,3 +663,7 @@ body.sem-energia .rwin b, body.sem-energia .rwin small, body.sem-energia #ecl .e
 .cs-rel { margin-bottom: 6px; line-height: 1.5; } .cs-rel b { color: #ffcf40; }
 .cs-res { margin-top: 6px; color: var(--green); } .cs-res.mau { color: #ffb12b; }
 #falhas.oculto::before { content: 'Caso de diagnóstico em andamento: falhas ocultas.'; display: block; color: #ffb12b; font-size: .75rem; margin-bottom: 4px; }
+
+/* Fusão: GPS, DME/DME e VOR/DME clicáveis (inibir no FMS) */
+.fchip.inib-btn { cursor: pointer; } .fchip.inib-btn:hover { border-color: #666; }
+.fchip.inibido { color: #44d4f4; border-color: #2a6a7a; border-style: dashed; }
