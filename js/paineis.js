@@ -124,6 +124,10 @@
     janelas.forEach(e => setText(e, e.dataset.sel === 'vs' && a.vert === 'GS' ? '' : FMT[e.dataset.sel](s.sel[e.dataset.sel])));
     botoesAp.forEach(({ e, k }) => {
       if (k === 'FD') { setText(e, a.fd ? 'ON' : 'OFF'); setCls(e, 'on', !!a.fd); return; }
+      if (k === 'FMSSRC') { // fonte FMS: texto FMS 1/2; âmbar se a fonte estiver em pane
+        const S = Painel.fmsSis; if (!S) return;
+        setText(e, 'FMS ' + S.sis(s).fonte); setCls(e, 'arm', S.inop(s)); setCls(e, 'on', false); return;
+      }
       const st = estadoBotao(a, k);
       setCls(e, 'on', st === 'on'); setCls(e, 'arm', st === 'arm');
     });

@@ -168,6 +168,7 @@
         if (a.vert === 'IAS' && tinhaFD) PIT(a, s);
         else { a.vert = 'IAS'; s.sel.ias = clamp(Math.round(iasInd(s)), 100, 340); }
         break;
+      case 'FMSSRC': if (Painel.fmsSis) Painel.fmsSis.trocarFonte(s); break;
       case 'VNAV':
         if (a.vert === 'VNAV') { a.vert = 'VS'; s.sel.vs = clamp(Math.round(s.vs / 100) * 100, -LIM.VS_MAX, LIM.VS_MAX); a.vnavArm = false; }
         else if (a.vnavArm) a.vnavArm = false;
@@ -223,6 +224,11 @@
     if (a.iasAnt != null && dt > 0) a.acel += ((iasInd(s) - a.iasAnt) / dt - a.acel) * Math.min(1, dt / 0.5);
     a.iasAnt = iasInd(s);
 
+    // FMS da fonte em pane: o LNAV cai para ROL (asas niveladas) e o LNAV armado é desarmado.
+    if (Painel.fmsSis && Painel.fmsSis.inop(s)) {
+      if (a.lat === 'LNAV') { ROL(a, s); a.rollHold = 0; }
+      if (a.latArm === 'LNAV') a.latArm = '';
+    }
     // ----- Comando de inclinação -----
     let roll = a.rollHold;
     if (a.lat === 'HDG') roll = inclinarPara(s, s.sel.hdg);

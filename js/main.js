@@ -98,6 +98,7 @@
         Painel.tempo.update(sim.state, DT);
         Painel.sensores.update(sim.state, DT);
         Painel.fmsNav.update(sim.state, DT); // combustível calculado e sintonia automática
+        Painel.fmsSis.update(sim.state); // respostas do datalink
         Painel.trafego.update(sim.state, DT);
         acc -= DT;
       }

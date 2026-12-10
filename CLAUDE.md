@@ -52,12 +52,13 @@ altitude, velocidade, atitude, motor etc. devem refletir de forma coerente nos i
 - `js/salvos.js` – cenários salvos: capturar/restaurar o estado, armazenamento local e arquivo .json (`Painel.salvos`).
 - `js/vnav.js` – navegação vertical do FMS: perfil (T/C, T/D, descida de trás para a frente com ventos), restrições, velocidade-alvo, comando do modo VNAV do AP (`guiar`), RTA, relógio UTC da simulação e mensagens (`Painel.vnav`; entradas em `state.fms.init`).
 - `js/fms-nav.js` – navegação e combustível do FMS: inibir sensores/estações, RNP do piloto, atualização de posição, sintonia automática, FIX INFO, combustível calculado × totalizador, alternado e mais próximos, motor inoperante (`Painel.fmsNav`; `state.fms.nav`, `state.fms.comb`, `state.fms.altn`). O offset lateral fica em `fms.js` (`state.fms.offset`).
+- `js/fms-sis.js` – integração do FMS: FMS duplo (pane, fonte do AP), datalink conceitual da companhia (rota e ventos) e correção de temperatura fria (`Painel.fmsSis`; `state.fmsSis`, `state.fms.dl`).
 - `js/cenarios.js` – cenários em posições reais (substitui `Painel.sim.PRESETS`).
 - `js/gauges.js` – instrumentos; cada um expõe `update(state, dt)` e lê apenas `state`.
 - `js/paineis.js` – painéis que não são mostradores: janelas do piloto automático, lâmpadas e alertas, trem, quadro do instrutor (`Painel.paineis`).
 - `js/audio.js` – Morse e marcadores via Web Audio (`Painel.audio`).
 - `js/radios.js` – rádios do pedestal e escuta do painel de áudio (`Painel.radios`).
-- `js/cdu.js` – tela e teclas do CDU (`Painel.cdu`).
+- `js/cdu.js` – tela e teclas do CDU; dois CDUs (1 e 2) alternados na mesma tela (`Painel.cdu` = o mostrado).
 - `js/mapa.js` – mapa SVG do instrutor (`Painel.mapa`).
 - `js/radar.js` – radar meteorológico sobre o tempo da simulação (`Painel.radar`).
 - `js/glass.js` – cabine glass: PFD, ND (mapa, radar, TCAS, sensores), EICAS, sinóticos e reserva integrada (`Painel.glass`).
