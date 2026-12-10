@@ -654,3 +654,12 @@ body.sem-energia .rwin b, body.sem-energia .rwin small, body.sem-energia #ecl .e
 .mt-t td { padding: 2px 4px; border-bottom: 1px solid #222; }
 .mt-t td.ok { color: var(--green); } .mt-t td.mau { color: #ffb12b; font-weight: 700; }
 .mt-t button { font: 700 .6rem system-ui, sans-serif; background: #2a2d31; color: #ccc; border: 1px solid #000; border-radius: 3px; padding: 2px 6px; margin-right: 3px; cursor: pointer; }
+
+/* Casos de diagnóstico */
+.casos { background: #1d2024; border: 1px solid #000; border-radius: 4px; padding: 8px 10px; margin-bottom: 12px; font-size: .78rem; color: #ddd; max-width: 1040px; }
+.casos select { background: #111; color: #ddd; border: 1px solid #444; border-radius: 3px; padding: 2px 4px; font-size: .75rem; max-width: 420px; }
+.casos button { font: 700 .65rem system-ui, sans-serif; background: #2a2d31; color: #ccc; border: 1px solid #000; border-radius: 3px; padding: 3px 8px; margin-left: 6px; cursor: pointer; }
+.casos small { color: #8a9099; }
+.cs-rel { margin-bottom: 6px; line-height: 1.5; } .cs-rel b { color: #ffcf40; }
+.cs-res { margin-top: 6px; color: var(--green); } .cs-res.mau { color: #ffb12b; }
+#falhas.oculto::before { content: 'Caso de diagnóstico em andamento: falhas ocultas.'; display: block; color: #ffb12b; font-size: .75rem; margin-bottom: 4px; }

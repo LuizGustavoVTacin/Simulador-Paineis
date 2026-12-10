@@ -37,6 +37,7 @@ altitude, velocidade, atitude, motor etc. devem refletir de forma coerente nos i
 - `js/energia.js` – sistema elétrico: geradores, barras CA/CC/essencial, bateria, chaves e disjuntores; `alimentado(s, id)` diz se cada componente (LRU) tem energia (`Painel.energia`, em `state.energia` e `state.elet`).
 - `js/dados.js` – barramentos de dados conceituais (quem manda dados para quem); falha `bus<ID>` interrompe uma ligação (`Painel.dados`).
 - `js/manutencao.js` – aba Manutenção: disjuntores, teste/troca de componentes, teste/reparo de ligações e registro de falhas (`Painel.manut`, em `state.manut`).
+- `js/casos.js` – casos de diagnóstico com avaliação: pane escondida, relato da tripulação, entrega com a causa raiz e nota (`Painel.casos`, em `state.caso`).
 - `js/navdb.js` – base de navegação do Brasil (aeroportos, pistas, ILS, VOR, DME, NDB, marcadores), relevo, mar e variação magnética (`Painel.navdb`). Terminais SP/RJ montadas à mão (AISWEB) têm prioridade; ILS das capitais (AISWEB) sobre as pistas da base gerada; o resto vem de `js/navdb-brasil.js`; fixos e aerovias de `js/navdb-rotas.js` (`trechoAerovia`). Fontes no cabeçalho; não usar para navegação real.
 - `js/navdb-brasil.js` – GERADO por `ferramentas/gerar-navdb.py` (OurAirports, relevo ETOPO1 em grade de 0,1°, declinação WMM2025 em grade de 1°; `ferramentas/wmm.py`). Não editar à mão: regerar.
 - `js/navdb-rotas.js` – GERADO por `ferramentas/baixar-rotas.py` (fixos e aerovias superiores/inferiores do WFS público do DECEA, GeoAISWEB). Não editar à mão: regerar.
