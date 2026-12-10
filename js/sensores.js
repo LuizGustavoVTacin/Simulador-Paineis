@@ -43,6 +43,16 @@
     { k: 'barraCc1', grupo: 'Elétrica', nome: 'Barra CC 1 (curto)' },
     { k: 'barraCc2', grupo: 'Elétrica', nome: 'Barra CC 2 (curto)' },
     { k: 'barraEss', grupo: 'Elétrica', nome: 'Barra essencial (curto)' },
+    { k: 'busADC1-TELAS', grupo: 'Barramentos de dados', nome: 'ADC 1 → telas' },
+    { k: 'busADC2-TELAS', grupo: 'Barramentos de dados', nome: 'ADC 2 → telas' },
+    { k: 'busAHRS1-TELAS', grupo: 'Barramentos de dados', nome: 'AHRS 1 → telas' },
+    { k: 'busAHRS2-TELAS', grupo: 'Barramentos de dados', nome: 'AHRS 2 → telas' },
+    { k: 'busNAV1-TELAS', grupo: 'Barramentos de dados', nome: 'NAV 1 → telas' },
+    { k: 'busNAV2-TELAS', grupo: 'Barramentos de dados', nome: 'NAV 2 → telas' },
+    { k: 'busGPS-FMS', grupo: 'Barramentos de dados', nome: 'GPS → FMS' },
+    { k: 'busIRS-FMS', grupo: 'Barramentos de dados', nome: 'IRS → FMS' },
+    { k: 'busFMS1-FGC', grupo: 'Barramentos de dados', nome: 'FMS 1 → piloto automático' },
+    { k: 'busFMS2-FGC', grupo: 'Barramentos de dados', nome: 'FMS 2 → piloto automático' },
     { k: 'vazamento', grupo: 'Motores', nome: 'Vazamento de combustível (tanque esquerdo)' },
     { k: 'motor1', grupo: 'Motores', nome: 'Motor 1 apagado' },
     { k: 'motor2', grupo: 'Motores', nome: 'Motor 2 apagado' },
@@ -117,6 +127,7 @@
   }
 
   // ---------- IRS ----------
+  const lk = (s, id) => !Painel.dados || Painel.dados.intacta(s, id); // barramento de dados (dados.js)
   const pw = (s, id) => !Painel.energia || Painel.energia.alimentado(s, id); // componente alimentado (energia.js)
   function irs(s, I, dt) {
     const parado = noSolo(s) && s.gs < 1;
@@ -263,17 +274,18 @@
     const S = s.sens, I = S.irs;
     const inib = navFms(s).inib;
     const fontes = [
-      { nome: 'GPS', ok: S.gps.valid && !inib.GPS, anp: S.gps.anp, err: S.gps.err },
+      { nome: 'GPS', ok: S.gps.valid && !inib.GPS && lk(s, 'GPS-FMS'), anp: S.gps.anp, err: S.gps.err },
       { nome: 'DME/DME', ok: S.dmedme.valid && !inib.DMEDME, anp: S.dmedme.anp, err: S.dmedme.err },
       { nome: 'VOR/DME', ok: S.vordme.valid && !inib.VORDME, anp: S.vordme.anp, err: S.vordme.err },
     ].filter(f => f.ok).sort((a, b) => a.anp - b.anp);
-    const irsErr = I.valid ? { ...I.err } : null;
+    const irsOk = I.valid && lk(s, 'IRS-FMS'); // o FMS só usa o IRS se o dado chegar
+    const irsErr = irsOk ? { ...I.err } : null;
     if (fontes.length) {
       // Atualização: a posição converge para a da melhor fonte (filtro de poucos segundos, sem saltos).
       const f = fontes[0], a = Math.min(1, dt / 5);
       F.err.e += (f.err.e - F.err.e) * a; F.err.n += (f.err.n - F.err.n) * a;
-      F.anp = f.anp; F.fonte = f.nome + (I.valid ? ' + IRS' : '');
-    } else if (I.valid && F.irsAnt) {
+      F.anp = f.anp; F.fonte = f.nome + (irsOk ? ' + IRS' : '');
+    } else if (irsOk && F.irsAnt) {
       // Só IRS: a posição segue o inercial desde a última atualização (herda a deriva dele).
       F.err.e += irsErr.e - F.irsAnt.e; F.err.n += irsErr.n - F.irsAnt.n;
       F.anp += K.IRS_ANP_H / 3600 * dt; F.fonte = 'IRS';
@@ -326,8 +338,9 @@
     if (p) ias = p.ias + (s.altitude - p.alt) * 0.015;
     if (e) ias += (e.alt - s.altitude) * 0.01;
     // Computador em pane ou sem energia: sem dados (bandeiras IAS/ALT nos instrumentos que o usam).
-    const ok = !f['adc' + n] && pw(s, 'ADC' + n);
-    return { ok, ias: Math.max(0, ias), alt: (e ? e.alt : s.altitude) + ((s.sel.std ? 1013 : s.sel.qnh) - s.env.qnh) * 27, vs: e ? 0 : s.vs };
+    // bite: o computador em si (teste da manutenção); ok: o dado chega às telas.
+    const bite = !f['adc' + n] && pw(s, 'ADC' + n), ok = bite && lk(s, 'ADC' + n + '-TELAS');
+    return { ok, bite, ias: Math.max(0, ias), alt: (e ? e.alt : s.altitude) + ((s.sel.std ? 1013 : s.sel.qnh) - s.env.qnh) * 27, vs: e ? 0 : s.vs };
   }
   function indicados(s) {
     const f = s.falhas, I = s.ind;
@@ -336,7 +349,7 @@
     if (d.ok) { I.ias = d.ias; s.altInd = d.alt; I.vs = d.vs; } // sem dados: os valores ficam congelados (e com bandeira)
     // AHRS 1 (com magnetômetro, modos e erro) ou AHRS 2 (reversão simples: escravizado, sem erro acumulado).
     const A = s.sens.ahrs, ok2 = !f.ahrs2 && pw(s, 'AHRS2'), usa2 = s.sel.ahrs === 2;
-    I.attOk = I.hdgOk = usa2 ? ok2 : A.ok;
+    I.attOk = I.hdgOk = usa2 ? ok2 && lk(s, 'AHRS2-TELAS') : A.ok && lk(s, 'AHRS1-TELAS');
     I.pitch = s.pitch; I.roll = s.roll;
     I.hdg = mod(s.heading + (usa2 ? 0 : A.erro), 360);
     // Comparadores (só com os dois lados funcionando).
