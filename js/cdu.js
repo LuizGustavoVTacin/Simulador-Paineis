@@ -369,6 +369,8 @@
   const FN = Painel.fmsNav;
   const coordCurta = p => p ? coord(p.lat, 'NS').replace('°', '') + coord(p.lon, 'EW').replace('°', '') : '-----';
   const posFonte = e => e && e.valid ? { lat: s.lat + e.err.n / 60, lon: s.lon + e.err.e / 60 / Math.max(0.2, Math.cos(s.lat * Math.PI / 180)) } : null;
+  // Por que o DME/DME está inválido, em poucas letras (a linha do CDU é curta).
+  const motivoCurto = m => !m ? '' : /nenhuma/.test(m) ? '0 EST' : /só 1/.test(m) ? '1 EST' : /alinhadas/.test(m) ? 'GEOM' : '';
   function paginaPOSREF() {
     const S = s.sens, Fu = S.fusao, N = FN.nav(f());
     C.sub = Math.min(C.sub, 1);
@@ -379,7 +381,7 @@
       return [titulo('POS REF', '1/2'),
         L(lr(' POS FMS ' + Fu.fonte, 'RNP/ANP '), 's'),
         lrc(' ' + coordCurta(pf()), `${nf(Fu.rnp, Fu.rnp < 1 ? 2 : 1)}/${nf(Fu.anp, 2)} `, null, Fu.unable ? 'm' : (N.rnp != null ? null : 's')),
-        ...linha('GPS', 'GPS', S.gps), ...linha('DME/DME', 'DMEDME', S.dmedme, S.dmedme.valid ? S.dmedme.par.join('/') : ''),
+        ...linha('GPS', 'GPS', S.gps), ...linha('DME/DME', 'DMEDME', S.dmedme, S.dmedme.valid ? S.dmedme.par.join('/') : motivoCurto(S.dmedme.motivo)),
         ...linha('VOR/DME', 'VORDME', S.vordme, S.vordme.valid ? S.vordme.id : ''),
         L(lr('', 'RNP: DIGITE 0.3 '), 's'), L(lr('', 'POS REF 2> '), 'c')];
     }

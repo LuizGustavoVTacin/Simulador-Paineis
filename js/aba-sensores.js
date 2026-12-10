@@ -90,6 +90,16 @@
 
   // ---------- Atualização ----------
   const chips = [...document.querySelectorAll('.fus-row [data-f]')];
+  // GPS, DME/DME e VOR/DME: clicar inibe/habilita a fonte no FMS (o mesmo que <INIBIR no POS REF do CDU).
+  const CHAVE = { GPS: 'GPS', 'DME/DME': 'DMEDME', 'VOR/DME': 'VORDME' };
+  chips.forEach(c => {
+    if (!CHAVE[c.dataset.f]) return;
+    c.classList.add('inib-btn'); c.setAttribute('role', 'button'); c.tabIndex = 0;
+    c.title = 'Clique para inibir ou habilitar esta fonte no FMS (o mesmo que INIBIR no POS REF do CDU)';
+    const ir = () => { Painel.fmsNav.inibir(s0().fms, CHAVE[c.dataset.f]); desenhar(); };
+    c.addEventListener('click', ir);
+    c.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); ir(); } });
+  });
   function desenhar() {
     const s = s0(), S = s.sens, G = S.gps, I = S.irs, A = S.ahrs, F = S.fusao;
     // GPS
@@ -152,10 +162,12 @@
       'VOR/DME': [V.valid, F.fonte.startsWith('VOR/DME') ? 'primário' : V.valid ? 'reserva' : 'indisponível'],
       AHRS: [A.ok, A.ok ? 'atitude/rumo' : 'falha'],
     };
+    const inib = (s.fms.nav && s.fms.nav.inib) || {};
     chips.forEach(c => {
       const p = papel[c.dataset.f]; if (!p) return;
+      if (CHAVE[c.dataset.f] && inib[CHAVE[c.dataset.f]]) p[1] = 'INIBIDO';
       const usado = c.dataset.f === 'AHRS' ? A.ok : F.fonte.split(' + ').includes(c.dataset.f);
-      setCls(c, 'use', usado); setCls(c, 'ok', p[0] && !usado); setCls(c, 'perdido', !p[0] && /perdido|falha/.test(p[1]));
+      setCls(c, 'use', usado); setCls(c, 'ok', p[0] && !usado); setCls(c, 'perdido', !p[0] && /perdido|falha/.test(p[1])); setCls(c, 'inibido', p[1] === 'INIBIDO');
       setText(c.querySelector('i'), p[1]);
     });
     const nomes = { ROTA: 'EM ROTA', TERM: 'TERMINAL', APCH: 'APROXIMAÇÃO', PILOTO: 'DO PILOTO' };
