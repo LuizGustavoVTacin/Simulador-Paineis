@@ -111,8 +111,13 @@
         const vbugs = ['1', 'R', '2'].map(r => { const g = el('g', { class: 'vbug' }, svg); el('path', { d: 'M100 12 L97 5 L103 5 Z' }, g); txt(g, 100, 21, r, 6); return g; });
         const mw = win(svg, 80, 120, 40, 17, 12);
         txt(svg, 100, 145, 'MACH', 7, 'unit');
+        // Bandeira IAS: o ADC escolhido não tem dados (use o velocímetro de reserva).
+        const iasF = el('g', {}, svg);
+        el('rect', { x: 50, y: 60, width: 26, height: 12, rx: 1.5, class: 'flag' }, iasF);
+        txt(iasF, 63, 66.5, 'IAS', 8, 'flag-t');
         let vmo;
         return (s, dt) => {
+          show(iasF, !!(s.ind && s.ind.adcOk === false));
           vmo = smooth(vmo, Painel.sim.vmoAt(s.altitude), dt, 2);
           setRot(bp, map(vmo));
           setRot(bugs[0], map(s.sel.vref)); setRot(bugs[1], map(s.sel.ias));
@@ -211,9 +216,13 @@
     if (!opt.small) txt(svg, 100, 150, 'ALT  FT', 7, 'unit');
     const n = needle(svg, 'long');
     hub(svg);
+    // Bandeira ALT (só o principal, que é servo: depende do ADC escolhido).
+    let altF = null;
+    if (!stby) { altF = el('g', {}, svg); el('rect', { x: 124, y: 36, width: 26, height: 12, rx: 1.5, class: 'flag' }, altF); txt(altF, 137, 42.5, 'ALT', 8, 'flag-t'); }
     let cur;
     return {
       update(s, dt) {
+        if (altF) show(altF, !!(s.ind && s.ind.adcOk === false));
         cur = smooth(cur, stby ? s.altIndStby : s.altInd, dt, 6);
         setRot(n, mod(cur, 1000) / 1000 * 360);
         const v = Math.round(Math.abs(cur) / 20) * 20, neg = cur < -10;

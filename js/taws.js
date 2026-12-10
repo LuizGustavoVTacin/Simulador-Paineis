@@ -63,7 +63,7 @@
     if (T.teste > 0) { T.teste = Math.max(0, T.teste - dt); T.msg = T.teste > P.TESTE_S / 2 ? 'TERRAIN PULL UP' : 'CAUTION TERRAIN'; T.nivel = T.teste > P.TESTE_S / 2 ? 'w' : 'c'; return; }
     if (T.t < 0.25) return; // 4 vezes por segundo
     T.t = 0;
-    if (Painel.energia && !Painel.energia.ok(s)) { [T.msg, T.nivel, T.flta] = ['', '', null]; return; }
+    if (Painel.energia && !Painel.energia.alimentado(s, 'TAWS')) { [T.msg, T.nivel, T.flta] = ['', '', null]; return; }
     T.flta = noAr(s) && !T.inib && !(s.falhas && s.falhas.taws) ? flta(s) : null;
     const g = s.falhas && s.falhas.taws ? null : gpws(s);
     if (T.flta && T.flta.t <= P.AVISO_S) [T.msg, T.nivel] = ['TERRAIN PULL UP', 'w'];

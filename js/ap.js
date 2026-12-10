@@ -84,7 +84,8 @@
   const inclinarPara = (s, alvo) => clamp(angDiff(rumoInd(s), alvo) * 2, -LIM.BANK, LIM.BANK);
   const inclinarTrajetoria = (s, alvo) => clamp(angDiff(trajMag(s), alvo) * 2, -LIM.BANK, LIM.BANK);
   const iasInd = s => s.ind ? s.ind.ias : s.ias;
-  const atitudeOk = s => !s.ind || s.ind.attOk;
+  // O AP e o FD precisam de atitude, de dados do ar e do próprio computador (FGC) alimentado.
+  const atitudeOk = s => (!s.ind || (s.ind.attOk && s.ind.adcOk !== false)) && !(Painel.energia && !Painel.energia.alimentado(s, 'FGC'));
 
   // Arfagem para obter uma razão vertical: ângulo de trajetória necessário + ângulo de ataque atual.
   function arfagemPara(s, vs) {

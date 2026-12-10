@@ -30,8 +30,19 @@
     { k: 'mag', grupo: 'Atitude e dados do ar', nome: 'Magnetômetro (rumo deixa de ser corrigido)' },
     { k: 'pitot', grupo: 'Atitude e dados do ar', nome: 'Pitot 1 obstruído (gelo) — ADC 1' },
     { k: 'estatica', grupo: 'Atitude e dados do ar', nome: 'Tomada estática 1 obstruída — ADC 1' },
+    { k: 'adc1', grupo: 'Atitude e dados do ar', nome: 'ADC 1 (computador)' },
+    { k: 'adc2', grupo: 'Atitude e dados do ar', nome: 'ADC 2 (computador)' },
     { k: 'pitot2', grupo: 'Atitude e dados do ar', nome: 'Pitot 2 obstruído (gelo) — ADC 2' },
     { k: 'estatica2', grupo: 'Atitude e dados do ar', nome: 'Tomada estática 2 obstruída — ADC 2' },
+    { k: 'ger1', grupo: 'Elétrica', nome: 'Gerador 1' },
+    { k: 'ger2', grupo: 'Elétrica', nome: 'Gerador 2' },
+    { k: 'tru1', grupo: 'Elétrica', nome: 'Retificador 1 (TRU)' },
+    { k: 'tru2', grupo: 'Elétrica', nome: 'Retificador 2 (TRU)' },
+    { k: 'barraCa1', grupo: 'Elétrica', nome: 'Barra CA 1 (curto)' },
+    { k: 'barraCa2', grupo: 'Elétrica', nome: 'Barra CA 2 (curto)' },
+    { k: 'barraCc1', grupo: 'Elétrica', nome: 'Barra CC 1 (curto)' },
+    { k: 'barraCc2', grupo: 'Elétrica', nome: 'Barra CC 2 (curto)' },
+    { k: 'barraEss', grupo: 'Elétrica', nome: 'Barra essencial (curto)' },
     { k: 'vazamento', grupo: 'Motores', nome: 'Vazamento de combustível (tanque esquerdo)' },
     { k: 'motor1', grupo: 'Motores', nome: 'Motor 1 apagado' },
     { k: 'motor2', grupo: 'Motores', nome: 'Motor 2 apagado' },
@@ -88,7 +99,7 @@
 
   // ---------- GPS ----------
   function gps(s, G, dt, t) {
-    const falha = !!s.falhas.gps || semEnergia(s);
+    const falha = !!s.falhas.gps || !pw(s, 'GPS');
     G.sats = SATS.map(x => {
       const el = 90 * Math.sin(x.fase + 2 * Math.PI * t / PERIODO);
       return { prn: x.prn, az: mod(x.az0 + 360 * t / PERIODO / 2, 360), el, usado: !falha && el > 5 };
@@ -106,11 +117,11 @@
   }
 
   // ---------- IRS ----------
-  const semEnergia = s => !!(Painel.energia && !Painel.energia.ok(s));
+  const pw = (s, id) => !Painel.energia || Painel.energia.alimentado(s, id); // componente alimentado (energia.js)
   function irs(s, I, dt) {
     const parado = noSolo(s) && s.gs < 1;
     if (s.falhas.irs) { I.estado = 'FAULT'; I.valid = false; return; }
-    if (I.knob === 'OFF' || semEnergia(s)) { Object.assign(I, { estado: 'OFF', alinh: 0, tNav: 0, valid: false, posOk: false, err0: vet(), pendente: null }); return; }
+    if (I.knob === 'OFF' || !pw(s, 'IRS')) { Object.assign(I, { estado: 'OFF', alinh: 0, tNav: 0, valid: false, posOk: false, err0: vet(), pendente: null }); return; }
     if (I.knob === 'ATT') { I.estado = 'ATT'; I.valid = false; return; } // reversão: só atitude, sem posição
     if (I.alinh < 1 || !I.posOk) {
       // Alinhamento: precisa ficar parado no solo; mexeu, recomeça. No ar não há como alinhar.
@@ -154,7 +165,7 @@
 
   // ---------- AHRS ----------
   function ahrs(s, A, dt) {
-    A.ok = !s.falhas.ahrs && !semEnergia(s);
+    A.ok = !s.falhas.ahrs && pw(s, 'AHRS1');
     A.magOk = !s.falhas.mag;
     if (!A.ok) return;
     if (A.modo === 'ESCRAV' && A.magOk) {
@@ -314,22 +325,24 @@
     let ias = s.ias;
     if (p) ias = p.ias + (s.altitude - p.alt) * 0.015;
     if (e) ias += (e.alt - s.altitude) * 0.01;
-    return { ias: Math.max(0, ias), alt: (e ? e.alt : s.altitude) + ((s.sel.std ? 1013 : s.sel.qnh) - s.env.qnh) * 27, vs: e ? 0 : s.vs };
+    // Computador em pane ou sem energia: sem dados (bandeiras IAS/ALT nos instrumentos que o usam).
+    const ok = !f['adc' + n] && pw(s, 'ADC' + n);
+    return { ok, ias: Math.max(0, ias), alt: (e ? e.alt : s.altitude) + ((s.sel.std ? 1013 : s.sel.qnh) - s.env.qnh) * 27, vs: e ? 0 : s.vs };
   }
   function indicados(s) {
     const f = s.falhas, I = s.ind;
     const a = [adc(s, 1), adc(s, 2)], d = a[s.sel.adc === 2 ? 1 : 0];
-    I.adc = a;
-    I.ias = d.ias; s.altInd = d.alt; I.vs = d.vs;
+    I.adc = a; I.adcOk = d.ok;
+    if (d.ok) { I.ias = d.ias; s.altInd = d.alt; I.vs = d.vs; } // sem dados: os valores ficam congelados (e com bandeira)
     // AHRS 1 (com magnetômetro, modos e erro) ou AHRS 2 (reversão simples: escravizado, sem erro acumulado).
-    const A = s.sens.ahrs, ok2 = !f.ahrs2, usa2 = s.sel.ahrs === 2;
-    I.attOk = I.hdgOk = (usa2 ? ok2 : A.ok) && !semEnergia(s);
+    const A = s.sens.ahrs, ok2 = !f.ahrs2 && pw(s, 'AHRS2'), usa2 = s.sel.ahrs === 2;
+    I.attOk = I.hdgOk = usa2 ? ok2 : A.ok;
     I.pitch = s.pitch; I.roll = s.roll;
     I.hdg = mod(s.heading + (usa2 ? 0 : A.erro), 360);
     // Comparadores (só com os dois lados funcionando).
     I.cmp = {
-      ias: Math.abs(a[0].ias - a[1].ias) > 10 && s.ias > 60,
-      alt: Math.abs(a[0].alt - a[1].alt) > 200,
+      ias: a[0].ok && a[1].ok && Math.abs(a[0].ias - a[1].ias) > 10 && s.ias > 60,
+      alt: a[0].ok && a[1].ok && Math.abs(a[0].alt - a[1].alt) > 200,
       hdg: A.ok && ok2 && Math.abs(mod(A.erro + 180, 360) - 180) > 6,
     };
   }

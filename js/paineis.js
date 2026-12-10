@@ -58,8 +58,8 @@
     poleo1: ['a', s => s.eng[0].oilP < 15],
     poleo2: ['a', s => s.eng[1].oilP < 15],
     comb: ['a', s => s.warn.lowFuel],
-    ger1: ['a', s => !s.eng[0].running],
-    ger2: ['a', s => !s.eng[1].running],
+    ger1: ['a', s => Painel.energia ? !Painel.energia.calcular(s).ger[0] : !s.eng[0].running],
+    ger2: ['a', s => Painel.energia ? !Painel.energia.calcular(s).ger[1] : !s.eng[1].running],
     hid: ['a', s => !s.eng[0].running && !s.eng[1].running],
     altcab: ['a', () => false],
   };

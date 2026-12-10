@@ -5,6 +5,10 @@
 // errado. O comparador só avisa que os dois ADC discordam (IAS/ALT DIFERENTE); a reserva ajuda a decidir qual usar.
 (function () {
   const noAr = s => s.altitude > s.env.terrain + 50;
+  const pw = (s, id) => !Painel.energia || Painel.energia.alimentado(s, id);
+  // Fontes e barras do sistema elétrico (energia.js); sem ele, tudo normal.
+  const NORMAL = { ger: [true, true], ca: [true, true], tru: [true, true], cc: [true, true], soBateria: false };
+  const el = s => Painel.energia ? Painel.energia.calcular(s) : NORMAL;
 
   const REGRAS = [
     // ----- Alertas (vermelho) -----
@@ -20,25 +24,39 @@
     ['motor2', 'c', 'MOTOR 2 PARADO', s => noAr(s) && !s.eng[1].running],
     ['poleo1', 'c', 'PRESSÃO ÓLEO 1', s => s.eng[0].oilP < 15],
     ['poleo2', 'c', 'PRESSÃO ÓLEO 2', s => s.eng[1].oilP < 15],
-    ['ger1', 'c', 'GERADOR 1', s => !s.eng[0].running],
-    ['ger2', 'c', 'GERADOR 2', s => !s.eng[1].running],
+    ['ger1', 'c', 'GERADOR 1', s => !el(s).ger[0]],
+    ['ger2', 'c', 'GERADOR 2', s => !el(s).ger[1]],
+    ['ca1', 'c', 'BARRA CA 1 SEM ENERGIA', s => !el(s).ca[0]],
+    ['ca2', 'c', 'BARRA CA 2 SEM ENERGIA', s => !el(s).ca[1]],
+    ['tru1', 'c', 'RETIF. 1 FALHA', s => el(s).ca[0] && !el(s).tru[0]],
+    ['tru2', 'c', 'RETIF. 2 FALHA', s => el(s).ca[1] && !el(s).tru[1]],
+    ['cc1', 'c', 'BARRA CC 1 SEM ENERGIA', s => !el(s).cc[0]],
+    ['cc2', 'c', 'BARRA CC 2 SEM ENERGIA', s => !el(s).cc[1]],
+    ['soBat', 'c', 'SÓ BATERIA', s => el(s).soBateria],
     ['hid1', 'c', 'HIDR 1 PRESSÃO BAIXA', s => s.eng[0].n2 < 45],
     ['hid2', 'c', 'HIDR 2 PRESSÃO BAIXA', s => s.eng[1].n2 < 45],
     ['comb', 'c', 'COMBUSTÍVEL BAIXO', s => s.warn.lowFuel],
-    ['ahrs', 'c', 'AHRS 1 FALHA', s => !!s.falhas.ahrs],
-    ['ahrs2', 'c', 'AHRS 2 FALHA', s => !!s.falhas.ahrs2],
+    ['ahrs', 'c', 'AHRS 1 FALHA', s => !!s.falhas.ahrs || !pw(s, 'AHRS1')],
+    ['ahrs2', 'c', 'AHRS 2 FALHA', s => !!s.falhas.ahrs2 || !pw(s, 'AHRS2')],
+    ['adc1f', 'c', 'ADC 1 FALHA', s => !!(s.ind && s.ind.adc && !s.ind.adc[0].ok)],
+    ['adc2f', 'c', 'ADC 2 FALHA', s => !!(s.ind && s.ind.adc && !s.ind.adc[1].ok)],
+    ['fms1f', 'c', 'FMS 1 FALHA', s => !!(Painel.fmsSis && Painel.fmsSis.falhou(s, 1))],
+    ['fms2f', 'c', 'FMS 2 FALHA', s => !!(Painel.fmsSis && Painel.fmsSis.falhou(s, 2))],
+    ['fgc', 'c', 'AP FALHA', s => !pw(s, 'FGC')],
+    ['xpdr', 'c', 'TRANSPONDER FALHA', s => !pw(s, 'XPDR')],
+    ['dl', 'a', 'DATALINK FALHA', s => !!s.falhas.datalink || !pw(s, 'DATALINK')],
     ['cmpIas', 'c', 'IAS DIFERENTE', s => !!(s.ind && s.ind.cmp && s.ind.cmp.ias)],
     ['cmpAlt', 'c', 'ALT DIFERENTE', s => !!(s.ind && s.ind.cmp && s.ind.cmp.alt)],
     ['cmpHdg', 'c', 'HDG DIFERENTE', s => !!(s.ind && s.ind.cmp && s.ind.cmp.hdg)],
     ['mag', 'c', 'AHRS 1 SEM MAGNETÔMETRO', s => !!s.falhas.mag && !s.falhas.ahrs],
-    ['irs', 'c', 'IRS FALHA', s => s.sens && (s.sens.irs.estado === 'FAULT' || (noAr(s) && s.sens.irs.estado === 'SEM ALINH.'))],
+    ['irs', 'c', 'IRS FALHA', s => s.sens && (!pw(s, 'IRS') || s.sens.irs.estado === 'FAULT' || (noAr(s) && s.sens.irs.estado === 'SEM ALINH.'))],
     ['gps', 'c', 'GPS SEM POSIÇÃO', s => s.sens && !s.sens.gps.valid],
     ['raim', 'c', 'GPS SEM INTEGRIDADE', s => s.sens && s.sens.gps.valid && !s.sens.gps.raim],
     ['rnp', 'c', 'UNABLE RNP', s => s.sens && s.sens.fusao.unable],
-    ['nav1', 'c', 'NAV 1 FALHA', s => !!s.falhas.nav1],
-    ['nav2', 'c', 'NAV 2 FALHA', s => !!s.falhas.nav2],
-    ['adf', 'c', 'ADF FALHA', s => !!s.falhas.adf],
-    ['taws', 'c', 'TAWS FALHA', s => !!s.falhas.taws],
+    ['nav1', 'c', 'NAV 1 FALHA', s => !!s.falhas.nav1 || !pw(s, 'NAV1')],
+    ['nav2', 'c', 'NAV 2 FALHA', s => !!s.falhas.nav2 || !pw(s, 'NAV2')],
+    ['adf', 'c', 'ADF FALHA', s => !!s.falhas.adf || !pw(s, 'ADF')],
+    ['taws', 'c', 'TAWS FALHA', s => !!s.falhas.taws || !pw(s, 'TAWS')],
     ['tcasTa', 'c', 'TRÁFEGO', s => !!(s.tcas && s.tcas.ta && !s.tcas.ra)],
     // ----- Avisos (branco) -----
     ['corte1', 'a', 'CORTE COMBUSTÍVEL 1', s => s.motorCtl[0].corte || s.motorCtl[0].punho],
