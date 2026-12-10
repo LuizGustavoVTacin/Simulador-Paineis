@@ -323,12 +323,16 @@
   }).join('');
   caixa.addEventListener('change', ev => {
     const e = ev.target.closest('[data-falha]'); if (!e) return;
+    if (Painel.casos && Painel.casos.ativo(s)) return; // caso de diagnóstico: falhas ocultas
     if (e.checked) s.falhas[e.dataset.falha] = true; else delete s.falhas[e.dataset.falha];
   });
-  $('f-limpar').addEventListener('click', () => { s.falhas = {}; });
+  $('f-limpar').addEventListener('click', () => { if (!(Painel.casos && Painel.casos.ativo(s))) s.falhas = {}; });
   function sincronizarFalhas() {
+    const oculto = !!(Painel.casos && Painel.casos.ativo(s));
+    caixa.classList.toggle('oculto', oculto);
     caixa.querySelectorAll('[data-falha]').forEach(e => {
-      const on = !!s.falhas[e.dataset.falha];
+      const on = !oculto && !!s.falhas[e.dataset.falha];
+      if (e.disabled !== oculto) e.disabled = oculto;
       if (e.checked !== on) e.checked = on;
       setCls(e.parentNode, 'on', on);
     });

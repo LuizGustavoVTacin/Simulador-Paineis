@@ -15,7 +15,14 @@
     AHRS1: ['ahrs', 'mag'], AHRS2: ['ahrs2'], ADC1: ['adc1'], ADC2: ['adc2'], NAV1: ['nav1'], NAV2: ['nav2'], ADF: ['adf'],
     FMS1: ['fms1'], FMS2: ['fms2'], IRS: ['irs', 'irsDeriva'], GPS: [], TAWS: ['taws'], FGC: [], XPDR: [], DATALINK: [], TELAS: [],
   };
-  const NOME = id => (EN().LRU[id] || [0, id])[1];
+  // Fontes e barras do sistema elétrico: testáveis e substituíveis/reparáveis como os componentes.
+  const FONTES = {
+    GER1: ['ger1', 'Gerador 1'], GER2: ['ger2', 'Gerador 2'], TRU1: ['tru1', 'Retificador 1'], TRU2: ['tru2', 'Retificador 2'],
+    BARCA1: ['barraCa1', 'Barra CA 1'], BARCA2: ['barraCa2', 'Barra CA 2'], BARCC1: ['barraCc1', 'Barra CC 1'], BARCC2: ['barraCc2', 'Barra CC 2'],
+    BARESS: ['barraEss', 'Barra essencial'],
+  };
+  const ehBarra = id => id.startsWith('BAR');
+  const NOME = id => FONTES[id] ? FONTES[id][1] : (EN().LRU[id] || [0, id])[1];
 
   const novo = () => ({ log: [], acoes: [], vistos: {}, res: {}, ultimo: 0 });
   const M = s => s.manut || (s.manut = novo());
@@ -28,16 +35,21 @@
   // ---------- Teste (BITE) e troca de componentes ----------
   function testar(s, id) {
     let res;
-    if (!EN().alimentado(s, id)) res = 'SEM ENERGIA';
+    if (FONTES[id]) res = s.falhas[FONTES[id][0]] ? (ehBarra(id) ? 'CURTO' : 'FALHA INTERNA') : 'OK';
+    else if (!EN().alimentado(s, id)) res = 'SEM ENERGIA';
     else if ((INTERNAS[id] || []).some(k => s.falhas[k])) res = 'FALHA INTERNA';
     else res = 'OK';
     M(s).res[id] = res; acao(s, 'teste', id, res); anotar(s, `TESTE ${NOME(id)}: ${res}`);
     return res;
   }
+  // Trocar um componente (ou reparar uma barra). Um componente em curto leva o curto junto: o disjuntor dele volta a
+  // poder ser rearmado (continua aberto até alguém rearmar).
   function trocar(s, id) {
-    const tinha = (INTERNAS[id] || []).some(k => s.falhas[k]);
-    (INTERNAS[id] || []).forEach(k => delete s.falhas[k]);
-    delete M(s).res[id]; acao(s, 'troca', id, tinha ? 'defeituoso' : 'bom'); anotar(s, `TROCA ${NOME(id)}`);
+    const ks = FONTES[id] ? [FONTES[id][0]] : (INTERNAS[id] || []);
+    const tinha = ks.some(k => s.falhas[k]) || !!s.falhas['cb' + id];
+    ks.forEach(k => delete s.falhas[k]);
+    if (s.falhas['cb' + id]) { delete s.falhas['cb' + id]; EN().disjuntor(s, id, false); }
+    delete M(s).res[id]; acao(s, 'troca', id, tinha ? 'defeituoso' : 'bom'); anotar(s, `${ehBarra(id) ? 'REPARO' : 'TROCA'} ${NOME(id)}`);
     return tinha;
   }
   // ---------- Ligações de dados ----------
@@ -123,10 +135,15 @@
       const r = m.res['bus' + id] || '';
       return `<tr><td>${esc(d)}</td><td class="${cor(r)}">${r || '—'}</td><td><button data-mt="testeLig" data-id="${id}">TESTAR</button><button data-mt="reparo" data-id="${id}">REPARAR</button></td></tr>`;
     }).join('');
+    const fontes = Object.entries(FONTES).map(([id, [, nome]]) => {
+      const r = m.res[id] || '';
+      return `<tr><td>${esc(nome)}</td><td class="${cor(r)}">${r || '—'}</td><td><button data-mt="teste" data-id="${id}">TESTAR</button><button data-mt="troca" data-id="${id}">${ehBarra(id) ? 'REPARAR' : 'TROCAR'}</button></td></tr>`;
+    }).join('');
     const log = m.log.map(x => `<div><span>${x.t}</span> ${esc(x.txt)}</div>`).join('') || '<div class="vazio">sem registros</div>';
     const html = `<div class="mt-col"><h3>DISJUNTORES</h3><p class="mt-dica">Clique para puxar ou rearmar. Colar branco à mostra = aberto.</p>${barras}` +
       `<h3>REGISTRO DE FALHAS</h3><div class="mt-log">${log}</div></div>` +
       `<div class="mt-col"><h3>COMPONENTES</h3><table class="mt-t"><tr><th>Componente</th><th>Barra</th><th>Energia</th><th>Teste</th><th></th></tr>${lrus}</table>` +
+      `<h3>FONTES E BARRAS</h3><table class="mt-t"><tr><th>Item</th><th>Teste</th><th></th></tr>${fontes}</table>` +
       `<h3>LIGAÇÕES DE DADOS</h3><table class="mt-t"><tr><th>Ligação</th><th>Teste</th><th></th></tr>${ligs}</table></div>`;
     if (html !== htmlAnt) { raiz.innerHTML = html; htmlAnt = html; }
   }
@@ -140,5 +157,5 @@
     tR = 9;
   });
 
-  Painel.manut = { INTERNAS, M, novo, testar, trocar, testarLigacao, repararLigacao, disjuntor, sintomas, update, render, anotar };
+  Painel.manut = { INTERNAS, FONTES, NOME, M, novo, testar, trocar, testarLigacao, repararLigacao, disjuntor, sintomas, update, render, anotar };
 })();

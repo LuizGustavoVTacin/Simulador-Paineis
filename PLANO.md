@@ -276,7 +276,7 @@ depois do FMS e da operação.
 | F4 Navegação e combustível | Seleção/inibição de sensores, sintonia automática, RNP do piloto, atualização de posição, FIX INFO, offset, monitoramento de combustível, alternado, motor inoperante | ✅ concluída |
 | F5 Integração | Dois CDUs, FMS duplo, datalink conceitual (rota e ventos), correção de temperatura fria | ✅ concluída |
 | Operação | Preparação da aviônica antes do voo; painel de controle das telas (EFIS), seletores de fonte (ADC/IRS/FMS 1-2, versão simples), TAWS; alerta → procedimento eletrônico | ✅ concluída |
-| Diagnóstico | Componentes, barramentos, barras/disjuntores, aba Manutenção, casos com avaliação | em andamento (D1–D3 ✅) |
+| Diagnóstico | Componentes, barramentos, barras/disjuntores, aba Manutenção, casos com avaliação | ✅ concluída (D1–D4) |
 
 Os números da aeronave (pesos, velocidades, teto) são fictícios e derivados do próprio modelo de voo (regra 1).
 
@@ -512,7 +512,7 @@ Com a O5, a etapa **Operação** está concluída. Próxima: **Diagnóstico**.
   sem dado, com o componente em si bom.
 - **D3 Aba Manutenção** (concluída) — painel de disjuntores, estado de cada componente (teste/BITE), registro de falhas com hora
   e código, sinóticos.
-- **D4 Casos com avaliação** — pane escondida; o aluno investiga pelos sintomas e pela manutenção e aponta a causa
+- **D4 Casos com avaliação** (concluída) — pane escondida; o aluno investiga pelos sintomas e pela manutenção e aponta a causa
   (componente, disjuntor, barra ou ligação); nota por acerto, passos e trocas desnecessárias.
 
 ### D1: arquitetura elétrica (concluída)
@@ -548,3 +548,15 @@ Com a O5, a etapa **Operação** está concluída. Próxima: **Diagnóstico**.
    DO ADC 2"), eventos elétricos e normalizações, sem dizer a causa.
 2. Toda ação fica em `s.manut.acoes` (teste, troca de peça boa/ruim, reparo, disjuntor) para a avaliação da D4.
 3. Ficha educativa de diagnóstico. Testes: 4 novos (202 no total). Conferido no navegador.
+
+### D4: casos com avaliação (concluída)
+
+1. `js/casos.js` (`Painel.casos`, `s.caso`): 7 casos (básico a avançado) no topo da aba Manutenção: pane interna do
+   ADC 2; ligação ADC 2 → telas (relato que induz à troca do ADC); disjuntor do GPS esquecido aberto; TAWS em curto
+   (disjuntor que dispara de novo); gerador 1; barra CC 2 (vários sistemas do lado 2 ao mesmo tempo); ligação
+   FMS 1 → piloto automático. O avião vai para o solo em Guarulhos, o quadro de falhas do instrutor fica oculto.
+2. Entrega: o aluno escolhe a causa raiz numa lista (componentes, disjuntores, ligações, fontes e barras). Nota 100,
+   −15 por troca/reparo desnecessário, −30 pela causa errada, −2 por teste além de 12; avião com sintoma = nota 0.
+3. A manutenção passou a testar e trocar/reparar geradores, retificadores e barras ("FONTES E BARRAS"); trocar um
+   componente em curto libera o rearme do disjuntor.
+4. Testes: 2 novos (cada caso tem sintoma e é resolvido com nota 100; troca no chute e causa errada). 204 no total.

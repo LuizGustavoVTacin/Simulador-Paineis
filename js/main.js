@@ -78,7 +78,8 @@
     Painel.abaSensores.update(dt);
     Painel.glass.update(s, dt, abaAtiva);
     Painel.ecl.render(s, dt);
-    Painel.manut.render(s, dt); // aba Manutenção // lista de verificação eletrônica (aba Motores e sistemas)
+    Painel.manut.render(s, dt); // aba Manutenção
+    Painel.casos.render(s, dt); // casos de diagnóstico // lista de verificação eletrônica (aba Motores e sistemas)
     Painel.educativo.update(dt);
     Painel.tutorial.update(dt);
     if (abaAtiva === 'instrutor') { tMapa += dt; if (tMapa > 0.1) { tMapa = 0; Painel.mapa.update(); } }
