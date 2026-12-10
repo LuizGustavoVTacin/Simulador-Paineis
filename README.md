@@ -12,7 +12,7 @@
 
 <p align="center">
   <b>HTML + CSS + JavaScript puro</b> · zero dependências · sem build · abre com dois cliques no <code>index.html</code><br>
-  Interface em português · 103 testes automatizados · base de navegação real (São Paulo – Rio)
+  Interface em português · 205 testes automatizados · base de navegação real do Brasil
 </p>
 
 > [!WARNING]
@@ -99,18 +99,36 @@ mesmo estado: dá para mudar o curso, o rumo ou o radar numa e ver o resultado n
 - Tempo real opcional: METAR e células de chuva estimadas pelo satélite GOES-19 (`python ferramentas/baixar-tempo.py`) — as células andam com o vento e se dissipam
 - Voo guiado (botão GUIADO ou tecla M): você escolhe rumo, altitude e velocidade, ou um aeroporto para pousar; o piloto automático decola, voa, intercepta a final (ILS ou rampa de 3°), arredonda, pousa e freia
 
-**FMS e piloto automático**
-- Plano de voo no CDU, MOD/EXEC, direto-para, sequenciamento automático de pontos
-- Modos laterais ROL, HDG, NAV, LNAV, LOC, BC · verticais PIT, ALT, VS, IAS, GS
-- Modos **armados** (brancos) e **capturados** (verdes), diretor de voo, amortecedor de guinada
+**FMS**
+- Inicialização: ciclos AIRAC, posição do IRS, PERF INIT (peso, reservas, cost index, nível), V1/VR/V2 e VREF
+- Rota com aerovias e fixos do DECEA, SID/STAR/aproximações de Guarulhos, Congonhas, Galeão, Santos Dumont e
+  Brasília (transcritas das cartas do AISWEB), descontinuidades, espera com as três entradas, aproximação perdida,
+  rotas da companhia e rota secundária
+- Navegação vertical (**VNAV**): T/C e T/D, restrições de altitude e velocidade, ventos de descida, RTA
+- Sensores (inibir, atualizar posição, RNP do piloto), sintonia automática, FIX INFO, offset lateral,
+  combustível calculado × totalizador, alternado e mais próximos, motor inoperante
+- Dois CDUs, FMS duplo com troca de fonte, datalink conceitual (rota e ventos), correção de temperatura fria
+
+**Piloto automático**
+- Modos laterais ROL, HDG, NAV, LNAV, LOC, BC · verticais PIT, ALT, VS, IAS, GS, VNAV
+- Modos **armados** (brancos) e **capturados** (verdes), diretor de voo, amortecedor de guinada, autoacelerador
 
   </td>
     <td width="50%" valign="top">
 
 **Sensores e falhas**
-- GPS com constelação e RAIM, IRS com alinhamento e deriva, AHRS, DME/DME, VOR/DME, TACAN
-- Fusão de sensores com **ANP × RNP** e alerta *UNABLE RNP*
-- 15 falhas: GPS, IRS, NAV/ADF, AHRS, magnetômetro, **pitot e estática obstruídos**, motor apagado, fogo
+- GPS com constelação e RAIM, IRS com alinhamento e deriva, AHRS 1/2, ADC 1/2, DME/DME, VOR/DME, TACAN
+- Fusão de sensores com **ANP × RNP** (prioridade GPS → DME/DME → VOR/DME) e alerta *UNABLE RNP*
+- Seletores de fonte ADC/AHRS/FMS com comparadores (IAS, ALT, HDG DIFERENTE)
+- 44 falhas: sensores, **pitot e estática obstruídos**, motores e fogo, sistema elétrico, disjuntores e
+  barramentos de dados
+
+**Sistemas e diagnóstico**
+- Sistema elétrico: geradores, barras CA/CC/essencial, bateria e um disjuntor por componente
+- Barramentos de dados conceituais (quem manda dados para quem)
+- **TAWS** (terreno à frente e modos do GPWS) e **lista de verificação eletrônica** ligada a 46 mensagens do CAS
+- Aba **Manutenção**: disjuntores, testes e troca de componentes, registro de falhas e **7 casos de diagnóstico
+  com nota**
 
 **Tempo e radar**
 - Vento em camadas, temperatura, células de chuva, litoral
@@ -159,9 +177,16 @@ HF, SATCOM, enlace de dados e o painel de áudio — ligue a escuta do NAV 1 par
 
 O radar meteorológico enxerga o tempo definido pelo instrutor a partir da posição real da aeronave, com uma vista
 lateral que mostra o feixe e a isoterma de 0 °C. Ao lado, cada sensor de navegação com seus números ao vivo e a
-fusão do FMS.
+fusão do FMS (clique em GPS, DME/DME ou VOR/DME para inibir a fonte).
 
 <p align="center"><img src="docs/img/radar-sensores.jpg" alt="Aba Radar e sensores" width="900"></p>
+
+### Manutenção
+
+Onde se investiga uma pane: o painel de disjuntores por barra, a tabela de componentes (energia, teste interno e
+troca), as fontes e barras, as ligações de dados (teste e reparo) e o registro de falhas com hora. No topo, os
+**casos de diagnóstico**: o avião vai para o solo com uma pane escondida e um relato da tripulação; o aluno
+investiga, conserta e aponta a causa raiz, e recebe uma nota (troca de peça boa e causa errada descontam).
 
 ---
 
@@ -177,29 +202,38 @@ fusão do FMS.
   <tr>
     <td valign="top">
 
-**Tutorial** — 9 atividades guiadas. Cada passo destaca o controle certo e **só avança quando você faz a ação**: a
+**Tutorial** — 18 atividades guiadas. Cada passo destaca o controle certo e **só avança quando você faz a ação**: a
 simulação confere o resultado no estado, não um clique na tela.
 
 1. Sintonizando a primeira frequência VHF
 2. Criando o primeiro plano de voo
-3. Ajustando o altímetro (QNH)
-4. Ligando o transponder e inserindo o código
-5. Sintonizando e identificando um ILS (Morse)
-6. Alinhando o sistema inercial
-7. Usando o tilt do radar meteorológico
-8. Armando uma aproximação no piloto automático
-9. Lendo o PFD da cabine glass
+3. Preparação da aviônica na cabine fria
+4. Inicializando o FMS antes do voo
+5. Saída, chegada e descontinuidade no FMS
+6. Descida com VNAV: T/D, vento e altitude do painel
+7. Vazamento de combustível e desvio pelo FMS
+8. Alerta de terreno (TAWS): manobra de escape
+9. Pitot congelado: comparador e troca do ADC
+10. Fogo no motor com a lista eletrônica
+11. Pane de um FMS: CDU 2 e troca da fonte
+12. Ajustando o altímetro (QNH)
+13. Ligando o transponder e inserindo o código
+14. Sintonizando e identificando um ILS (Morse)
+15. Alinhando o sistema inercial
+16. Usando o tilt do radar meteorológico
+17. Armando uma aproximação no piloto automático
+18. Lendo o PFD da cabine glass
 
   </td>
     <td valign="top">
 
-**Modo educativo avançado** — uma barra lateral com **57 fichas** técnicas ligadas aos elementos do painel:
+**Modo educativo avançado** — uma barra lateral com **65 fichas** técnicas ligadas aos elementos do painel:
 
 - 📡 **Sinais, frequências e números** de cada sistema
 - 🔁 O que ele **envia** e **recebe**
 - ⚙️ A **física** por trás do funcionamento
 - 📜 **História** e **limitações**
-- 🟢 Quadro **"Agora no simulador"** com valores ao vivo (42 fichas)
+- 🟢 Quadro **"Agora no simulador"** com valores ao vivo (49 fichas)
 - 📚 **Fontes públicas e gratuitas** (FAA, DECEA, OACI)
 
 Clique num instrumento para fixar a ficha; navegue pelos conceitos relacionados.
@@ -217,14 +251,18 @@ Clique num instrumento para fixar a ficha; navegue pelos conceitos relacionados.
 <p align="center"><img src="docs/img/instrutor.jpg" alt="Aba Instrutor com mapa, cenários e cenários salvos" width="900"></p>
 
 - **Mapa** com a aeronave, rota, estações, células de chuva e tráfego; clique para reposicionar
-- **Cenários prontos**: no solo em Guarulhos, subida, cruzeiro SP → Rio, ILS em Guarulhos e em Congonhas
+- **Cenários prontos**: no solo em Guarulhos, cabine fria (aviônica desligada), subida, cruzeiro SP → Rio, ILS em
+  Guarulhos e em Congonhas, cruzeiro de Brasília para Manaus
 - **Cenários salvos**: guarde a situação inteira (voo, rádios, FMS, piloto automático, sensores, tempo, falhas e
   tráfego) no navegador, ou **exporte/importe um arquivo `.json`** para repetir o exercício em outro computador
 - **Posicionar por estação** (radial e distância de um VOR/NDB)
 - **Sessão**: pausa e tempo acelerado (×0,5 a ×4), compensação automática
-- **Ambiente e tempo**: QNH real, quatro situações de tempo (calmo, bom tempo, trovoadas, frente fria)
+- **Ambiente e tempo**: QNH real, situações de tempo (calmo, bom tempo, trovoadas, frente fria), clima por região
+  e tempo real pelo METAR
+- **Carga e combustível**: ZFW real, abastecimento e a folha de carga para o aluno
 - **Tráfego**: nenhum, normal ou em conflito (para treinar o TCAS)
-- **Falhas** em grupos: navegação, atitude e dados do ar, motores
+- **Falhas** em grupos: navegação, atitude e dados do ar, motores, elétrica, barramentos de dados (ocultas durante
+  um caso de diagnóstico)
 
 ---
 
@@ -287,12 +325,22 @@ flowchart LR
 | `js/sim.js` | Estado da aeronave e modelo de voo simplificado |
 | `js/navdb.js` | Base de navegação, relevo e declinação magnética |
 | `js/nav.js` | Receptores VOR/ILS/DME/ADF e marcadores |
-| `js/fms.js` | Plano de voo, MOD/EXEC, direto-para, desvio lateral |
-| `js/ap.js` | Diretor de voo e piloto automático |
+| `js/navdb-brasil.js` · `js/navdb-rotas.js` | Bases geradas pelos scripts de `ferramentas/` (não editar à mão) |
+| `js/procedimentos.js` | SID, STAR e aproximações transcritas das cartas; rotas da companhia |
+| `js/fms.js` | Plano de voo, MOD/EXEC, direto-para, aerovias, procedimentos, espera, offset |
+| `js/fms-perf.js` | Inicialização, desempenho e mensagens do FMS |
+| `js/vnav.js` | Navegação vertical: perfil, T/C e T/D, restrições, RTA |
+| `js/fms-nav.js` | Sensores do FMS, sintonia automática, FIX INFO, combustível, alternado |
+| `js/fms-sis.js` | FMS duplo, datalink conceitual, correção de temperatura fria |
+| `js/ap.js` | Diretor de voo, piloto automático e autoacelerador |
+| `js/guiado.js` · `js/rastro.js` | Voo guiado (decolagem ao pouso) e rastro da trajetória |
 | `js/tempo.js` | Vento em camadas, ISA, células de chuva, litoral |
 | `js/sensores.js` | GPS, IRS, AHRS, DME/DME, VOR/DME, TACAN, fusão e falhas |
 | `js/trafego.js` | Tráfego simulado e TCAS |
-| `js/alertas.js` | Mensagens do CAS |
+| `js/alertas.js` · `js/ecl.js` | Mensagens do CAS e lista de verificação eletrônica |
+| `js/taws.js` | Alerta de terreno e modos do GPWS |
+| `js/energia.js` · `js/dados.js` | Sistema elétrico e barramentos de dados |
+| `js/manutencao.js` · `js/casos.js` | Aba Manutenção e casos de diagnóstico com nota |
 | `js/salvos.js` | Cenários salvos e arquivos `.json` |
 | `js/gauges.js` | Instrumentos analógicos em SVG |
 | `js/glass.js` | PFD, ND, EICAS, sinóticos e reserva integrada |
@@ -317,8 +365,9 @@ flowchart LR
 
 ## 🧪 Testes
 
-São 103 testes sem dependências, cobrindo modelo de voo, navegação, piloto automático, sensores, TCAS, alertas,
-cenários salvos e o percurso completo das atividades do tutorial.
+São 205 testes sem dependências, cobrindo modelo de voo, navegação, FMS (rota, procedimentos, VNAV, combustível,
+FMS duplo), piloto automático, sensores, TCAS, TAWS, alertas e lista eletrônica, sistema elétrico, barramentos,
+manutenção, casos de diagnóstico, cenários salvos e o percurso completo das atividades do tutorial.
 
 ```bash
 node testes/rodar-node.js
@@ -337,10 +386,13 @@ Conteúdo técnico baseado em publicações **públicas e gratuitas**:
 - FAA — *Pilot's Handbook of Aeronautical Knowledge*, *Instrument Flying Handbook*, *Advanced Avionics Handbook*,
   *Aeronautical Information Manual (AIM)*, *Introduction to TCAS II*
 - DECEA — [AISWEB](https://aisweb.decea.mil.br) e AIP Brasil
+- DECEA — fixos e aerovias pelo serviço WFS público do GeoAISWEB
 - [OurAirports](https://ourairports.com/data/) (domínio público) — aeroportos, pistas e auxílios
+- NOAA — relevo ETOPO1, modelo magnético mundial (WMM2025), METAR do Aviation Weather Center e satélite GOES-19
 - OACI — Manuais PBN (Doc 9613) e GOLD (Doc 10037), como referência
 
-A base de navegação é **simplificada** e pode estar desatualizada; cada item indica a sua fonte em `js/navdb.js`.
+A base de navegação é **simplificada** e pode estar desatualizada; as fontes estão no cabeçalho de `js/navdb.js` e de cada
+script em `ferramentas/`.
 
 ---
 

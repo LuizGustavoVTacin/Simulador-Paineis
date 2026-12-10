@@ -34,6 +34,10 @@ altitude, velocidade, atitude, motor etc. devem refletir de forma coerente nos i
 - `css/painel.css` – estilos do painel (extraídos do protótipo).
 - `js/svg.js` – utilitários SVG e matemáticos (`Painel.svg`, `Painel.util`).
 - `js/sim.js` – estado da aeronave, comandos e modelo de voo simplificado (`Painel.sim`).
+- `js/energia.js` – sistema elétrico: geradores, barras CA/CC/essencial, bateria, chaves e disjuntores; `alimentado(s, id)` diz se cada componente (LRU) tem energia (`Painel.energia`, em `state.energia` e `state.elet`).
+- `js/dados.js` – barramentos de dados conceituais (quem manda dados para quem); falha `bus<ID>` interrompe uma ligação (`Painel.dados`).
+- `js/manutencao.js` – aba Manutenção: disjuntores, teste/troca de componentes, teste/reparo de ligações e registro de falhas (`Painel.manut`, em `state.manut`).
+- `js/casos.js` – casos de diagnóstico com avaliação: pane escondida, relato da tripulação, entrega com a causa raiz e nota (`Painel.casos`, em `state.caso`).
 - `js/navdb.js` – base de navegação do Brasil (aeroportos, pistas, ILS, VOR, DME, NDB, marcadores), relevo, mar e variação magnética (`Painel.navdb`). Terminais SP/RJ montadas à mão (AISWEB) têm prioridade; ILS das capitais (AISWEB) sobre as pistas da base gerada; o resto vem de `js/navdb-brasil.js`; fixos e aerovias de `js/navdb-rotas.js` (`trechoAerovia`). Fontes no cabeçalho; não usar para navegação real.
 - `js/navdb-brasil.js` – GERADO por `ferramentas/gerar-navdb.py` (OurAirports, relevo ETOPO1 em grade de 0,1°, declinação WMM2025 em grade de 1°; `ferramentas/wmm.py`). Não editar à mão: regerar.
 - `js/navdb-rotas.js` – GERADO por `ferramentas/baixar-rotas.py` (fixos e aerovias superiores/inferiores do WFS público do DECEA, GeoAISWEB). Não editar à mão: regerar.
@@ -43,19 +47,24 @@ altitude, velocidade, atitude, motor etc. devem refletir de forma coerente nos i
 - `js/fms-perf.js` – inicialização e desempenho do FMS: ciclos AIRAC, PERF INIT, velocidades de decolagem/VREF, altitudes ótima/máxima, previsão de combustível e fila de mensagens (`Painel.fmsPerf`, em `state.fms.init` e `state.fms.msgs`). Números fictícios, tirados do modelo de voo.
 - `js/tempo.js` – tempo "verdade" do instrutor: modos manual, clima da região e real (METAR); vento em camadas, ISA, células de chuva (também estimadas do METAR), litoral e relevo em cache (`Painel.tempo`, em `state.tempo`).
 - `js/tempo-real.js` – GERADO por `ferramentas/baixar-tempo.py` (METAR do Aviation Weather Center e, opcionalmente, células do satélite GOES-19 por `ferramentas/goes.py`; ambos NOAA, domínio público). Rodar o script para atualizar. Só `goes.py` precisa de h5py e numpy (gratuitas, BSD); o simulador segue sem dependências.
-- `js/sensores.js` – GPS, IRS, AHRS, DME/DME, VOR/DME, TACAN, fusão/ANP×RNP, falhas e valores indicados (`Painel.sensores`; `state.sens`, `state.ind`, `state.posFms`, `state.falhas`).
+- `js/sensores.js` – GPS, IRS, AHRS, DME/DME, VOR/DME, TACAN, fusão/ANP×RNP, falhas e valores indicados; ADC 1/2 e AHRS 1/2 com seletores de fonte (`state.sel.adc`, `state.sel.ahrs`) e comparadores (`state.ind.cmp`) (`Painel.sensores`; `state.sens`, `state.ind`, `state.posFms`, `state.falhas`).
 - `js/ap.js` – diretor de voo, piloto automático e autoacelerador (A/T): modos laterais/verticais, armados/capturados (`Painel.ap`, em `state.ap`; barras em `state.fd`).
 - `js/guiado.js` – voo guiado: o usuário escolhe rumo, altitude e velocidade; AP + autoacelerador, decolagem, flaps/trem e perfil de velocidade automáticos; pouso guiado num aeroporto escolhido (ILS ou rampa de 3°, arredondamento, frenagem, arremetida) (`Painel.guiado`, em `state.guiado`).
 - `js/rastro.js` – rastro da trajetória voada desde a origem, em pontos mais densos nas curvas (`Painel.rastro`, em `state.rastro`); desenhado pelo mapa.
 - `js/trafego.js` – tráfego simulado e TCAS (TA/RA) em `state.tcas` (`Painel.trafego`).
 - `js/alertas.js` – mensagens do CAS a partir do estado; alimentam o EICAS e os alertas gerais (`Painel.alertas`).
+- `js/ecl.js` – lista de verificação eletrônica: procedimento por mensagem do CAS, itens conferidos pelo estado ou marcados pelo piloto; tela na aba Motores e sistemas (`Painel.ecl`, em `state.ecl`).
 - `js/salvos.js` – cenários salvos: capturar/restaurar o estado, armazenamento local e arquivo .json (`Painel.salvos`).
+- `js/vnav.js` – navegação vertical do FMS: perfil (T/C, T/D, descida de trás para a frente com ventos), restrições, velocidade-alvo, comando do modo VNAV do AP (`guiar`), RTA, relógio UTC da simulação e mensagens (`Painel.vnav`; entradas em `state.fms.init`).
+- `js/fms-nav.js` – navegação e combustível do FMS: inibir sensores/estações, RNP do piloto, atualização de posição, sintonia automática, FIX INFO, combustível calculado × totalizador, alternado e mais próximos, motor inoperante (`Painel.fmsNav`; `state.fms.nav`, `state.fms.comb`, `state.fms.altn`). O offset lateral fica em `fms.js` (`state.fms.offset`).
+- `js/fms-sis.js` – integração do FMS: FMS duplo (pane, fonte do AP), datalink conceitual da companhia (rota e ventos) e correção de temperatura fria (`Painel.fmsSis`; `state.fmsSis`, `state.fms.dl`).
+- `js/taws.js` – TAWS: alerta de terreno à frente (projeção sobre o relevo da base) e modos do GPWS pelo rádio-altímetro; voz pelo sintetizador do navegador (`Painel.taws`, em `state.taws`).
 - `js/cenarios.js` – cenários em posições reais (substitui `Painel.sim.PRESETS`).
 - `js/gauges.js` – instrumentos; cada um expõe `update(state, dt)` e lê apenas `state`.
 - `js/paineis.js` – painéis que não são mostradores: janelas do piloto automático, lâmpadas e alertas, trem, quadro do instrutor (`Painel.paineis`).
 - `js/audio.js` – Morse e marcadores via Web Audio (`Painel.audio`).
 - `js/radios.js` – rádios do pedestal e escuta do painel de áudio (`Painel.radios`).
-- `js/cdu.js` – tela e teclas do CDU (`Painel.cdu`).
+- `js/cdu.js` – tela e teclas do CDU; dois CDUs (1 e 2) alternados na mesma tela (`Painel.cdu` = o mostrado).
 - `js/mapa.js` – mapa SVG do instrutor (`Painel.mapa`).
 - `js/radar.js` – radar meteorológico sobre o tempo da simulação (`Painel.radar`).
 - `js/glass.js` – cabine glass: PFD, ND (mapa, radar, TCAS, sensores), EICAS, sinóticos e reserva integrada (`Painel.glass`).
