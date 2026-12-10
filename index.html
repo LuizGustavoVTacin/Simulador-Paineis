@@ -212,6 +212,8 @@
         <span class="fn" data-tip="<b>VNAV</b> — Navegação vertical: páginas de SUBIDA, CRUZEIRO e DESCIDA (velocidades, T/C e T/D, próxima restrição, ventos de cruzeiro e de descida, RTA e desvio vertical).">VNAV</span>
         <span class="fn" data-tip="<b>PERF</b> — Performance: velocidades e altitudes de cruzeiro.">PERF</span>
         <span class="fn" data-tip="<b>DEP ARR</b> — Saída e chegada: pista, SID, STAR, aproximação e transições, da base de procedimentos (cartas do AISWEB, didático).">DEP ARR</span>
+        <span class="fn" data-tip="<b>ATC</b> — Comunicação por dados com o controle (CPDLC e ADS-C): LOGON/STATUS (conectar ao centro), MENSAGENS (autorizações recebidas: WILCO, UNABLE, STANDBY e CARREGAR no FMS), PEDIDOS (nível, direto, desvio do tempo, velocidade, texto) e REGISTRO.">ATC</span>
+        <span class="fn" data-tip="<b>CIA</b> — Datalink da companhia: pedir a rota e os ventos ao despacho.">CIA</span>
         <span class="fn" data-tip="<b>FIX</b> — FIX INFO: um fixo de referência com radial e distância; o FMS mostra onde a rota cruza a radial e o círculo e o través do fixo (distância, hora e altitude prevista), desenhados no ND e no mapa.">FIX</span>
         <span data-tip="<b>PREV / NEXT</b> — Troca entre as páginas de uma mesma função (1/2, 2/2…).">PREV</span>
         <span data-tip="<b>PREV / NEXT</b> — Troca entre as páginas de uma mesma função.">NEXT</span>
@@ -246,18 +248,18 @@
       <div class="radio" data-radio="adf2" data-tip="<b>ADF 2</b> — Segundo receptor ADF.">
         <div class="rname"><span>ADF 2</span><span>190–1750 kHz</span></div>
         <div class="rbody"><div class="rwin"><small>ATIVA</small><b>0260</b></div><span class="xfer">⇄</span><div class="rwin stby"><small>STBY</small><b>0415</b></div><span class="sp"></span><span class="toggle">ANT · <b>ADF</b> · BFO</span><span class="knob dual"></span></div></div>
-      <div class="radio" data-tip="<b>HF</b> — <i>(ainda não simulado.)</i> Comunicação de longa distância (2–30 MHz), usada sobre oceano e regiões remotas onde o VHF não alcança. Modos USB/LSB/AM; RF SENS ajusta a sensibilidade. A luz SELCAL acende quando o controle 'chama' a aeronave pelo código dela.">
+      <div class="radio" id="hf" data-tip="<b>HF</b> — Comunicação de voz de longa distância (2–30 MHz), usada sobre oceano e regiões remotas onde o VHF não alcança. A tripulação não fica ouvindo o chiado do HF: o controle 'chama' a aeronave pelo código <b>SELCAL</b> dela, a luz pisca e toca um aviso. <i>Aqui: quando o controle precisa falar e não há enlace de dados (CPDLC), a luz SELCAL pisca; clique nela para atender e a instrução aparece na barra inferior e no registro ATC do CDU.</i> A frequência não é ajustável neste simulador.">
         <div class="rname"><span>HF 1</span><span>2.000–29.999 MHz</span></div>
-        <div class="rbody"><div class="rwin"><small>FREQ</small><b>08.855</b></div><span class="toggle"><b>USB</b> · LSB · AM</span><span class="sp"></span><span class="vk"><span class="knob sm"></span>RF SENS</span><span class="alamp" style="min-width:auto">SELCAL</span><span class="knob dual"></span></div></div>
+        <div class="rbody"><div class="rwin"><small>FREQ</small><b id="hf-freq">08.855</b></div><span class="toggle"><b>USB</b> · LSB · AM</span><span class="sp"></span><span class="vk"><span class="knob sm"></span>RF SENS</span><span class="alamp" id="hf-selcal" style="min-width:auto;cursor:pointer">SELCAL</span><span class="knob dual"></span></div></div>
       <div class="radio" id="xpdr" data-tip="<b>Transponder</b> — Responde ao radar secundário do controle com o código de 4 dígitos (cada um de 0 a 7, octal) e, a partir de ALT, com a altitude-pressão. <i>Clique num dígito para aumentá-lo (Shift ou roda do mouse para baixo diminui).</i> Modos: STBY (ligado, sem responder: no solo parado), ALT (responde com código e altitude), TA (liga também o TCAS, só com avisos de tráfego) e TA/RA (TCAS completo, com ordens de subir/descer). IDENT destaca a aeronave na tela do controlador por cerca de 18 s. A luz RPLY pisca a cada resposta. Códigos especiais: 7500, 7600 (falha de rádio) e 7700 (emergência).">
         <div class="rname"><span>TRANSPONDER</span><span>CÓDIGO / MODO</span></div>
         <div class="rbody"><div class="rwin"><small>CÓDIGO</small><b class="xp-cod"><i data-xd="0">2</i><i data-xd="1">0</i><i data-xd="2">0</i><i data-xd="3">0</i></b></div><span class="toggle xp-modo" title="Clique para mudar o modo"></span><span class="btn xp-ident">IDENT</span><span class="sp"></span><span class="alamp xp-rply" style="min-width:auto">RPLY</span></div></div>
-      <div class="radio" data-tip="<b>SATCOM</b> — <i>(ainda não simulado.)</i> Comunicação por satélite (voz e dados) onde o VHF não alcança. A rede pode ser geoestacionária (GEO) ou de órbita baixa (LEO). Ative o modo educativo avançado para detalhes.">
+      <div class="radio" id="satcom" data-tip="<b>SATCOM</b> — Comunicação por satélite (voz e dados) onde o VHF não alcança. <i>Aqui: é o enlace de dados do CPDLC e do ADS-C longe de terra (a mais de 200 NM de um aeroporto da base); perto de terra o sistema prefere o VHF. LOG ON verde = terminal registrado na rede. CALL atende uma chamada de voz do controle. O seletor da rede (AUTO, GEO, LEO) é só informativo.</i> Pane: falha 'SATCOM' no instrutor.">
         <div class="rname"><span>SATCOM</span><span>VOZ / DADOS · BANDA L</span></div>
-        <div class="rbody"><div class="rwin"><small>REDE</small><b>LEO</b></div><span class="toggle">GEO · <b>LEO</b> · AUTO</span><span class="sp"></span><span class="alamp g" style="min-width:auto">LOG ON</span><span class="btn">CALL</span></div></div>
-      <div class="radio" data-tip="<b>DATALINK / CPDLC</b> — <i>(ainda não simulado.)</i> Mensagens de texto com o controle de tráfego (autorizações, pedidos) e relatórios automáticos de posição (ADS-C). Ative o modo educativo avançado para detalhes.">
+        <div class="rbody"><div class="rwin"><small>REDE</small><b id="sat-rede">AUTO</b></div><span class="toggle" id="sat-modo" title="Clique para mudar a rede" style="cursor:pointer"></span><span class="sp"></span><span class="alamp" id="sat-logon" style="min-width:auto">LOG ON</span><span class="btn" id="sat-call">CALL</span></div></div>
+      <div class="radio" id="datalink" data-tip="<b>DATALINK / CPDLC</b> — Mensagens de texto padronizadas com o controle de tráfego (autorizações e pedidos) e relatórios automáticos de posição (ADS-C). <i>Aqui: a janela mostra o centro conectado e o enlace em uso (VHF ou SAT); ADS-C verde = contrato ativo; MSG ATC pisca quando há mensagem do controle sem resposta (fica âmbar fixa depois de 2 min). VER abre a mensagem no CDU (tecla ATC).</i>">
         <div class="rname"><span>DATALINK</span><span>CPDLC · ADS-C</span></div>
-        <div class="rbody"><div class="rwin"><small>ATC</small><b>OCEÂNICO</b></div><span class="sp"></span><span class="alamp g" style="min-width:auto">ADS-C</span><span class="alamp a" style="min-width:auto">MSG ATC</span><span class="btn">WILCO</span></div></div>
+        <div class="rbody"><div class="rwin"><small id="dl-enlace">ATC</small><b id="dl-atc">----</b></div><span class="sp"></span><span class="alamp" id="dl-adsc" style="min-width:auto">ADS-C</span><span class="alamp" id="dl-msg" style="min-width:auto;cursor:pointer">MSG ATC</span><span class="btn" id="dl-ver">VER</span></div></div>
 
       <div class="radio acp" data-tip="<b>Painel de áudio (ACP)</b> — NÃO ajusta frequências. Ele escolhe ONDE você fala (linha TRANSMITIR — só um por vez) e O QUE você ouve (linha OUVIR — vários ao mesmo tempo, cada um com seu volume).">
         <div class="rname"><span>PAINEL DE ÁUDIO</span><span>ACP</span></div>
@@ -433,6 +435,18 @@
           <label>Tráfego (TCAS)<select id="t-trafego"></select></label>
         </div>
         <p id="t-info"></p></div>
+      <div class="card" id="atc-card" data-tip="<b>Controle (CPDLC)</b> — O instrutor faz o papel do controlador: escolha a mensagem, o valor e envie. Com a aeronave conectada (logon feito no CDU, tecla ATC) ela chega por dados e o piloto responde WILCO/UNABLE; sem conexão ou sem enlace, vira chamada de voz (SELCAL). ✓ = instrução cumprida de verdade (altitude no painel, direto executado, código no transponder…). Os pedidos do piloto podem ser aprovados ou negados sozinhos, ou ficar para você responder.">
+        <h3>Controle (CPDLC)</h3>
+        <p id="atc-estado"></p>
+        <div class="grid2">
+          <label>Mensagem<select id="atc-tipo"></select></label>
+          <label>Valor<input id="atc-valor" autocomplete="off" spellcheck="false"></label>
+          <label>Pedidos do piloto<select id="atc-auto"><option value="APROVA">Aprovar sozinho</option><option value="NEGA">Negar sozinho</option><option value="MANUAL">Eu respondo</option></select></label>
+          <label>&nbsp;<button id="atc-enviar">Enviar</button></label>
+        </div>
+        <p id="atc-msg" class="sv-msg" role="status" aria-live="polite"></p>
+        <div id="atc-pend"></div>
+        <div id="atc-log" class="mt-log atc-log"></div></div>
       <div class="card" data-tip="<b>Falhas</b> — Provoque panes e observe como os instrumentos, os sensores e o piloto automático reagem. Navegação: veja a fusão na aba Radar e sensores (fonte, ANP) e, no mapa, a diferença entre a posição verdadeira e a do FMS. Pitot/estática: compare com os instrumentos de reserva. AHRS: bandeiras ATT/HDG; voe pela reserva.">
         <h3>Falhas</h3>
         <div class="falhas" id="falhas"></div>
@@ -496,6 +510,7 @@
 <script src="js/fms-nav.js"></script>
 <script src="js/fms-sis.js"></script>
 <script src="js/taws.js"></script>
+<script src="js/cpdlc.js"></script>
 <script src="js/cenarios.js"></script>
 <script src="js/tempo-real.js"></script>
 <script src="js/tempo.js"></script>

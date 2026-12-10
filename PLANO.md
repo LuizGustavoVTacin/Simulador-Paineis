@@ -572,3 +572,56 @@ Com a O5, a etapa **Operação** está concluída. Próxima: **Diagnóstico**.
   50% quando o conteúdo se reorganizava). Conferido no Edge sem janela: 6 abas × 2 cabines × com/sem modo educativo
   a 2560×1440 e 1280×720, sem rolagem e sem erros; a Manutenção também a 1920×1080 e 1366×768. README e `AGENTS.md`
   atualizados.
+
+## Fase 9: uso do dia a dia, comunicações por dados e FMS (2026-12-09)
+
+Pedido do usuário: focar em comunicações por dados e nos refinamentos do FMS, mais condições iniciais e uma tela que
+junte o mapa aos painéis (protótipo aprovado antes de executar).
+
+| Etapa | Conteúdo | Estado |
+|-------|----------|--------|
+| U1 Mapa ao lado | Botão no cabeçalho: o mapa do instrutor vira uma coluna fixa à esquerda, em qualquer aba | ✅ concluída |
+| U2 Cenários | 9 cenários de operação, em grupos, e o montador de cenário | ✅ concluída |
+| C1 CPDLC e ADS-C | Enlace, logon, mensagens, pedidos, troca de centro, ADS-C, SELCAL; páginas ATC; cartão do controle | ✅ concluída |
+| F6 Refinamentos do FMS | FMS independentes, RTA fora do cruzeiro, arcos RF, vento medido, V1 com pista, arremetida manual | pendente |
+
+### U1: mapa ao lado dos painéis (concluída)
+
+1. Botão **Mapa ao lado** no cabeçalho: o cartão do mapa (um só SVG) sai da aba Instrutor e vai para uma coluna fixa à
+   esquerda; a borda direita arrasta para mudar a largura; a escolha fica no armazenamento local.
+2. Os painéis descontam a largura do mapa (`--mapa-w`) nas mesmas contas que já descontavam a barra do modo educativo,
+   então se redimensionam de verdade em vez de só encolher por zoom. O encaixe é refeito quando o cabeçalho muda de
+   altura ou o conteúdo da aba muda de tamanho.
+3. Conferido no navegador: 6 abas, duas cabines, com e sem modo educativo, a 1920×1080, 2560×1440 e 1366×768.
+
+### U2: cenários de operação e montador (concluída)
+
+1. Cenários novos, com o FMS preparado e o piloto automático engatado: pronto para decolar (Guarulhos com a rota
+   GRGL1; Brasília com a SID PAPID 2A), pouco antes do T/D para o Galeão, chegando à espera de PABEB com combustível
+   contado, combustível curto com alternado, cruzeiro oceânico na UN873, motor 1 apagado em cruzeiro, RNP E 20L no
+   Santos Dumont e curta final do ILS 10L com a perdida no FMS. A lista do instrutor ficou em grupos.
+2. **Montar cenário**: qualquer aeroporto da base, pista e situação (solo, saída, final a 10 e a 4 NM, cruzeiro a
+   40 NM); ILS sintonizado quando a base tem.
+3. A pane que vem com um cenário (motor apagado) sai junto com ele.
+4. Testes: 9 novos.
+
+### C1: CPDLC, ADS-C e enlace (concluída)
+
+1. `js/cpdlc.js` (`Painel.cpdlc`, `s.cpdlc`): enlace por VHF até 200 NM de um aeroporto da base e por satélite além
+   disso; logon no centro da região (indicadores públicos dos ACC; fronteiras muito simplificadas); mensagens do
+   controle em texto padronizado (subir/descer, direto, rota, offset, desvio, velocidade, código, chamar por voz, texto
+   livre) com WILCO/UNABLE/STANDBY/ROGER; **CARREGAR** leva nível, direto, rota e offset ao FMS; malha fechada (a
+   instrução aceita foi cumprida?); pedidos do piloto (nível, direto, desvio do tempo, velocidade, posição, texto) que
+   o controle aprova, nega ou deixa para o instrutor; troca de centro anunciada e automática; ADS-C periódico e por
+   ponto da rota; sem enlace, a instrução vem por voz (SELCAL).
+2. CDU: tecla **ATC** (índice, LOGON/STATUS, MENSAGEM, PEDIDOS, REGISTRO) e tecla **CIA** (datalink da companhia).
+3. Pedestal: painéis HF (luz SELCAL), SATCOM (LOG ON, CALL) e DATALINK (centro, enlace, ADS-C, MSG ATC) vivos.
+4. Instrutor: cartão **Controle (CPDLC)** e falha **SATCOM**. CAS: MSG ATC, MSG ATC SEM RESPOSTA, SELCAL, CPDLC SEM
+   ENLACE, SATCOM FALHA.
+5. Atividade **CPDLC no oceano: logon, autorização e pedido de direto**; fichas de CPDLC, ADS-C, SATCOM e HF com
+   valores ao vivo.
+6. Testes: 7 novos + o percurso da atividade (222 no total). Conferido no navegador.
+
+Limitações: conjunto reduzido de mensagens; sem ATN, temporizadores reais, contratos de ADS-C por evento de desvio nem
+modo de emergência; HF sem voz nem sintonia; frequências de HF fictícias.
+

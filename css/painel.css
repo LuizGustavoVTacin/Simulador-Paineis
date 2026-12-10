@@ -692,3 +692,11 @@ body.mapa-on .ins-opts { grid-template-columns: repeat(auto-fit, minmax(300px, 1
 .cen-list button { padding: 5px 9px; font-size: .8rem; }
 body.mapa-on .ins-opts { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
 @media (max-width: 1100px) { .ins-opts { grid-template-columns: minmax(0, 1fr); } .ins-opts > .card:first-child { grid-row: auto; } }
+
+/* CDU com 16 teclas de função (ATC e CIA) */
+.keys { grid-template-columns: repeat(8, 1fr); }
+
+/* Cartão do controle (CPDLC) no instrutor */
+.atc-log { height: 150px; margin-top: 6px; } .atc-log i { color: #8a9099; font-style: normal; }
+#atc-pend .sv-row { align-items: center; margin-top: 4px; } #atc-pend .sv-row span { flex: 1; font: 11px monospace; color: #ffb12b; }
+#atc-estado { font-size: .8rem; }

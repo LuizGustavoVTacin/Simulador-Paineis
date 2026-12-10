@@ -12,7 +12,7 @@
 
 <p align="center">
   <b>HTML + CSS + JavaScript puro</b> · zero dependências · sem build · abre com dois cliques no <code>index.html</code><br>
-  Interface em português · 205 testes automatizados · base de navegação real do Brasil
+  Interface em português · 222 testes automatizados · base de navegação real do Brasil
 </p>
 
 > [!WARNING]
@@ -109,6 +109,12 @@ mesmo estado: dá para mudar o curso, o rumo ou o radar numa e ver o resultado n
   combustível calculado × totalizador, alternado e mais próximos, motor inoperante
 - Dois CDUs, FMS duplo com troca de fonte, datalink conceitual (rota e ventos), correção de temperatura fria
 
+**Comunicações por dados**
+- **CPDLC**: logon no centro, autorizações em texto padronizado com WILCO/UNABLE/STANDBY, carga direta no FMS e
+  pedidos do piloto (nível, direto, desvio do tempo)
+- **ADS-C** (relatórios automáticos de posição), enlace por VHF perto de terra e por satélite no oceano, chamada
+  SELCAL quando não há enlace
+
 **Piloto automático**
 - Modos laterais ROL, HDG, NAV, LNAV, LOC, BC · verticais PIT, ALT, VS, IAS, GS, VNAV
 - Modos **armados** (brancos) e **capturados** (verdes), diretor de voo, amortecedor de guinada, autoacelerador
@@ -202,7 +208,7 @@ investiga, conserta e aponta a causa raiz, e recebe uma nota (troca de peça boa
   <tr>
     <td valign="top">
 
-**Tutorial** — 18 atividades guiadas. Cada passo destaca o controle certo e **só avança quando você faz a ação**: a
+**Tutorial** — 19 atividades guiadas. Cada passo destaca o controle certo e **só avança quando você faz a ação**: a
 simulação confere o resultado no estado, não um clique na tela.
 
 1. Sintonizando a primeira frequência VHF
@@ -216,13 +222,14 @@ simulação confere o resultado no estado, não um clique na tela.
 9. Pitot congelado: comparador e troca do ADC
 10. Fogo no motor com a lista eletrônica
 11. Pane de um FMS: CDU 2 e troca da fonte
-12. Ajustando o altímetro (QNH)
-13. Ligando o transponder e inserindo o código
-14. Sintonizando e identificando um ILS (Morse)
-15. Alinhando o sistema inercial
-16. Usando o tilt do radar meteorológico
-17. Armando uma aproximação no piloto automático
-18. Lendo o PFD da cabine glass
+12. CPDLC no oceano: logon, autorização e pedido de direto
+13. Ajustando o altímetro (QNH)
+14. Ligando o transponder e inserindo o código
+15. Sintonizando e identificando um ILS (Morse)
+16. Alinhando o sistema inercial
+17. Usando o tilt do radar meteorológico
+18. Armando uma aproximação no piloto automático
+19. Lendo o PFD da cabine glass
 
   </td>
     <td valign="top">
@@ -233,7 +240,7 @@ simulação confere o resultado no estado, não um clique na tela.
 - 🔁 O que ele **envia** e **recebe**
 - ⚙️ A **física** por trás do funcionamento
 - 📜 **História** e **limitações**
-- 🟢 Quadro **"Agora no simulador"** com valores ao vivo (49 fichas)
+- 🟢 Quadro **"Agora no simulador"** com valores ao vivo (53 fichas)
 - 📚 **Fontes públicas e gratuitas** (FAA, DECEA, OACI)
 
 Clique num instrumento para fixar a ficha; navegue pelos conceitos relacionados.
@@ -250,9 +257,12 @@ Clique num instrumento para fixar a ficha; navegue pelos conceitos relacionados.
 
 <p align="center"><img src="docs/img/instrutor.jpg" alt="Aba Instrutor com mapa, cenários e cenários salvos" width="900"></p>
 
-- **Mapa** com a aeronave, rota, estações, células de chuva e tráfego; clique para reposicionar
-- **Cenários prontos**: no solo em Guarulhos, cabine fria (aviônica desligada), subida, cruzeiro SP → Rio, ILS em
-  Guarulhos e em Congonhas, cruzeiro de Brasília para Manaus
+- **Mapa** com a aeronave, rota, estações, células de chuva e tráfego; clique para reposicionar. O botão **Mapa ao
+  lado**, no cabeçalho, leva o mapa para uma coluna ao lado dos painéis, em qualquer aba
+- **Montar cenário**: qualquer aeroporto da base, pista e situação (solo, saída, final, cruzeiro)
+- **Controle (CPDLC)**: o instrutor faz o papel do controlador e vê se a instrução foi cumprida
+- **Cenários prontos** (16, em grupos): no solo, cabine fria, pronto para decolar com o FMS carregado, subida,
+  cruzeiros, pouco antes do T/D, espera, combustível curto, cruzeiro oceânico, motor inoperante, ILS, RNP e curta final
 - **Cenários salvos**: guarde a situação inteira (voo, rádios, FMS, piloto automático, sensores, tempo, falhas e
   tráfego) no navegador, ou **exporte/importe um arquivo `.json`** para repetir o exercício em outro computador
 - **Posicionar por estação** (radial e distância de um VOR/NDB)
@@ -339,6 +349,7 @@ flowchart LR
 | `js/trafego.js` | Tráfego simulado e TCAS |
 | `js/alertas.js` · `js/ecl.js` | Mensagens do CAS e lista de verificação eletrônica |
 | `js/taws.js` | Alerta de terreno e modos do GPWS |
+| `js/cpdlc.js` | CPDLC, ADS-C, enlace de dados e SELCAL |
 | `js/energia.js` · `js/dados.js` | Sistema elétrico e barramentos de dados |
 | `js/manutencao.js` · `js/casos.js` | Aba Manutenção e casos de diagnóstico com nota |
 | `js/salvos.js` | Cenários salvos e arquivos `.json` |
@@ -365,7 +376,7 @@ flowchart LR
 
 ## 🧪 Testes
 
-São 205 testes sem dependências, cobrindo modelo de voo, navegação, FMS (rota, procedimentos, VNAV, combustível,
+São 222 testes sem dependências, cobrindo modelo de voo, navegação, FMS (rota, procedimentos, VNAV, combustível,
 FMS duplo), piloto automático, sensores, TCAS, TAWS, alertas e lista eletrônica, sistema elétrico, barramentos,
 manutenção, casos de diagnóstico, cenários salvos e o percurso completo das atividades do tutorial.
 

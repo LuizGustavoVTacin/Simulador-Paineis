@@ -258,6 +258,30 @@
       ],
     },
     {
+      id: 'cpdlc', t: 'CPDLC no oceano: logon, autorização e pedido de direto', dur: '≈ 7 min', tab: 'pedestal',
+      setup(ctx, s) {
+        ctx.cenario('remoto');
+        const K = Painel.cpdlc; s.cpdlc = K.novo(); s.cpdlc.auto = 'APROVA';
+        if (Painel.cdu.trocarCdu) Painel.cdu.trocarCdu(1);
+        Object.assign(cdu(), { pagina: 'PROG', rascunho: '', msg: '', sub: 0, atcId: null, atcCentro: null, atcReq: {} });
+        s.ativ = { subir: false };
+      },
+      steps: [
+        { alvo: '#datalink', texto: 'Cruzeiro a <b>FL350</b> sobre o Atlântico, na aerovia UN873, a caminho de Natal. Aqui não há VOR, DME nem VHF: a posição vem do GPS e do IRS, e a conversa com o controle é por <b>CPDLC</b>, mensagens de texto padronizadas que viajam pelo <b>satélite</b> (painel SATCOM, luz LOG ON). O painel DATALINK mostra o enlace em uso e o centro conectado: por enquanto, nenhum.' },
+        { alvo: '.cdu .keys', texto: 'Pressione <kbd>ATC</kbd> no CDU. O índice mostra a conexão, as mensagens abertas, os pedidos e o registro.', check: () => /^ATC/.test(cdu().pagina || '') },
+        { alvo: '.cdu', texto: 'Vá em <kbd>&lt;LOGON/STATUS</kbd>. O logon diz ao centro quem é a aeronave. Digite o indicador do centro que controla esta região, <kbd>SBAO</kbd> (Atlântico), e insira em <b>LOGON PARA</b> (1ª esquerda). Depois digite o número do voo, <kbd>PNL123</kbd>, e insira em <b>VOO</b> (1ª direita).', check: s => s.cpdlc.voo === 'PNL123' && cdu().atcCentro === 'SBAO' || s.cpdlc.logon.centro === 'SBAO' && !!s.cpdlc.voo },
+        { alvo: '.cdu', texto: 'Pressione <kbd>ENVIAR&gt;</kbd> (2ª direita) e aguarde alguns segundos: o estado passa de LOGON ENVIADO para <b>CONECTADO</b>. Um centro de outra região não responderia.', check: s => s.cpdlc.logon.estado === 'ATIVO' },
+        { alvo: '#datalink', texto: '<b>Conectado!</b> O centro confirmou (CURRENT ATC UNIT) e firmou o contrato de <b>ADS-C</b> (luz verde): a partir de agora o FMS manda a posição sozinho, a cada 5 minutos e a cada ponto da rota, e o controlador "vê" o avião sem radar. Em instantes o controle manda uma autorização: a luz <b>MSG ATC</b> pisca e o CDU mostra MENSAGEM ATC. Clique em <b>VER</b> (ou ATC → MENSAGENS).',
+          check: s => { const K = Painel.cpdlc; if (!s.ativ.subir) { s.ativ.subir = true; K.enviar(s, 'SUBIR', { alt: 36000 }); } return cdu().pagina === 'ATCMSG' && K.abertas(s).some(m => m.tipo === 'SUBIR'); } },
+        { alvo: '.cdu', texto: 'O texto é o padronizado, em inglês: <b>CLIMB TO AND MAINTAIN FL360</b>. A tripulação lê e confere se pode cumprir (na página VNAV, a altitude máxima para o peso atual é cerca de FL367: dá) e responde: <kbd>WILCO&gt;</kbd> (cumprirei), <kbd>&lt;UNABLE</kbd> (não posso) ou <kbd>&lt;STANDBY</kbd> (aguarde). Responda <kbd>WILCO&gt;</kbd> (5ª direita).', check: s => s.cpdlc.msgs.some(m => m.tipo === 'SUBIR' && m.estado === 'WILCO') },
+        { tab: 'principal', alvo: '.fgp', texto: 'WILCO é uma promessa: agora é preciso <b>cumprir</b>. Ajuste a altitude selecionada para <b>36.000 ft</b> no painel do piloto automático e suba (por exemplo com <b>VNAV</b> ou <b>IAS</b>). O controlador acompanha a subida pelos relatórios do ADS-C.', check: s => s.cpdlc.msgs.some(m => m.tipo === 'SUBIR' && m.cumprida) },
+        { tab: 'pedestal', alvo: '.cdu', texto: 'Agora um pedido seu. <kbd>ATC</kbd> → <kbd>&lt;PEDIDOS</kbd>: digite <kbd>INTOL</kbd> e insira em <b>DIRETO PARA</b> (1ª direita); depois <kbd>ENVIAR&gt;</kbd>. O pedido sai como REQUEST DIRECT TO INTOL.', check: s => s.cpdlc.msgs.some(m => m.dir === 'D' && m.tipo === 'DIRETO' && m.dados.fix === 'INTOL') },
+        { alvo: '.cdu', texto: 'O controlador leva meio minuto para responder (use o tempo ×4 se quiser). Quando a luz MSG ATC piscar, abra a mensagem: <b>PROCEED DIRECT TO INTOL</b>. Em vez de digitar no FMS, use <kbd>CARREGAR&gt;</kbd> (4ª direita): o direto entra na LEGS como alteração. Confira, pressione <kbd>EXEC</kbd> e responda <kbd>WILCO&gt;</kbd> à mensagem.',
+          check: s => s.cpdlc.msgs.some(m => m.dir === 'U' && m.tipo === 'DIRETO' && m.estado === 'WILCO' && m.cumprida) },
+        { alvo: '#datalink', texto: '<b>Pronto!</b> Você fez o ciclo completo: logon, autorização recebida e cumprida, pedido e carga direta no FMS. Para explorar: no <b>Instrutor</b>, o cartão <b>Controle (CPDLC)</b> envia outras mensagens (offset, código transponder, chamar por voz) e pode negar pedidos; a falha <b>SATCOM</b> derruba o enlace no oceano, e aí o controle chama por voz: a luz <b>SELCAL</b> do HF pisca. Perto da costa o sistema troca sozinho para o VHF, e ao mudar de região o centro avisa (NEXT DATA AUTHORITY) e a conexão passa sem novo logon.' },
+      ],
+    },
+    {
       id: 'qnh', t: 'Ajustando o altímetro (QNH)', dur: '≈ 3 min', tab: 'principal', cabine: 'analogica',
       setup(ctx, s) { ctx.cenario('aproximacao'); s.env.qnh = 1022; Object.assign(s.sel, { qnh: 1013, qnhStby: 1013 }); sim.derived(); },
       steps: [

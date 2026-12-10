@@ -58,13 +58,14 @@ altitude, velocidade, atitude, motor etc. devem refletir de forma coerente nos i
 - `js/vnav.js` – navegação vertical do FMS: perfil (T/C, T/D, descida de trás para a frente com ventos), restrições, velocidade-alvo, comando do modo VNAV do AP (`guiar`), RTA, relógio UTC da simulação e mensagens (`Painel.vnav`; entradas em `state.fms.init`).
 - `js/fms-nav.js` – navegação e combustível do FMS: inibir sensores/estações, RNP do piloto, atualização de posição, sintonia automática, FIX INFO, combustível calculado × totalizador, alternado e mais próximos, motor inoperante (`Painel.fmsNav`; `state.fms.nav`, `state.fms.comb`, `state.fms.altn`). O offset lateral fica em `fms.js` (`state.fms.offset`).
 - `js/fms-sis.js` – integração do FMS: FMS duplo (pane, fonte do AP), datalink conceitual da companhia (rota e ventos) e correção de temperatura fria (`Painel.fmsSis`; `state.fmsSis`, `state.fms.dl`).
+- `js/cpdlc.js` – comunicações por dados com o controle: enlace (VHF perto de terra, satélite longe), logon, mensagens CPDLC (resposta, carga no FMS, malha fechada), pedidos do piloto, troca de centro, ADS-C e chamada SELCAL sem enlace (`Painel.cpdlc`, em `state.cpdlc`). Textos padronizados em inglês com tradução; centros e frequências simplificados/fictícios.
 - `js/taws.js` – TAWS: alerta de terreno à frente (projeção sobre o relevo da base) e modos do GPWS pelo rádio-altímetro; voz pelo sintetizador do navegador (`Painel.taws`, em `state.taws`).
-- `js/cenarios.js` – cenários em posições reais (substitui `Painel.sim.PRESETS`).
+- `js/cenarios.js` – cenários em posições reais (substitui `Painel.sim.PRESETS`), em grupos; os de operação trazem FMS preparado (`depois`) e piloto automático engatado (`final`, chamado por último); montador de cenário por aeroporto, pista e situação (`Painel.cenarios`).
 - `js/gauges.js` – instrumentos; cada um expõe `update(state, dt)` e lê apenas `state`.
 - `js/paineis.js` – painéis que não são mostradores: janelas do piloto automático, lâmpadas e alertas, trem, quadro do instrutor (`Painel.paineis`).
 - `js/audio.js` – Morse e marcadores via Web Audio (`Painel.audio`).
-- `js/radios.js` – rádios do pedestal e escuta do painel de áudio (`Painel.radios`).
-- `js/cdu.js` – tela e teclas do CDU; dois CDUs (1 e 2) alternados na mesma tela (`Painel.cdu` = o mostrado).
+- `js/radios.js` – rádios do pedestal e escuta do painel de áudio; painéis HF (SELCAL), SATCOM e DATALINK lendo `state.cpdlc` (`Painel.radios`).
+- `js/cdu.js` – tela e teclas do CDU; dois CDUs (1 e 2) alternados na mesma tela (`Painel.cdu` = o mostrado); páginas ATC (CPDLC) e CIA (datalink da companhia).
 - `js/mapa.js` – mapa SVG do instrutor (`Painel.mapa`).
 - `js/radar.js` – radar meteorológico sobre o tempo da simulação (`Painel.radar`).
 - `js/glass.js` – cabine glass: PFD, ND (mapa, radar, TCAS, sensores), EICAS, sinóticos e reserva integrada (`Painel.glass`).
@@ -75,7 +76,7 @@ altitude, velocidade, atitude, motor etc. devem refletir de forma coerente nos i
 - `js/tutorial.js` – janela e motor do tutorial (`Painel.tutorial`).
 - `js/controls.js` – botões de ajuste (`data-knob`), teclado, barra de comandos e instrutor (`Painel.ui`).
 - `js/acessibilidade.js` – foco pelo teclado e nomes para leitores de tela nos controles do painel; abas com ARIA (`Painel.acessibilidade`).
-- `js/main.js` – abas, medidas e encaixe na tela (zoom quando a aba não cabe) e laço de animação (física em passos fixos de 1/60 s; `Painel.loop`).
+- `js/main.js` – abas, mapa ao lado dos painéis (o cartão do mapa vai para uma coluna fixa; `--mapa-w` entra na conta de largura dos painéis), medidas e encaixe na tela (maior zoom que cabe, por busca binária) e laço de animação (física em passos fixos de 1/60 s; `Painel.loop`).
 - `testes.html` + `testes/` – testes sem dependências (também `node testes/rodar-node.js`). Rodar após mudar o modelo.
 - `prototipo/` – protótipo estático: referência visual e de conteúdo, congelado. Não é carregado pelo app.
 - `PLANO.md` – fases de execução e estado de cada uma.

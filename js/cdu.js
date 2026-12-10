@@ -3,6 +3,7 @@
 // RTE (rota, com aerovias), LEGS (pernas: restrições, descontinuidades), DEP/ARR (SID, STAR, aproximação), ESPERA,
 // DIR (direto para), PROG (progresso, combustível e offset), NAV RAD (rádios, sintonia automática), VNAV (SUBIDA,
 // CRUZEIRO e DESCIDA, vnav.js), FIX INFO e, no índice 2/2, POS REF (sensores), ALTERNADO e MOTOR INOP (fms-nav.js).
+// Tecla ATC: CPDLC e ADS-C (cpdlc.js) — índice, LOGON/STATUS, MENSAGEM, PEDIDOS e REGISTRO. Tecla CIA: datalink da companhia.
 // O rascunho mostra, nesta ordem: erro da última entrada, mensagem do FMS (fms-perf.js; CLR apaga) e o que foi digitado.
 // Digitação: pelos botões da tela ou pelo teclado físico depois de clicar no CDU (Esc ou clique fora solta).
 (function () {
@@ -29,7 +30,7 @@
   const C = { pagina: 'PROG', sub: 0, rascunho: '', msg: '', foco: false, rota: 1, num: 1 }; // rota: 1 (ativa) ou 2 (secundária)
   // Dois CDUs (F5): a mesma tela física alterna entre o CDU 1 (esquerdo, FMS 1) e o CDU 2 (direito, FMS 2). Cada um tem
   // a sua página e o seu rascunho; os dois editam os mesmos dados (FMS sincronizados). C é sempre o CDU mostrado.
-  const CAMPOS = ['pagina', 'sub', 'rascunho', 'msg', 'rota'];
+  const CAMPOS = ['pagina', 'sub', 'rascunho', 'msg', 'rota', 'atcId'];
   const guardado = { 2: { pagina: 'PROG', sub: 0, rascunho: '', msg: '', rota: 1 } };
   const seletor = [...cdu.querySelectorAll('[data-cdu]')];
   function trocarCdu(n) {
@@ -489,6 +490,133 @@
     if (n === 4) return aplicar(FS.aceitarVentos(F));
   }
 
+  // ---------- ATC: CPDLC e ADS-C (cpdlc.js) ----------
+  const K = Painel.cpdlc, X = () => K.estado(s);
+  // Quebra um texto em linhas de até n colunas, sem partir palavras.
+  function quebrar(txt, n, max) {
+    const out = []; let l = '';
+    for (const w of String(txt).split(' ')) { if ((l + ' ' + w).trim().length > n) { out.push(l); l = w; } else l = (l + ' ' + w).trim(); }
+    if (l) out.push(l);
+    while (out.length < max) out.push('');
+    return out.slice(0, max);
+  }
+  const nomeEnlace = () => ({ VHF: 'VHF', SAT: 'SATÉLITE' }[X().enlace] || 'SEM ENLACE');
+  const ESTADO_LOGON = { OFF: 'SEM CONEXÃO', ENVIADO: 'LOGON ENVIADO', ATIVO: 'CONECTADO', REJEITADO: 'SEM RESPOSTA' };
+  function paginaATC() {
+    const x = X(), n = K.abertas(s).length, lg = x.logon;
+    return [titulo('ATC ÍNDICE', ''),
+      L(lr('', (lg.centro || '----') + ' '), 's'), lrc('<LOGON/STATUS', ESTADO_LOGON[lg.estado] + ' ', 'c', lg.estado === 'ATIVO' ? null : 's'),
+      '', lrc('<MENSAGENS', n ? `${n} ABERTA${n > 1 ? 'S' : ''} ` : 'NENHUMA ABERTA ', 'c', n ? 'm' : 's'),
+      '', L('<PEDIDOS', 'c'),
+      '', lrc('<REGISTRO', 'RELATAR POSIÇÃO> ', 'c', 'c'),
+      L(lr(' ENLACE ' + nomeEnlace(), 'ADS-C ' + (x.adsc.ativo ? 'ATIVO' : x.adsc.on ? 'ARMADO' : 'DESL') + ' '), x.enlace ? 's' : 'm'),
+      x.selcal ? L(' CHAMADA DE VOZ: SELCAL', 'm') : ''];
+  }
+  function paginaATCLOGON() {
+    const x = X(), lg = x.logon, c = lg.estado === 'OFF' || lg.estado === 'REJEITADO' ? C.atcCentro || lg.centro : lg.centro;
+    const cur = lg.estado === 'ATIVO' ? `${lg.centro} ${K.CENTROS[lg.centro].nome}` : '----';
+    return [titulo('ATC LOGON/STATUS', ''),
+      L(lr(' LOGON PARA', 'VOO '), 's'), lr(' ' + (c || caixas(4)), (x.voo || caixas(6)) + ' '),
+      L(' ESTADO', 's'), lrc(' ' + ESTADO_LOGON[lg.estado], lg.estado === 'ATIVO' ? '' : 'ENVIAR> ', lg.estado === 'REJEITADO' ? 'm' : null, 'c'),
+      L(lr(' ATC ATUAL', 'PRÓXIMO '), 's'), lr(' ' + cur, (x.prox || '----') + ' '),
+      L(lr(' ENLACE', 'ADS-C '), 's'), lrc(' ' + nomeEnlace(), (x.adsc.ativo ? 'ATIVO' : x.adsc.on ? 'ARMADO' : 'DESLIGADO') + '> ', x.enlace ? null : 'm', 'c'),
+      L(x.adsc.ult ? ` ÚLT. RELATÓRIO ${x.adsc.ult.hora} (${x.adsc.n})` : '', 's'),
+      lrc('<ÍNDICE', lg.estado === 'OFF' ? '' : 'ENCERRAR> ', 'c', 'c')];
+  }
+  const SETA = { U: '↓', D: '↑' };
+  function paginaATCLOG() {
+    const l = X().msgs, np = Math.max(1, Math.ceil(l.length / 5));
+    C.sub = Math.min(C.sub, np - 1);
+    const linhas = [titulo('ATC REGISTRO', `${C.sub + 1}/${np}`)];
+    for (const m of l.slice(C.sub * 5, C.sub * 5 + 5)) {
+      const aberta = m.dir === 'U' && ['ABERTA', 'STANDBY'].includes(m.estado);
+      linhas.push(L(lr(` ${m.hora} ${SETA[m.dir]} ${m.via === 'VOZ' ? 'VOZ' : ''}`, m.estado + (m.cumprida ? ' ✓' : '') + ' '), aberta ? 'm' : 's'), L('<' + m.txt.slice(0, W - 1)));
+    }
+    if (!l.length) linhas.push('', L(' SEM MENSAGENS', 's'));
+    return linhas;
+  }
+  function paginaATCMSG() {
+    const m = K.msg(s, C.atcId) || K.abertas(s)[K.abertas(s).length - 1] || X().msgs[0];
+    if (!m) return [titulo('ATC MENSAGEM', ''), '', L(' SEM MENSAGENS', 's'), '', '', '', '', '', '', '', L('<ÍNDICE', 'c')];
+    C.atcId = m.id;
+    const aberta = m.dir === 'U' && ['ABERTA', 'STANDBY'].includes(m.estado), centro = X().logon.centro || 'ATC';
+    const t = quebrar(m.txt, W - 1, 3), pt = quebrar(m.pt, W - 1, 3);
+    const linhas = [titulo('ATC MENSAGEM', ''),
+      L(lr(` ${m.hora} ${m.dir === 'U' ? 'DE' : 'PARA'} ${m.via === 'VOZ' ? 'VOZ' : centro}`, m.estado + ' '), aberta ? 'm' : 's'),
+      ...t.map(x => L(' ' + x)), ...pt.map(x => L(' ' + x, 's'))];
+    if (aberta && m.resp === 'WU') linhas.push(lrc(m.estado === 'STANDBY' ? '' : '<STANDBY', m.carregavel ? 'CARREGAR> ' : '', 'c', 'c'), '', lrc('<UNABLE', 'WILCO> ', 'c', 'c'));
+    else if (aberta) linhas.push(lrc(m.estado === 'STANDBY' ? '' : '<STANDBY', '', 'c'), '', lrc('', 'ROGER> ', null, 'c'));
+    else linhas.push(lrc('', m.carregavel && m.estado === 'WILCO' ? 'CARREGAR> ' : '', null, 'c'), L(m.cumprida ? ' INSTRUÇÃO CUMPRIDA' : '', 's'), L('<REGISTRO', 'c'));
+    return linhas;
+  }
+  const REQ = () => C.atcReq || (C.atcReq = {});
+  function paginaATCREQ() {
+    const r = REQ(), tx = r.txt || '';
+    return [titulo('ATC PEDIDOS', ''),
+      L(lr(' NÍVEL', 'DIRETO PARA '), 's'), lr(' ' + (r.alt ? fl(r.alt) : '-----'), (r.fix || '-----') + ' '),
+      L(lr(' DESVIO TEMPO', 'VELOCIDADE '), 's'), lr(' ' + (r.desvio ? `${r.desvio.nm}NM ${r.desvio.lado === 'E' ? 'ESQ' : 'DIR'}` : '---'), (r.vel ? r.vel + 'KT' : '---') + ' '),
+      L(' TEXTO LIVRE', 's'), ' ' + (tx.slice(0, W - 1) || '-'.repeat(W - 2)),
+      L(' desvio: E10 ou D15', 's'), '',
+      L(K.conectado(s) ? '' : ' SEM CONEXÃO ATC', 'm'), lrc('<ÍNDICE', 'ENVIAR> ', 'c', 'c')];
+  }
+  function inserirAtc(lado, n) {
+    const rp = C.rascunho, x = X(), p = C.pagina;
+    if (p === 'ATC') {
+      if (lado === 'L') { const d = ['ATCLOGON', 'ATCMSG', 'ATCREQ', 'ATCLOG'][n - 1]; if (d) { if (d === 'ATCMSG') C.atcId = null; ir(d); } }
+      else if (n === 4) aplicar(K.pedir(s, 'POS'));
+      return;
+    }
+    if (p === 'ATCLOGON') {
+      if (lado === 'L' && n === 5) return ir('ATC');
+      if (lado === 'L' && n === 1) { if (!rp) return; if (!K.CENTROS[rp]) return aviso('CENTRO DESCONHECIDO'); C.atcCentro = rp; C.rascunho = ''; return; }
+      if (lado !== 'R') return;
+      if (n === 1) { if (rp) aplicar(K.setVoo(s, rp)); return; }
+      if (n === 2) { if (x.logon.estado !== 'ATIVO') aplicar(K.logon(s, C.atcCentro || x.logon.centro || '')); return; }
+      if (n === 4) return K.armarAdsc(s);
+      if (n === 5) { K.logoff(s); C.atcCentro = null; }
+      return;
+    }
+    if (p === 'ATCLOG') {
+      if (lado !== 'L') return;
+      const m = x.msgs[C.sub * 5 + n - 1]; if (m) { C.atcId = m.id; ir('ATCMSG'); }
+      return;
+    }
+    if (p === 'ATCMSG') {
+      const m = K.msg(s, C.atcId); if (!m) return ir('ATC');
+      const aberta = m.dir === 'U' && ['ABERTA', 'STANDBY'].includes(m.estado);
+      if (!aberta) { if (lado === 'L' && n === 5) ir('ATCLOG'); else if (lado === 'R' && n === 4 && m.carregavel && m.estado === 'WILCO') carregarAtc(m); return; }
+      if (lado === 'L' && n === 4 && m.estado !== 'STANDBY') return aplicar(K.responder(s, m.id, 'STANDBY'));
+      if (lado === 'L' && n === 5 && m.resp === 'WU') return aplicar(K.responder(s, m.id, 'UNABLE'));
+      if (lado === 'R' && n === 4 && m.carregavel) return carregarAtc(m);
+      if (lado === 'R' && n === 5) return aplicar(K.responder(s, m.id, m.resp === 'WU' ? 'WILCO' : 'ROGER'));
+      return;
+    }
+    if (p === 'ATCREQ') {
+      const r = REQ();
+      if (n === 5) {
+        if (lado === 'L') return ir('ATC');
+        const lista = [r.alt && ['NIVEL', { alt: r.alt }], r.fix && ['DIRETO', { fix: r.fix }], r.desvio && ['DESVIO', r.desvio], r.vel && ['VEL', { ias: r.vel }], r.txt && ['TEXTO', { txt: r.txt }]].filter(Boolean);
+        if (!lista.length) return aviso('NADA A ENVIAR');
+        for (const [t, d] of lista) { const e = K.pedir(s, t, d); if (e) return aviso(e); }
+        C.atcReq = {}; ir('ATCLOG'); return;
+      }
+      if (!rp) return;
+      const apaga = rp === 'DELETE';
+      if (lado === 'L' && n === 1) { const ft = apaga ? null : perf.lerAltitude(rp); if (!apaga && (ft == null || ft < 1000 || ft > 45000)) return aviso('FORA DA FAIXA'); r.alt = ft; }
+      else if (lado === 'R' && n === 1) { if (!apaga && !db.buscar(rp)) return aviso('NÃO CONSTA NA BASE'); r.fix = apaga ? null : rp; }
+      else if (lado === 'L' && n === 2) { const m = /^([ED])(\d{1,2})$/.exec(rp); if (!apaga && (!m || +m[2] < 1 || +m[2] > 50)) return aviso('FORMATO: E10 OU D15'); r.desvio = apaga ? null : { lado: m[1], nm: +m[2] }; }
+      else if (lado === 'R' && n === 2) { const v = +rp; if (!apaga && !(v >= 100 && v <= 340)) return aviso('FORA DA FAIXA'); r.vel = apaga ? null : Math.round(v); }
+      else if (lado === 'L' && n === 3) r.txt = apaga ? '' : rp;
+      else return;
+      C.rascunho = '';
+    }
+  }
+  // CARREGAR: o conteúdo da autorização vai para o FMS; rota e direto ficam pendentes (EXEC) e a LEGS abre para conferir.
+  function carregarAtc(m) {
+    const e = K.carregar(s, m.id); if (e) return aviso(e);
+    if (f().mod) ir('LEGS'); else aviso('CARREGADO NO FMS');
+  }
+
   const idOu = (r, k) => (r && (r.valid || r.dmeValid) ? r.id : '---').padEnd(k);
   function paginaNAVRAD() {
     const R = s.radios, A = FN.nav(f()).auto;
@@ -505,9 +633,10 @@
   const PAGINAS = { INDEX: paginaINDEX, IDENT: paginaIDENT, POS: paginaPOS, PERF: paginaPERF, TAKEOFF: paginaTAKEOFF, APPROACH: paginaAPPROACH,
     RTE: paginaRTE, LEGS: paginaLEGS, DIR: paginaDIR, PROG: paginaPROG, 'NAV RAD': paginaNAVRAD,
     DEPARR: paginaDEPARR, DEP: paginaDEP, ARR: paginaARR, HOLD: paginaHOLD, VNAV: paginaVNAV,
-    POSREF: paginaPOSREF, ALTN: paginaALTN, MOTOR: paginaMOTOR, FIX: paginaFIX, DATALINK: paginaDATALINK };
+    POSREF: paginaPOSREF, ALTN: paginaALTN, MOTOR: paginaMOTOR, FIX: paginaFIX, DATALINK: paginaDATALINK,
+    ATC: paginaATC, ATCLOGON: paginaATCLOGON, ATCLOG: paginaATCLOG, ATCMSG: paginaATCMSG, ATCREQ: paginaATCREQ };
   // Teclas de função que abrem páginas com outro nome.
-  const TECLA_PAGINA = { INIT: 'INDEX', 'DEP ARR': 'DEPARR', PERF: 'PERF' };
+  const TECLA_PAGINA = { INIT: 'INDEX', 'DEP ARR': 'DEPARR', PERF: 'PERF', CIA: 'DATALINK' };
 
   function render() {
     if (semEnergia()) { if (screen.innerHTML) screen.innerHTML = ''; keyEl('EXEC').classList.remove('lit'); return; }
@@ -816,6 +945,7 @@
     else if (C.pagina === 'MOTOR') inserirMotor(lado, n);
     else if (C.pagina === 'FIX') inserirFix(lado, n);
     else if (C.pagina === 'DATALINK') inserirDatalink(lado, n);
+    else if (/^ATC/.test(C.pagina)) inserirAtc(lado, n);
     else if (C.pagina === 'PROG') inserirProg(lado, n);
     f().editando = 1;
     render();

@@ -109,10 +109,19 @@
       () => Painel.audio.ouvir.add('nav1'), () => { s.sel.crs1 = Math.round(mod(db.ils.find(x => x.id === 'IUC').cursoV - s.varMag, 360)); }, null],
     irs: [null, () => { sens.irsKnob(s, 'NAV'); voar(1); }, () => { sens.irsPosicao(s, s.lat, s.lon); voar(1); }, () => voar(620, () => s.sens.irs.estado === 'NAV'), null],
     wx: [null, () => { Painel.radar.st.tilt = 0; }, () => { Painel.radar.st.tilt = -6; }, () => { Painel.radar.st.tilt = -1; }, null],
+    cpdlc: [null, () => { cduFalso.pagina = 'ATC'; }, () => { Painel.cpdlc.setVoo(s, 'PNL123'); cduFalso.atcCentro = 'SBAO'; },
+      () => { Painel.cpdlc.logon(s, 'SBAO'); voarAtc(30); },
+      () => { voarAtc(1); L0.steps[4].check(s); voarAtc(15); cduFalso.pagina = 'ATCMSG'; },
+      () => Painel.cpdlc.responder(s, Painel.cpdlc.abertas(s)[0].id, 'WILCO'),
+      () => { s.sel.alt = 36000; voarAtc(2); },
+      () => Painel.cpdlc.pedir(s, 'DIRETO', { fix: 'INTOL' }),
+      () => { voarAtc(60); const K = Painel.cpdlc, m = K.abertas(s)[0]; K.carregar(s, m.id); fms.executar(s.fms, s); K.responder(s, m.id, 'WILCO'); voarAtc(2); }, null],
     app: [null, () => ap.botao(s, 'AP'), () => { ap.botao(s, 'HDG'); ap.botao(s, 'ALT'); }, () => ap.botao(s, 'APP'),
       () => voar(240, () => s.ap.lat === 'LOC'), () => voar(240, () => s.ap.vert === 'GS'), null],
   };
 
+  const L0 = ATV.find(x => x.id === 'cpdlc');
+  function voarAtc(seg) { const dt = 1 / 60; for (let t = 0; t < seg - 1e-9; t += dt) { fms.update(s.fms, s); sim.step(dt); sens.update(s, dt); Painel.cpdlc.update(s, dt); } }
   ATV.forEach(L => teste(`Atividade "${L.t}": prepara a situação e cada passo só avança com a ação`, v => {
     Painel.cdu = cduFalso; Object.assign(cduFalso, { pagina: 'PROG', rascunho: '' });
     Painel.audio = Painel.audio || { ouvir: new Set() };

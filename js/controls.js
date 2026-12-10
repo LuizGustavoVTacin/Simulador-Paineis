@@ -374,10 +374,58 @@
     Painel.sensores.reset(s, { tNav: sim.PRESETS[nome].solo ? 0 : 2700 });
     Painel.trafego.aplicar(s.tcas ? s.tcas.preset : 'nenhum', s);
     Painel.guiado.reset(s);
+    if (Painel.cpdlc) Painel.cpdlc.reset(s); // conexão com o controle cai; voo e modo do instrutor ficam
     if (Painel.fms) Painel.fms.update(s.fms, s);
     Object.assign(s.falhas, p.falhas || {});
     if (guiado) Painel.guiado.ligar(s, c); // o voo guiado continua ligado no novo cenário
     else if (p.final) p.final(s);          // cenários de operação: piloto automático já engatado
+  }
+
+  // ---------- Controle (CPDLC): o instrutor como controlador ----------
+  const K = Painel.cpdlc;
+  const ATC = {
+    SUBIR: ['Subir para (nível)', 'FL370', v => { const a = Painel.fmsPerf.lerAltitude(v); return a ? { alt: a } : null; }],
+    DESCER: ['Descer para (nível)', 'FL310', v => { const a = Painel.fmsPerf.lerAltitude(v); return a ? { alt: a } : null; }],
+    DIRETO: ['Direto para (fixo)', 'INTOL', v => Painel.navdb.buscar(v) ? { fix: v } : null],
+    ROTA: ['Rota da companhia', 'GRGL1', v => (Painel.ROTAS_CIA || {})[v] ? { cia: v } : null],
+    OFFSET: ['Offset (E5 / D10)', 'D5', v => { const m = /^([ED])(\d{1,2})$/.exec(v); return m && +m[2] >= 1 && +m[2] <= 20 ? { lado: m[1], nm: +m[2] } : null; }],
+    DESVIO: ['Desvio autorizado (E10 / D15)', 'E10', v => { const m = /^([ED])(\d{1,2})$/.exec(v); return m && +m[2] >= 1 ? { lado: m[1], nm: +m[2] } : null; }],
+    VEL: ['Manter velocidade (kt)', '250', v => +v >= 100 && +v <= 340 ? { ias: Math.round(+v) } : null],
+    SQUAWK: ['Código transponder', '4521', v => /^[0-7]{4}$/.test(v) ? { cod: v } : null],
+    CONTATO: ['Chamar por voz (órgão frequência)', 'RECIFE 126.5', v => { const m = /^([A-Z ]+?)\s+(1[1-3]\d[.,]\d{1,3})$/.exec(v); return m ? { orgao: m[1], freq: +m[2].replace(',', '.') } : null; }],
+    TEXTO: ['Texto livre', 'EXPECT HIGHER AT INTOL', v => v ? { txt: v.slice(0, 60) } : null],
+  };
+  const atcTipo = $('atc-tipo'), atcValor = $('atc-valor'), atcAuto = $('atc-auto');
+  if (K && atcTipo) {
+    atcTipo.innerHTML = Object.entries(ATC).map(([k, [n]]) => `<option value="${k}">${n}</option>`).join('');
+    const exemplo = () => { atcValor.placeholder = 'ex.: ' + ATC[atcTipo.value][1]; };
+    atcTipo.addEventListener('change', exemplo); exemplo();
+    atcAuto.addEventListener('change', () => { K.estado(s).auto = atcAuto.value; });
+    const enviarAtc = () => {
+      const d = ATC[atcTipo.value][2](atcValor.value.trim().toUpperCase()), m = $('atc-msg');
+      m.classList.toggle('erro', !d);
+      if (!d) { m.textContent = 'Valor inválido (ex.: ' + ATC[atcTipo.value][1] + ')'; return; }
+      K.enviar(s, atcTipo.value, d);
+      m.textContent = K.conectado(s) && K.enlace(s) ? 'Enviada por dados: chega em alguns segundos.' : 'Sem conexão de dados: virou chamada de voz (SELCAL).';
+      atcValor.value = '';
+    };
+    $('atc-enviar').addEventListener('click', enviarAtc);
+    atcValor.addEventListener('keydown', ev => { if (ev.key === 'Enter') enviarAtc(); });
+    $('atc-pend').addEventListener('click', ev => { const b = ev.target.closest('[data-atc]'); if (b) K.decidir(s, +b.dataset.id, b.dataset.atc === 'sim'); });
+  }
+  const escHtml = t => String(t).replace(/[<&"]/g, ch => ({ '<': '&lt;', '&': '&amp;', '"': '&quot;' })[ch]);
+  let atcHtml = '';
+  function sincronizarAtc() {
+    if (!K || !atcTipo) return;
+    const X = K.estado(s), lg = X.logon;
+    const est = (lg.estado === 'ATIVO' ? `Aeronave ${X.voo} conectada a ${lg.centro} (${K.CENTROS[lg.centro].nome})` : lg.estado === 'ENVIADO' ? 'Logon a caminho' : lg.estado === 'REJEITADO' ? `Logon para ${lg.centro} sem resposta (centro errado para a região)` : 'Aeronave sem conexão CPDLC') +
+      `. Região: ${X.centroAqui || '—'}. Enlace: ${X.enlace || 'nenhum'}.` + (X.adsc.ult ? ` ADS-C: ${X.adsc.n} relatório(s), último ${X.adsc.ult.hora} ${Math.round(X.adsc.ult.alt)} ft${X.adsc.ult.prox ? ', próximo ' + X.adsc.ult.prox : ''}.` : '') +
+      (X.selcal ? ' Chamada de voz aguardando o piloto atender.' : '');
+    if ($('atc-estado').textContent !== est) $('atc-estado').textContent = est;
+    if (document.activeElement !== atcAuto && atcAuto.value !== X.auto) atcAuto.value = X.auto;
+    const pend = X.auto === 'MANUAL' ? K.pendentes(s).map(m => `<div class="sv-row"><span>${escHtml(m.txt)}</span><button data-atc="sim" data-id="${m.id}">Aprovar</button><button data-atc="nao" data-id="${m.id}">Negar</button></div>`).join('') : '';
+    const log = X.msgs.slice(0, 12).map(m => `<div><span>${m.hora} ${m.dir === 'U' ? '→ avião' : '← piloto'}</span> ${escHtml(m.txt)} <i>${m.via === 'VOZ' ? 'voz' : m.estado.toLowerCase()}${m.cumprida ? ' ✓' : ''}</i></div>`).join('') || '<div class="vazio">sem mensagens</div>';
+    if (pend + log !== atcHtml) { atcHtml = pend + log; $('atc-pend').innerHTML = pend; $('atc-log').innerHTML = log; }
   }
 
   // Mostra na interface o estado atual dos comandos (também quando mudam pelo teclado).
@@ -396,7 +444,7 @@
     if (document.activeElement !== envQnh) envQnh.value = s.env.qnh;
     const ter = Math.round(s.env.terrain) + ' ft'; if (envTer.value !== ter) envTer.value = ter;
     sincronizarGuiado();
-    if (document.getElementById('tab-instrutor').classList.contains('active')) { sincronizarTempo(); sincronizarFalhas(); sincronizarCarga(); }
+    if (document.getElementById('tab-instrutor').classList.contains('active')) { sincronizarTempo(); sincronizarFalhas(); sincronizarCarga(); sincronizarAtc(); }
   }
 
   Painel.ui = Object.assign(Painel.ui || {}, { aplicar, sincronizar, aplicarCenario, girar, posicionar });

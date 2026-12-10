@@ -136,6 +136,7 @@
         Painel.sensores.update(sim.state, DT);
         Painel.fmsNav.update(sim.state, DT); // combustível calculado e sintonia automática
         Painel.fmsSis.update(sim.state); // respostas do datalink
+        Painel.cpdlc.update(sim.state, DT); // CPDLC, ADS-C e enlace
         Painel.taws.update(sim.state, DT); // alerta de terreno
         Painel.manut.update(sim.state); // registro de falhas (a cada 0,5 s)
         Painel.trafego.update(sim.state, DT);

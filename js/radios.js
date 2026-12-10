@@ -100,5 +100,45 @@
     }
   }
 
-  Painel.radios = { update, girar, trocar, fmt };
+  // ---------- HF (SELCAL), SATCOM e DATALINK: estado das comunicações por dados (cpdlc.js) ----------
+  const K = Painel.cpdlc, $ = id => document.getElementById(id);
+  const selcal = $('hf-selcal'), satModo = $('sat-modo'), dlMsg = $('dl-msg');
+  const cls = (e, c, on) => { if (e && e.classList.contains(c) !== on) e.classList.toggle(c, on); };
+  const txt = (e, t) => { if (e && e.textContent !== t) e.textContent = t; };
+  function atender() {
+    const m = K.atenderSelcal(s); if (!m) return;
+    const tip = $('tip'); if (tip) tip.innerHTML = `<b>Controle, por voz:</b> ${m.txt} <i>(${m.pt}; registrado no CDU, tecla ATC → REGISTRO)</i>`;
+  }
+  function verMensagem() {
+    const C = Painel.cdu, a = K.abertas(s);
+    if (!C) return;
+    C.atcId = a.length ? a[a.length - 1].id : null; C.pagina = a.length || K.estado(s).msgs.length ? 'ATCMSG' : 'ATC'; C.sub = 0; C.render();
+  }
+  if (K && selcal) {
+    selcal.addEventListener('click', atender);
+    $('sat-call').addEventListener('click', atender);
+    satModo.addEventListener('click', () => { const X = K.estado(s), o = ['AUTO', 'GEO', 'LEO']; X.satRede = o[(o.indexOf(X.satRede) + 1) % 3]; });
+    dlMsg.addEventListener('click', verMensagem); $('dl-ver').addEventListener('click', verMensagem);
+  }
+  let tPisca = 0;
+  function updateDados() {
+    if (!K || !selcal) return;
+    const X = K.estado(s), pisca = (tPisca = (tPisca + 1) % 40) < 20, semEnergia = !!(Painel.energia && !Painel.energia.ok(s));
+    cls(selcal, 'a', !!X.selcal && pisca && !semEnergia);
+    const rede = X.satRede, m = ['AUTO', 'GEO', 'LEO'].map(r => r === rede ? `<b>${r}</b>` : r).join(' · ');
+    if (satModo.innerHTML !== m) satModo.innerHTML = m;
+    txt($('sat-rede'), rede);
+    cls($('sat-logon'), 'g', K.satOk(s) && !semEnergia);
+    cls($('sat-call'), 'on', !!X.selcal && pisca && K.satOk(s));
+    const lg = X.logon;
+    txt($('dl-atc'), semEnergia ? '' : lg.estado === 'ATIVO' ? lg.centro : lg.estado === 'ENVIADO' ? 'LOGON' : '----');
+    txt($('dl-enlace'), X.enlace ? 'ATC · ' + X.enlace : 'SEM ENLACE');
+    cls($('dl-adsc'), 'g', X.adsc.ativo && !semEnergia);
+    const ab = K.abertas(s).length > 0;
+    cls(dlMsg, 'a', ab && (pisca || K.atrasada(s)) && !semEnergia);
+    const hf = lg.centro && K.CENTROS[lg.centro] ? K.CENTROS[lg.centro].hf : K.CENTROS[X.centroAqui || 'SBAO'].hf;
+    txt($('hf-freq'), semEnergia ? '' : hf.toFixed(3).padStart(6, '0'));
+  }
+
+  Painel.radios = { update() { update(); updateDados(); }, girar, trocar, fmt };
 })();
