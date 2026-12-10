@@ -34,6 +34,7 @@
     ['nav1', 'c', 'NAV 1 FALHA', s => !!s.falhas.nav1],
     ['nav2', 'c', 'NAV 2 FALHA', s => !!s.falhas.nav2],
     ['adf', 'c', 'ADF FALHA', s => !!s.falhas.adf],
+    ['taws', 'c', 'TAWS FALHA', s => !!s.falhas.taws],
     ['tcasTa', 'c', 'TRÁFEGO', s => !!(s.tcas && s.tcas.ta && !s.tcas.ra)],
     // ----- Avisos (branco) -----
     ['corte1', 'a', 'CORTE COMBUSTÍVEL 1', s => s.motorCtl[0].corte || s.motorCtl[0].punho],
@@ -42,6 +43,7 @@
     ['ext2', 'a', 'EXTINTOR 2 DESCARREGADO', s => !s.motorCtl[1].garrafa],
     ['irsAl', 'a', 'IRS ALINHANDO', s => s.sens && s.sens.irs.estado === 'ALIGN' && s.sens.irs.alinh < 1],
     ['ahrsLivre', 'a', 'AHRS EM GIRO LIVRE', s => s.sens && s.sens.ahrs.modo === 'LIVRE' && !s.falhas.ahrs],
+    ['terrInib', 'a', 'TERR INIBIDO', s => !!(s.taws && s.taws.inib)],
     ['yd', 'a', 'YD DESLIGADO', s => noAr(s) && !!s.ap && !s.ap.yd],
   ];
 

@@ -73,6 +73,14 @@
     if (ev.target.closest('.master .mw')) reconhecidos.r = new Set(ativos.r);
     if (ev.target.closest('.master .mc')) reconhecidos.a = new Set(ativos.a);
   });
+  // TAWS: lâmpadas PULL UP / GPWS e botões TERR INHIB e TESTE (as duas cabines).
+  const tawsEls = $$('[data-taws]');
+  document.addEventListener('click', ev => {
+    const b = ev.target.closest('[data-taws]'); if (!b) return;
+    const s = Painel.sim.state;
+    if (b.dataset.taws === 'inib') Painel.taws.inibir(s);
+    if (b.dataset.taws === 'teste') Painel.taws.testar(s);
+  });
   // Painel de fogo.
   const punhos = $$('[data-punho]'), descargas = $$('[data-descarga]'), cortes = $$('[data-corte]');
 
@@ -146,6 +154,11 @@
     for (const c of ['r', 'a']) reconhecidos[c] = new Set([...reconhecidos[c]].filter(k => atual[c].has(k)));
     const mwOn = [...atual.r].some(k => !reconhecidos.r.has(k)), mcOn = [...atual.a].some(k => !reconhecidos.a.has(k));
     mws.forEach(e => setCls(e, 'on', mwOn)); mcs.forEach(e => setCls(e, 'on', mcOn));
+    const T = s.taws || {};
+    tawsEls.forEach(e => {
+      const k = e.dataset.taws;
+      setCls(e, 'on', k === 'pu' ? T.nivel === 'w' : k === 'gp' ? T.nivel === 'c' : k === 'inib' ? !!T.inib : T.teste > 0);
+    });
     punhos.forEach(e => { const i = +e.dataset.punho; setCls(e, 'fogo', !!s.falhas['fogo' + (i + 1)]); setCls(e, 'puxado', s.motorCtl[i].punho); });
     descargas.forEach(e => { const m = s.motorCtl[+e.dataset.descarga]; setCls(e, 'armado', m.punho && m.garrafa); setCls(e, 'vazio', !m.garrafa); });
     cortes.forEach(e => setCls(e, 'on', s.motorCtl[+e.dataset.corte].corte));

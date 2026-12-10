@@ -21,6 +21,7 @@
     { k: 'fms1', grupo: 'Navegação', nome: 'FMS 1 (computador)' },
     { k: 'fms2', grupo: 'Navegação', nome: 'FMS 2 (computador)' },
     { k: 'datalink', grupo: 'Navegação', nome: 'Datalink da companhia (sem enlace)' },
+    { k: 'taws', grupo: 'Navegação', nome: 'TAWS (alerta de terreno)' },
     { k: 'nav1', grupo: 'Navegação', nome: 'Receptor NAV 1' },
     { k: 'nav2', grupo: 'Navegação', nome: 'Receptor NAV 2' },
     { k: 'adf', grupo: 'Navegação', nome: 'Receptores ADF' },

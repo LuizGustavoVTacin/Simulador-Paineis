@@ -24,6 +24,7 @@
     hsi: s => { const h = s.hsi || {}; return [['Fonte · curso', `${h.fonte} · ${pad3(h.crs || 0)}°`], ['Desvio', h.valid ? `${nf(h.dev, 2)} pontos ${h.dev > 0 ? '(curso à direita)' : h.dev < 0 ? '(curso à esquerda)' : ''}` : 'bandeira (sem sinal)'],
       ['TO/FROM', h.valid && !h.ils && h.fonte !== 'FMS' ? (h.from ? 'FROM (afastando)' : 'TO (aproximando)') : '—'], ['Distância', h.dme != null ? `${nf(h.dme, 1)} NM` : '—'], ['Rumo indicado · GS', `${pad3(s.ind.hdg)}° · ${nf(s.gs)} kt`]]; },
     rmi: s => (s.rmi || []).map((p, i) => [`Ponteiro ${i + 1} (${p.fonte})`, p.valid ? `marcação ${pad3(p.brg)}° · radial/cauda ${pad3(p.brg + 180)}°` : 'sem sinal']),
+    taws: s => [['Alerta', s.taws && s.taws.msg ? s.taws.msg : 'nenhum'], ['Relevo à frente', s.taws && s.taws.flta ? `em ${s.taws.flta.t} s (${nf(s.taws.flta.ter)} ft)` : 'livre'], ['Alerta à frente', s.taws && s.taws.inib ? 'INIBIDO' : 'ativo'], ['Rádio-altímetro', `${nf(s.ra)} ft`]],
     ra: s => [['Altura sobre o terreno', `${nf(s.ra)} ft`], ['Elevação do terreno', `${nf(s.env.terrain)} ft`], ['Altura de decisão (DH)', `${s.sel.dh} ft`]],
     mkr: s => { const m = s.markers || {}; return [['Marcadores acesos', [m.o && 'externo (O)', m.m && 'médio (M)', m.i && 'interno (I)'].filter(Boolean).join(', ') || 'nenhum']]; },
     compass: s => [['Rumo magnético', `${pad3(s.heading)}°`], ['Rumo verdadeiro', `${pad3(s.heading + s.varMag)}°`], ['Variação magnética', `${nf(Math.abs(s.varMag), 1)}° ${s.varMag < 0 ? 'W' : 'E'}`]],
@@ -92,7 +93,7 @@
     ['#compass', 'compass'], ['.fgp-sec, .annun', 'piloto-automatico'],
     ['#n1-1, #n1-2, #n2-1, #n2-2', 'turbofan'], ['#egt-1, #egt-2', 'egt'],
     ['#ff-1, #ff-2, #fq-l, #fq-c, #fq-r, .fogo-pnl', 'combustivel'], ['#oilp, #oilt, #oilq', 'oleo'], ['#vib', 'vibracao'],
-    ['.master, .warn-grid', 'alertas'], ['.gear', 'trem'], ['#flaps', 'flaps'], ['.cdu', 'fms'], ['.acp', 'acp'],
+    ['.master, .warn-grid', 'alertas'], ['.taws-pnl', 'taws'], ['.gear', 'trem'], ['#flaps', 'flaps'], ['.cdu', 'fms'], ['.acp', 'acp'],
     ['#xpdr', 'xpdr'], ['.wx', 'radar-meteo'], ['.unit.fusion', 'fusao'],
     ['#g-pfd', 'pfd'], ['#g-nd', 'nd'], ['#g-eicas, #g-eicas2', 'eicas'], ['#g-syn', 'sinoticos'], ['#g-isi', 'standby'],
   ];

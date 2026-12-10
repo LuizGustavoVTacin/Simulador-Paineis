@@ -147,6 +147,31 @@
       ],
     },
     {
+      id: 'taws', t: 'Alerta de terreno (TAWS): manobra de escape', dur: '≈ 3 min', tab: 'principal',
+      setup(ctx, s) {
+        ctx.cenario('cruzeiro');
+        const ap = Painel.ap;
+        // 12 NM ao sul do ponto mais alto da serra da Mantiqueira na base de relevo (≈ 7.400 ft), a 6.500 ft, rumo norte.
+        const [la, lo] = db.destino(-22.40, -44.80, 180, 12);
+        Object.assign(s, { lat: la, lon: lo, altitude: 6500, heading: mod(0 - db.varMag(la, lo), 360) });
+        s.env.terrain = db.terreno(la, lo);
+        Object.assign(s.sel, { hdg: Math.round(s.heading), alt: 6500, ias: 220 });
+        if (Painel.sensores) Painel.sensores.reset(s);
+        s.taws = Painel.taws.novo();
+        sim.trim(); Painel.nav.update(s);
+        ap.reset(s); for (const k of ['AP', 'HDG', 'ALT', 'AT']) ap.botao(s, k);
+      },
+      steps: [
+        { alvo: '.taws-pnl', texto: 'Voo a 6.500 ft dentro das nuvens, rumo norte, na direção da serra da Mantiqueira, que passa de 7.000 ft. O <b>TAWS</b> projeta a trajetória 60 s à frente sobre um mapa de relevo. Na cabine glass, ligue <b>TERR</b> no ND para ver o relevo (âmbar = perto da sua altitude, vermelho = acima). Aguarde o primeiro alerta: <b>CAUTION TERRAIN</b> (lâmpada GPWS, âmbar, e aviso falado).',
+          check: s => !!s.taws.msg },
+        { alvo: '.taws-pnl', texto: 'Atenção: com <b>CAUTION TERRAIN</b> a tripulação já corrige a trajetória. Se virar <b>TERRAIN PULL UP</b> (vermelho), é a <b>manobra de escape</b>, de memória: 1) desligue o piloto automático (<b>AP</b>); 2) potência máxima (tecla <kbd>Page Up</kbd> ou a manete); 3) asas niveladas e <b>cabrar</b> para uns 15° (seta para baixo); 4) não mexa em trem e flaps.',
+          check: s => !s.ap.ap && s.pitch > 8 },
+        { alvo: '.taws-pnl', texto: 'Mantenha a subida no limite, de olho na velocidade (sem estolar), até o alerta <b>parar</b> e a aeronave passar com folga do relevo.',
+          check: s => !s.taws.msg && s.altitude > 8000 },
+        { alvo: '.taws-pnl', texto: '<b>Escapou!</b> Agora nivele, reduza a potência e reengate o AP. O TAWS juntou o antigo GPWS (que só olha para baixo, pelo rádio-altímetro: SINK RATE, TOO LOW GEAR, GLIDESLOPE) com um mapa de relevo que olha <b>à frente</b>; desde então os acidentes de voo controlado contra o terreno (CFIT) caíram muito. <b>TERR INHIB</b> desliga só o alerta à frente (para pousar numa pista fora da base de dados). Fontes: FAA AC 25-23 (TAWS) e AIM 5-5 / FAA, <i>Instrument Flying Handbook</i>.' },
+      ],
+    },
+    {
       id: 'fmsduplo', t: 'Pane de um FMS: CDU 2 e troca da fonte', dur: '≈ 4 min', tab: 'pedestal',
       setup(ctx, s) {
         ctx.cenario('cruzeiro');
