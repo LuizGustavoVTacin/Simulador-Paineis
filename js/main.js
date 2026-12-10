@@ -77,7 +77,8 @@
     Painel.cdu.update(dt);
     Painel.abaSensores.update(dt);
     Painel.glass.update(s, dt, abaAtiva);
-    Painel.ecl.render(s, dt); // lista de verificação eletrônica (aba Motores e sistemas)
+    Painel.ecl.render(s, dt);
+    Painel.manut.render(s, dt); // aba Manutenção // lista de verificação eletrônica (aba Motores e sistemas)
     Painel.educativo.update(dt);
     Painel.tutorial.update(dt);
     if (abaAtiva === 'instrutor') { tMapa += dt; if (tMapa > 0.1) { tMapa = 0; Painel.mapa.update(); } }
@@ -102,6 +103,7 @@
         Painel.fmsNav.update(sim.state, DT); // combustível calculado e sintonia automática
         Painel.fmsSis.update(sim.state); // respostas do datalink
         Painel.taws.update(sim.state, DT); // alerta de terreno
+        Painel.manut.update(sim.state); // registro de falhas (a cada 0,5 s)
         Painel.trafego.update(sim.state, DT);
         acc -= DT;
       }

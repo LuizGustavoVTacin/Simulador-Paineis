@@ -635,3 +635,22 @@ table.estado td { padding: 3px 0; }
 .energia-pnl .tb.on { color: var(--green); border-color: #2c6b38; }
 body.sem-energia .gdisp svg:not(#g-isi), body.sem-energia .gdisp canvas, body.sem-energia .cdu .screen,
 body.sem-energia .rwin b, body.sem-energia .rwin small, body.sem-energia #ecl .ecl-c { visibility: hidden; }
+
+/* Aba Manutenção */
+.manut { display: grid; grid-template-columns: 420px 600px; justify-content: start; gap: 18px; font-size: .78rem; color: #ddd; }
+.manut h3 { font-size: .7rem; letter-spacing: .12em; color: #8a9099; margin: 10px 0 6px; }
+.mt-dica { color: #777; font-size: .7rem; margin: 0 0 6px; }
+.cb-barra { background: #1d2024; border: 1px solid #000; border-radius: 4px; padding: 6px 8px; margin-bottom: 6px; }
+.cb-barra b { display: block; font-size: .68rem; margin-bottom: 5px; } .cb-barra b.viva { color: var(--green); } .cb-barra b.morta { color: #ffb12b; }
+.cb-l { display: flex; flex-wrap: wrap; gap: 6px; }
+.cb { display: inline-flex; flex-direction: column; align-items: center; gap: 2px; font: 700 .6rem monospace; color: #ccc; cursor: pointer; user-select: none; width: 58px; }
+.cb i { width: 18px; height: 18px; border-radius: 50%; background: #111; border: 3px solid #3a3d42; box-sizing: border-box; }
+.cb.out i { background: #111; border-color: #f2f2f2; box-shadow: 0 0 0 2px #f2f2f2; }
+.cb.out { color: #fff; }
+.mt-log { background: #000; border: 1px solid #333; border-radius: 4px; padding: 6px; height: 260px; overflow: auto; font: 11px/1.45 monospace; }
+.mt-log span { color: #44d4f4; } .mt-log .vazio { color: #666; }
+.mt-t { width: 100%; border-collapse: collapse; font-size: .72rem; }
+.mt-t th { text-align: left; color: #8a9099; font-weight: 600; border-bottom: 1px solid #333; padding: 3px 4px; }
+.mt-t td { padding: 2px 4px; border-bottom: 1px solid #222; }
+.mt-t td.ok { color: var(--green); } .mt-t td.mau { color: #ffb12b; font-weight: 700; }
+.mt-t button { font: 700 .6rem system-ui, sans-serif; background: #2a2d31; color: #ccc; border: 1px solid #000; border-radius: 3px; padding: 2px 6px; margin-right: 3px; cursor: pointer; }

@@ -120,8 +120,9 @@
     const f = s.falhas || {}, pane = freq => ({ freq, valid: false, dmeValid: false, id: null, falha: true });
     // Sem energia no receptor (barra, disjuntor ou chave da aviônica): o mesmo que em pane.
     const pw = id => !Painel.energia || Painel.energia.alimentado(s, id);
-    s.nav1 = f.nav1 || !pw('NAV1') ? pane(s.radios.nav1.a) : receptorNav(s, s.radios.nav1.a, s.sel.crs1);
-    s.nav2 = f.nav2 || !pw('NAV2') ? pane(s.radios.nav2.a) : receptorNav(s, s.radios.nav2.a, s.sel.crs2);
+    const lk = id => !Painel.dados || Painel.dados.intacta(s, id);
+    s.nav1 = f.nav1 || !pw('NAV1') || !lk('NAV1-TELAS') ? pane(s.radios.nav1.a) : receptorNav(s, s.radios.nav1.a, s.sel.crs1);
+    s.nav2 = f.nav2 || !pw('NAV2') || !lk('NAV2-TELAS') ? pane(s.radios.nav2.a) : receptorNav(s, s.radios.nav2.a, s.sel.crs2);
     s.adf1 = f.adf || !pw('ADF') ? pane(s.radios.adf1.a) : receptorAdf(s, s.radios.adf1.a);
     s.adf2 = f.adf || !pw('ADF') ? pane(s.radios.adf2.a) : receptorAdf(s, s.radios.adf2.a);
     s.markers = pw('NAV1') ? marcadores(s) : { o: false, m: false, i: false };

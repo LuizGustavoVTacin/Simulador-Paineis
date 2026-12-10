@@ -94,6 +94,9 @@
     tru2: [['Barra CC 2', 'ALIMENTADA PELA LIGAÇÃO', s => elt(s).cc[1]], ['Cargas', 'REDUZIR SE NECESSÁRIO']],
     cc1: barraCc(0), cc2: barraCc(1),
     soBat: [['Cargas', 'REDUZIR AO MÍNIMO'], ['Geradores', 'TENTAR REARMAR'], ['Pouso', 'O MAIS CEDO POSSÍVEL']],
+    fmsGps: [['Posição do FMS', 'CONFERIR FONTE E ANP (POS REF)'], ['Aproximação RNAV', 'NÃO INICIAR SE UNABLE']],
+    fmsIrs: [['Posição do FMS', 'CONFERIR FONTE (POS REF)'], ['Sem GPS e sem IRS', 'NAVEGAÇÃO CONVENCIONAL']],
+    fmsFgc: [['Fonte FMS do AP', 'TROCAR', s => !Painel.fmsSis.inop(s)], ['LNAV / VNAV', 'REENGATAR']],
     taws: [['Relevo', 'ALTITUDES MÍNIMAS DAS CARTAS'], ['Voo à noite/IMC', 'REDOBRAR A ATENÇÃO']],
   };
 

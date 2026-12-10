@@ -24,7 +24,8 @@
 
   // ---------- FMS duplo ----------
   const falhou = (s, n) => !!(s.falhas && s.falhas['fms' + n]) || !!(Painel.energia && !Painel.energia.alimentado(s, 'FMS' + n));
-  const inop = s => falhou(s, sis(s).fonte);              // o FMS que guia o AP está em pane
+  // O FMS que guia o AP está em pane, ou o dado dele não chega ao piloto automático (barramento, dados.js).
+  const inop = s => falhou(s, sis(s).fonte) || !!(Painel.dados && !Painel.dados.intacta(s, 'FMS' + sis(s).fonte + '-FGC'));
   const modo = s => falhou(s, 1) && falhou(s, 2) ? 'SEM FMS' : falhou(s, 1) || falhou(s, 2) ? `SINGLE (FMS ${falhou(s, 1) ? 2 : 1})` : 'DUAL';
   function trocarFonte(s) { const S = sis(s); S.fonte = 3 - S.fonte; return S.fonte; }
 

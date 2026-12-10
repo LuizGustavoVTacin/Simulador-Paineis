@@ -25,6 +25,7 @@
     <button data-tab="motores">Motores e sistemas</button>
     <button data-tab="pedestal">Pedestal</button>
     <button data-tab="sensores">Radar e sensores</button>
+    <button data-tab="manut">Manutenção</button>
     <button data-tab="instrutor">Instrutor</button>
   </nav>
 </header>
@@ -362,6 +363,13 @@
   </div>
 </section>
 
+<section class="tab" id="tab-manut">
+  <div class="panel">
+    <p class="section-title" data-tip="<b>Manutenção</b> — Onde se investiga uma pane. Os sintomas da cabine (mensagens do EICAS, bandeiras) dizem O QUE parou; aqui se descobre POR QUÊ: a barra tem tensão? O disjuntor está fechado? O componente passa no teste? A ligação de dados está boa? Só troque o que o teste condenar: cada troca desnecessária custa tempo e dinheiro.">MANUTENÇÃO — DISJUNTORES, COMPONENTES E REGISTRO DE FALHAS</p>
+    <div class="manut" id="manut"></div>
+  </div>
+</section>
+
 <section class="tab" id="tab-instrutor">
   <div class="ins">
     <div class="card map-card" data-tip="<b>Mapa</b> — Aeroportos, VOR (hexágono), DME (quadrado), NDB (ponto, com zoom), eixos dos ILS (verde), rota do FMS (magenta) e o alcance das estações sintonizadas: círculo verde = NAV 1, ciano = NAV 2. O alcance depende da altitude (linha de visada). Roda do mouse = zoom; arrastar = mover. Dados: AISWEB/DECEA e OurAirports — didáticos, não usar para navegação real.">
@@ -467,6 +475,7 @@
 <script src="js/svg.js"></script>
 <script src="js/sim.js"></script>
 <script src="js/energia.js"></script>
+<script src="js/dados.js"></script>
 <script src="js/navdb-brasil.js"></script>
 <script src="js/navdb-rotas.js"></script>
 <script src="js/navdb.js"></script>
@@ -488,6 +497,7 @@
 <script src="js/trafego.js"></script>
 <script src="js/alertas.js"></script>
 <script src="js/ecl.js"></script>
+<script src="js/manutencao.js"></script>
 <script src="js/salvos.js"></script>
 <script src="js/gauges.js"></script>
 <script src="js/paineis.js"></script>

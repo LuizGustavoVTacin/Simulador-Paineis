@@ -5,6 +5,7 @@
 // errado. O comparador só avisa que os dois ADC discordam (IAS/ALT DIFERENTE); a reserva ajuda a decidir qual usar.
 (function () {
   const noAr = s => s.altitude > s.env.terrain + 50;
+  const lk = (s, id) => !Painel.dados || Painel.dados.intacta(s, id);
   const pw = (s, id) => !Painel.energia || Painel.energia.alimentado(s, id);
   // Fontes e barras do sistema elétrico (energia.js); sem ele, tudo normal.
   const NORMAL = { ger: [true, true], ca: [true, true], tru: [true, true], cc: [true, true], soBateria: false };
@@ -36,8 +37,11 @@
     ['hid1', 'c', 'HIDR 1 PRESSÃO BAIXA', s => s.eng[0].n2 < 45],
     ['hid2', 'c', 'HIDR 2 PRESSÃO BAIXA', s => s.eng[1].n2 < 45],
     ['comb', 'c', 'COMBUSTÍVEL BAIXO', s => s.warn.lowFuel],
-    ['ahrs', 'c', 'AHRS 1 FALHA', s => !!s.falhas.ahrs || !pw(s, 'AHRS1')],
-    ['ahrs2', 'c', 'AHRS 2 FALHA', s => !!s.falhas.ahrs2 || !pw(s, 'AHRS2')],
+    ['ahrs', 'c', 'AHRS 1 FALHA', s => !!s.falhas.ahrs || !pw(s, 'AHRS1') || !lk(s, 'AHRS1-TELAS')],
+    ['ahrs2', 'c', 'AHRS 2 FALHA', s => !!s.falhas.ahrs2 || !pw(s, 'AHRS2') || !lk(s, 'AHRS2-TELAS')],
+    ['fmsGps', 'c', 'FMS SEM GPS', s => !!(s.sens && s.sens.gps.valid) && !lk(s, 'GPS-FMS')],
+    ['fmsIrs', 'c', 'FMS SEM IRS', s => !!(s.sens && s.sens.irs.valid) && !lk(s, 'IRS-FMS')],
+    ['fmsFgc', 'c', 'AP SEM DADOS DO FMS', s => !!(Painel.fmsSis && Painel.fmsSis.inop(s) && !Painel.fmsSis.falhou(s, Painel.fmsSis.sis(s).fonte))],
     ['adc1f', 'c', 'ADC 1 FALHA', s => !!(s.ind && s.ind.adc && !s.ind.adc[0].ok)],
     ['adc2f', 'c', 'ADC 2 FALHA', s => !!(s.ind && s.ind.adc && !s.ind.adc[1].ok)],
     ['fms1f', 'c', 'FMS 1 FALHA', s => !!(Painel.fmsSis && Painel.fmsSis.falhou(s, 1))],
@@ -53,8 +57,8 @@
     ['gps', 'c', 'GPS SEM POSIÇÃO', s => s.sens && !s.sens.gps.valid],
     ['raim', 'c', 'GPS SEM INTEGRIDADE', s => s.sens && s.sens.gps.valid && !s.sens.gps.raim],
     ['rnp', 'c', 'UNABLE RNP', s => s.sens && s.sens.fusao.unable],
-    ['nav1', 'c', 'NAV 1 FALHA', s => !!s.falhas.nav1 || !pw(s, 'NAV1')],
-    ['nav2', 'c', 'NAV 2 FALHA', s => !!s.falhas.nav2 || !pw(s, 'NAV2')],
+    ['nav1', 'c', 'NAV 1 FALHA', s => !!s.falhas.nav1 || !pw(s, 'NAV1') || !lk(s, 'NAV1-TELAS')],
+    ['nav2', 'c', 'NAV 2 FALHA', s => !!s.falhas.nav2 || !pw(s, 'NAV2') || !lk(s, 'NAV2-TELAS')],
     ['adf', 'c', 'ADF FALHA', s => !!s.falhas.adf || !pw(s, 'ADF')],
     ['taws', 'c', 'TAWS FALHA', s => !!s.falhas.taws || !pw(s, 'TAWS')],
     ['tcasTa', 'c', 'TRÁFEGO', s => !!(s.tcas && s.tcas.ta && !s.tcas.ra)],

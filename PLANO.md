@@ -276,7 +276,7 @@ depois do FMS e da operação.
 | F4 Navegação e combustível | Seleção/inibição de sensores, sintonia automática, RNP do piloto, atualização de posição, FIX INFO, offset, monitoramento de combustível, alternado, motor inoperante | ✅ concluída |
 | F5 Integração | Dois CDUs, FMS duplo, datalink conceitual (rota e ventos), correção de temperatura fria | ✅ concluída |
 | Operação | Preparação da aviônica antes do voo; painel de controle das telas (EFIS), seletores de fonte (ADC/IRS/FMS 1-2, versão simples), TAWS; alerta → procedimento eletrônico | ✅ concluída |
-| Diagnóstico | Componentes, barramentos, barras/disjuntores, aba Manutenção, casos com avaliação | em andamento (D1 ✅) |
+| Diagnóstico | Componentes, barramentos, barras/disjuntores, aba Manutenção, casos com avaliação | em andamento (D1–D3 ✅) |
 
 Os números da aeronave (pesos, velocidades, teto) são fictícios e derivados do próprio modelo de voo (regra 1).
 
@@ -508,9 +508,9 @@ Com a O5, a etapa **Operação** está concluída. Próxima: **Diagnóstico**.
 ### Diagnóstico: divisão em partes
 
 - **D1 Arquitetura elétrica** (concluída) — fontes, barras, disjuntores e a alimentação de cada componente.
-- **D2 Barramentos de dados** — quem manda dados para quem (ADC → PFD, AP, FMS…); ligação interrompida = consumidor
+- **D2 Barramentos de dados** (concluída) — quem manda dados para quem (ADC → PFD, AP, FMS…); ligação interrompida = consumidor
   sem dado, com o componente em si bom.
-- **D3 Aba Manutenção** — painel de disjuntores, estado de cada componente (teste/BITE), registro de falhas com hora
+- **D3 Aba Manutenção** (concluída) — painel de disjuntores, estado de cada componente (teste/BITE), registro de falhas com hora
   e código, sinóticos.
 - **D4 Casos com avaliação** — pane escondida; o aluno investiga pelos sintomas e pela manutenção e aponta a causa
   (componente, disjuntor, barra ou ligação); nota por acerto, passos e trocas desnecessárias.
@@ -529,3 +529,22 @@ Com a O5, a etapa **Operação** está concluída. Próxima: **Diagnóstico**.
 3. Falhas novas do instrutor (grupo Elétrica): geradores, retificadores, barras CA/CC/essencial; ADC 1/2 (computador).
 4. Sinótico ELÉTR refeito: fontes, barras, ligações e as cargas de cada barra (verde/âmbar, "CB" = disjuntor aberto).
 5. Testes: 4 novos (195 no total). Conferido no navegador.
+
+### D2: barramentos de dados (concluída)
+
+1. `js/dados.js` (`Painel.dados`): ligações ADC 1/2 → telas, AHRS 1/2 → telas, NAV 1/2 → telas, GPS → FMS, IRS → FMS,
+   FMS 1/2 → piloto automático. Falha `bus<ID>` (grupo novo do instrutor "Barramentos de dados") interrompe a ligação:
+   o consumidor perde o dado com a origem boa (`adc[n].bite` = computador bom, `ok` = dado nas telas).
+2. Mensagens novas: FMS SEM GPS, FMS SEM IRS, AP SEM DADOS DO FMS (+ procedimentos na lista eletrônica). As ligações
+   para as telas dão o mesmo sintoma da pane do componente (ADC/AHRS/NAV FALHA), de propósito.
+3. Testes: 3 novos.
+
+### D3: aba Manutenção (concluída)
+
+1. `js/manutencao.js` (`Painel.manut`, `s.manut`): aba nova **Manutenção** com painel de disjuntores por barra
+   (puxar/rearmar; disjuntor com curto dispara de novo), tabela de componentes (energia, TESTAR = BITE: OK / FALHA
+   INTERNA / SEM ENERGIA; TROCAR resolve falha interna), tabela de ligações (TESTAR: OK / INTERROMPIDA / ORIGEM SEM
+   ENERGIA; REPARAR) e o **registro de falhas** com hora: sintomas do ponto de vista de quem recebe ("TELAS: SEM DADOS
+   DO ADC 2"), eventos elétricos e normalizações, sem dizer a causa.
+2. Toda ação fica em `s.manut.acoes` (teste, troca de peça boa/ruim, reparo, disjuntor) para a avaliação da D4.
+3. Ficha educativa de diagnóstico. Testes: 4 novos (202 no total). Conferido no navegador.

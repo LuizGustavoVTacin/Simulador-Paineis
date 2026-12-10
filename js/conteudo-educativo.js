@@ -175,6 +175,28 @@ const EDU = {
     fontes: ['FAA — Advanced Avionics Handbook (FAA-H-8083-6)'],
   },
 
+  diagnostico: {
+    t: 'Diagnóstico de panes (troubleshooting)', cat: 'Instrumentos de voo',
+    resumo: 'Uma mensagem no EICAS diz O QUE parou, não POR QUÊ. A mesma bandeira pode vir de quatro causas: o componente quebrou, ficou sem energia (barra ou disjuntor) ou o dado dele não chega (ligação). O diagnóstico separa as causas com testes simples, do mais barato ao mais caro.',
+    sinais: [
+      ['1. Energia', 'A barra do componente tem tensão? (sinótico ELÉTR, painel de disjuntores)'],
+      ['2. Disjuntor', 'Fechado? Rearme uma vez; se disparar de novo, há curto na carga: não insista'],
+      ['3. Teste do componente', 'OK = o componente está bom; FALHA INTERNA = troque'],
+      ['4. Teste da ligação', 'INTERROMPIDA = fiação/conector; ORIGEM SEM ENERGIA = volte ao passo 1'],
+      ['Registro de falhas', 'Sintomas com hora, do ponto de vista de quem recebe o dado'],
+    ],
+    envia: ['Nada: é o raciocínio da tripulação e da manutenção.'],
+    recebe: ['Mensagens do EICAS, registro de falhas, testes (BITE) e o sistema elétrico.'],
+    fisica: [
+      'Componentes do mesmo lado que falham JUNTOS apontam para algo em comum: a barra que os alimenta, não cada um deles.',
+      'Trocar peças "no chute" (shotgun troubleshooting) custa caro e esconde a causa: a peça trocada estava boa e a pane volta.',
+    ],
+    historia: [['Anos 1980+', 'Os componentes passam a ter autoteste (BITE) e os aviões, um computador central de manutenção que guarda o registro de falhas.']],
+    limites: ['Arquitetura genérica e simplificada; sem conectores, chicotes nem testes de bancada.', 'O registro anota sintomas, não a causa (de propósito).'],
+    rel: ['energia', 'alertas', 'ecl', 'reversao'],
+    fontes: ['FAA — Aviation Maintenance Technician Handbook – General (FAA-H-8083-30), cap. de eletricidade e de inspeção', 'FAA — Advanced Avionics Handbook (FAA-H-8083-6)'],
+  },
+
   energia: {
     t: 'Energia e preparação da aviônica', cat: 'Instrumentos de voo',
     resumo: 'Antes do voo a aviônica é ligada e preparada numa ordem fixa: energia (bateria, depois aviônica), testes, navegação (IRS e FMS) e por fim rádios e piloto automático. Fazer sempre igual evita esquecer etapas.',
