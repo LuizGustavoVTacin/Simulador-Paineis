@@ -25,10 +25,13 @@
     { k: 'nav1', grupo: 'Navegação', nome: 'Receptor NAV 1' },
     { k: 'nav2', grupo: 'Navegação', nome: 'Receptor NAV 2' },
     { k: 'adf', grupo: 'Navegação', nome: 'Receptores ADF' },
-    { k: 'ahrs', grupo: 'Atitude e dados do ar', nome: 'AHRS: atitude e rumo (ADI, HSI e RMI)' },
+    { k: 'ahrs', grupo: 'Atitude e dados do ar', nome: 'AHRS 1: atitude e rumo (ADI, HSI e RMI)' },
+    { k: 'ahrs2', grupo: 'Atitude e dados do ar', nome: 'AHRS 2 (reversão)' },
     { k: 'mag', grupo: 'Atitude e dados do ar', nome: 'Magnetômetro (rumo deixa de ser corrigido)' },
-    { k: 'pitot', grupo: 'Atitude e dados do ar', nome: 'Pitot principal obstruído (gelo)' },
-    { k: 'estatica', grupo: 'Atitude e dados do ar', nome: 'Tomada estática principal obstruída' },
+    { k: 'pitot', grupo: 'Atitude e dados do ar', nome: 'Pitot 1 obstruído (gelo) — ADC 1' },
+    { k: 'estatica', grupo: 'Atitude e dados do ar', nome: 'Tomada estática 1 obstruída — ADC 1' },
+    { k: 'pitot2', grupo: 'Atitude e dados do ar', nome: 'Pitot 2 obstruído (gelo) — ADC 2' },
+    { k: 'estatica2', grupo: 'Atitude e dados do ar', nome: 'Tomada estática 2 obstruída — ADC 2' },
     { k: 'vazamento', grupo: 'Motores', nome: 'Vazamento de combustível (tanque esquerdo)' },
     { k: 'motor1', grupo: 'Motores', nome: 'Motor 1 apagado' },
     { k: 'motor2', grupo: 'Motores', nome: 'Motor 2 apagado' },
@@ -297,22 +300,39 @@
   // Pitot obstruído (com o dreno também): o ar fica preso; a velocidade indicada passa a variar com a altitude,
   // como um altímetro (sobe ao subir). Estática obstruída: altímetro congela, variômetro em zero e a velocidade
   // erra ao mudar de altitude (indica menos ao subir). Os instrumentos de reserva têm tomadas próprias.
-  function indicados(s) {
-    const f = s.falhas, sn = s.sens.snap, I = s.ind;
-    if (f.pitot && !sn.pitot) sn.pitot = { ias: s.ias, alt: s.altitude };
-    if (!f.pitot) sn.pitot = null;
-    if (f.estatica && !sn.est) sn.est = { alt: s.altitude };
-    if (!f.estatica) sn.est = null;
+  // Dois computadores de dados do ar (ADC 1 e 2), cada um com o seu pitot e a sua estática; os instrumentos principais
+  // mostram o ADC escolhido no seletor de fonte (s.sel.adc). Um comparador avisa quando os dois discordam: é assim que
+  // a tripulação descobre um pitot congelado sem precisar olhar a reserva.
+  function adc(s, n) {
+    const f = s.falhas, sn = s.sens.snap, kp = n === 1 ? 'pitot' : 'pitot2', ke = n === 1 ? 'estatica' : 'estatica2';
+    if (f[kp] && !sn[kp]) sn[kp] = { ias: s.ias, alt: s.altitude };
+    if (!f[kp]) sn[kp] = null;
+    if (f[ke] && !sn[ke]) sn[ke] = { alt: s.altitude };
+    if (!f[ke]) sn[ke] = null;
+    const p = sn[kp], e = sn[ke];
     let ias = s.ias;
-    if (sn.pitot) ias = sn.pitot.ias + (s.altitude - sn.pitot.alt) * 0.015;
-    if (sn.est) ias += (sn.est.alt - s.altitude) * 0.01;
-    I.ias = Math.max(0, ias);
-    if (sn.est) { s.altInd = sn.est.alt + (s.sel.qnh - s.env.qnh) * 27; I.vs = 0; } else I.vs = s.vs;
-    const A = s.sens.ahrs;
-    I.attOk = I.hdgOk = A.ok;
-    I.pitch = s.pitch; I.roll = s.roll;
-    I.hdg = mod(s.heading + A.erro, 360);
+    if (p) ias = p.ias + (s.altitude - p.alt) * 0.015;
+    if (e) ias += (e.alt - s.altitude) * 0.01;
+    return { ias: Math.max(0, ias), alt: (e ? e.alt : s.altitude) + ((s.sel.std ? 1013 : s.sel.qnh) - s.env.qnh) * 27, vs: e ? 0 : s.vs };
   }
+  function indicados(s) {
+    const f = s.falhas, I = s.ind;
+    const a = [adc(s, 1), adc(s, 2)], d = a[s.sel.adc === 2 ? 1 : 0];
+    I.adc = a;
+    I.ias = d.ias; s.altInd = d.alt; I.vs = d.vs;
+    // AHRS 1 (com magnetômetro, modos e erro) ou AHRS 2 (reversão simples: escravizado, sem erro acumulado).
+    const A = s.sens.ahrs, ok2 = !f.ahrs2, usa2 = s.sel.ahrs === 2;
+    I.attOk = I.hdgOk = usa2 ? ok2 : A.ok;
+    I.pitch = s.pitch; I.roll = s.roll;
+    I.hdg = mod(s.heading + (usa2 ? 0 : A.erro), 360);
+    // Comparadores (só com os dois lados funcionando).
+    I.cmp = {
+      ias: Math.abs(a[0].ias - a[1].ias) > 10 && s.ias > 60,
+      alt: Math.abs(a[0].alt - a[1].alt) > 200,
+      hdg: A.ok && ok2 && Math.abs(mod(A.erro + 180, 360) - 180) > 6,
+    };
+  }
+  function fonte(s, k) { s.sel[k] = s.sel[k] === 2 ? 1 : 2; indicados(s); return s.sel[k]; }
 
   // Botões das unidades (aba Radar e sensores).
   function irsKnob(s, k) { s.sens.irs.knob = k; if (k === 'OFF') s.sens.irs.alinh = 0; }
@@ -321,5 +341,5 @@
   // Novo cenário: sensores alinhados e sem erro acumulado (o IRS já em NAV há "tNav" segundos).
   function reset(s, opt = {}) { s.sens = novo(opt); s.posFms = null; update(s, 0); }
 
-  Painel.sensores = { FALHAS, K, novo, update, indicados, reset, slew, irsKnob, irsPosicao, ahrsModo, canalTacan, rnpAtual };
+  Painel.sensores = { FALHAS, K, novo, update, indicados, fonte, adc, reset, slew, irsKnob, irsPosicao, ahrsModo, canalTacan, rnpAtual };
 })();

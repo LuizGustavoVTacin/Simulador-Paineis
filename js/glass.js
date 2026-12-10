@@ -24,7 +24,7 @@
     return mk(svg, 'g', { 'clip-path': `url(#${id})` });
   };
 
-  const st = { ndPage: 'map', wx: true, terr: false, tfc: true, ndRange: 40, syn: 'fuel', iasAnt: null, tend: 0 };
+  const st = { ndPage: 'map', ndModo: 'ARCO', arpt: true, sta: true, wpt: false, wx: true, terr: false, tfc: true, ndRange: 40, syn: 'fuel', iasAnt: null, tend: 0 };
   const RANGES = [5, 10, 20, 40, 80, 160];
 
   // ======================= PFD =======================
@@ -100,10 +100,14 @@
       T(svg, 200, 112, tc.sentido > 0 ? 'SUBA' : 'DESÇA', 'g-r', 16, 'middle', B);
     }
     // Rádio-altímetro (até 2.500 ft) e mínimos.
-    const minimo = s.ra <= s.sel.dh && s.ra < 2500 && s.altitude > s.env.terrain + 5;
+    // Mínimos: RA (altura do rádio-altímetro, DH) ou BARO (altitude do altímetro, DA/MDA), escolhidos no painel EFIS.
+    const baro = s.sel.minModo === 'BARO', noAr = s.altitude > s.env.terrain + 5;
+    const minimo = noAr && (baro ? s.altInd <= s.sel.da && s.ra < 2500 : s.ra <= s.sel.dh && s.ra < 2500);
     if (s.ra < 2500) T(svg, 200, 312, Math.round(s.ra / (s.ra < 200 ? 5 : 10)) * (s.ra < 200 ? 5 : 10), minimo ? 'g-a' : 'g-w', 18, 'middle', B);
-    T(svg, 298, 54, 'MIN ' + s.sel.dh, 'g-c', 10, 'end');
+    T(svg, 298, 54, (baro ? 'BARO ' + s.sel.da : 'RA ' + s.sel.dh), 'g-c', 10, 'end');
     if (minimo) T(svg, 140, 312, 'MIN', 'g-a', 16, 'middle', B);
+    // Reversão de fonte: lado 2 em uso, em âmbar no canto do horizonte.
+    [s.sel.adc === 2 && 'ADC 2', s.sel.ahrs === 2 && 'AHRS 2'].filter(Boolean).forEach((t, i) => T(svg, 104, 60 + i * 14, t, 'g-a', 11, 'start', B));
     // TAWS: mensagem no centro do horizonte (vermelho = aviso, âmbar = atenção).
     const tw = s.taws;
     if (tw && tw.msg) {
@@ -200,7 +204,7 @@
     // Aviso de altitude: perto (dentro de 1.000 ft) da selecionada, a janela fica destacada.
     const falta = Math.abs(s.sel.alt - alt);
     T(svg, 347, 38, s.sel.alt, falta < 1000 && falta > 200 ? 'g-a' : 'g-c', 13);
-    T(svg, 347, 347, 'QNH ' + s.sel.qnh, 'g-c', 12);
+    if (s.sel.std) T(svg, 347, 347, 'STD', 'g-c', 13, 'middle', B); else T(svg, 347, 347, 'QNH ' + s.sel.qnh, 'g-c', 12);
   }
 
   function variometro(svg, s) {
@@ -263,17 +267,19 @@
 
   // ======================= ND / MFD =======================
   const ND = { C: [200, 440], R: 330 };
+  // Geometria do ND: ARCO (avião embaixo, 90° à frente) ou ROSA (avião no centro, 360°).
+  const geoNd = () => st.ndModo === 'ROSA' ? { C: [200, 290], R: 165 } : ND;
   let ndWxT = 99, ndWxKey = '';
   // Posição do mapa: a estimada pelo FMS (é ela que o ND conhece), orientada pelo rumo indicado.
   const centro = s => s.posFms || s;
   function nd(svg, canvas, s, dt) {
     clear(svg);
-    const { C, R } = ND, I = s.ind, H = I.hdgOk ? I.hdg : s.heading, HT = H + s.varMag, rng = st.ndRange, k = R / rng;
+    const { C, R } = geoNd(), I = s.ind, H = I.hdgOk ? I.hdg : s.heading, HT = H + s.varMag, rng = st.ndRange, k = R / rng;
     const ref = centro(s);
     const at = (lat, lon) => { const { d, b } = db.distRumo(ref.lat, ref.lon, lat, lon); return { d, xy: pol(C[0], C[1], d * k, b - HT) }; };
     // Radar meteorológico: mesma simulação da aba Radar e sensores; a imagem se renova a cada ~2 s (uma varredura).
     ndWxT += dt;
-    const key = [st.ndPage, st.wx, st.terr, rng, canvas.clientWidth, canvas.clientHeight].join();
+    const key = [st.ndPage, st.ndModo, st.wx, st.terr, rng, canvas.clientWidth, canvas.clientHeight].join();
     if (key !== ndWxKey || ndWxT > 2) { ndWxT = 0; ndWxKey = key; radarNd(canvas, s); }
     if (st.ndPage === 'sens') return sensPage(svg, s);
 
@@ -284,12 +290,23 @@
     T(svg, ...pol(C[0], C[1], R / 2 + 12, -38), nf(rng / 2, rng < 10 ? 1 : 0), 'g-w', 11);
     const longe = d => d > rng * 1.4;
     // Aeroportos (círculo ciano) e radiofaróis (VOR = hexágono ciano, DME = quadrado).
-    db.aeroportos.forEach(a => {
+    // Filtros do painel EFIS: ARPT (aeroportos), STA (estações), WPT (fixos das aerovias, até 80 NM de alcance).
+    if (st.wpt && rng <= 80) {
+      const fx = (Painel.NAVDB_ROTAS || { fixos: {} }).fixos, dg = rng * 1.4 / 60;
+      for (const id in fx) {
+        const [la, lo] = fx[id]; if (Math.abs(la - ref.lat) > dg || Math.abs(lo - ref.lon) > dg * 1.2) continue;
+        const p = at(la, lo); if (longe(p.d)) continue;
+        const [x, y] = p.xy;
+        mk(map, 'path', { d: `M${x} ${y - 5} L${x + 5} ${y + 4} L${x - 5} ${y + 4} Z`, class: 'gs-c', 'stroke-width': 1.2 });
+        T(map, x + 7, y + 9, id, 'g-c', 9, 'start');
+      }
+    }
+    if (st.arpt) db.aeroportos.forEach(a => {
       const p = at(a.lat, a.lon); if (longe(p.d)) return;
       mk(map, 'circle', { cx: p.xy[0], cy: p.xy[1], r: 6, class: 'gs-c', 'stroke-width': 1.6 });
       T(map, p.xy[0] + 9, p.xy[1] + 10, a.id, 'g-c', 11, 'start');
     });
-    [...db.vor, ...db.dmeSo].forEach(v => {
+    if (st.sta) [...db.vor, ...db.dmeSo].forEach(v => {
       const p = at(v.lat, v.lon); if (longe(p.d)) return;
       const [x, y] = p.xy;
       if (v.tipo === 'VOR') mk(map, 'path', { d: `M${x - 6} ${y} L${x - 3} ${y - 5} L${x + 3} ${y - 5} L${x + 6} ${y} L${x + 3} ${y + 5} L${x - 3} ${y + 5} Z`, class: 'gs-c', 'stroke-width': 1.6 });
@@ -404,7 +421,7 @@
     if (st.ndPage !== 'map') return;
     if (st.terr) return relevoNd(g, s);
     if (!st.wx) return;
-    const { C, R } = ND, rng = st.ndRange, k = R / rng, sc = canvas.width / 400, rs = Painel.radar;
+    const { C, R } = geoNd(), rng = st.ndRange, k = R / rng, sc = canvas.width / 400, rs = Painel.radar;
     const res = rs.scan(s, { mode: 'WX', range: Math.min(rng, 160), tilt: rs.st.tilt, gain: rs.st.gain });
     // O radar varre a partir da posição verdadeira; o mapa é centrado na estimada (diferença = erro de navegação).
     g.save(); g.beginPath(); g.arc(C[0] * sc, C[1] * sc, R * sc, 0, 7); g.clip(); g.globalAlpha = 0.85;
@@ -421,7 +438,7 @@
 
   // Camada TERR do TAWS: o relevo da base em células, colorido pela altura em relação à aeronave.
   function relevoNd(g, s) {
-    const { C, R } = ND, rng = st.ndRange, k = R / rng, sc = g.canvas.width / 400;
+    const { C, R } = geoNd(), rng = st.ndRange, k = R / rng, sc = g.canvas.width / 400;
     const ref = centro(s), H = s.ind.hdgOk ? s.ind.hdg : s.heading, HT = H + s.varMag;
     const N = 36, cel = 2 * rng / N; // células de cel NM, numa grade alinhada com a tela
     g.save(); g.beginPath(); g.arc(C[0] * sc, C[1] * sc, R * sc, 0, 7); g.clip();
@@ -676,6 +693,25 @@
       if (b.dataset.r) st.ndRange = RANGES[clamp(RANGES.indexOf(st.ndRange) + +b.dataset.r, 0, RANGES.length - 1)];
       forcar();
     });
+    // Painel EFIS (controles físicos da cabine glass).
+    const efis = $('efis');
+    if (efis) efis.addEventListener('click', ev => {
+      const b = ev.target.closest('[data-efis]'); if (!b) return;
+      const k = b.dataset.efis, S = s.sel;
+      if (k === 'ARCO' || k === 'ROSA') st.ndModo = k;
+      else if (['arpt', 'sta', 'wpt'].includes(k)) st[k] = !st[k];
+      else if (k === 'RA' || k === 'BARO') S.minModo = k;
+      else if (k === 'min-' || k === 'min+') {
+        const d = k === 'min+' ? 1 : -1;
+        if (S.minModo === 'BARO') S.da = clamp(S.da + d * 10, 0, 15000); else S.dh = clamp(S.dh + d * 10, 0, 2500);
+      } else if (k === 'std') {
+        // O ALT do piloto automático segura a altitude de pressão: a referência acompanha a troca do ajuste.
+        const antes = S.std ? 1013 : S.qnh; S.std = !S.std; const d = ((S.std ? 1013 : S.qnh) - antes) * 27;
+        if (s.ap && s.ap.vert === 'ALT' && s.ap.altHold != null) s.ap.altHold += d;
+        Painel.sensores.indicados(s);
+      }
+      forcar();
+    });
     $('syn-bezel').addEventListener('click', ev => {
       const b = ev.target.closest('button'); if (!b) return;
       st.syn = b.dataset.s; forcar();
@@ -685,6 +721,13 @@
       $('pfd-bezel').querySelectorAll('[data-src]').forEach(x => x.classList.toggle('on', x.dataset.src === s.sel.hsiSrc));
       $('nd-bezel').querySelectorAll('[data-p]').forEach(x => x.classList.toggle('on', x.dataset.p === st.ndPage));
       $('nd-bezel').querySelectorAll('[data-t]').forEach(x => x.classList.toggle('on', !!st[x.dataset.t]));
+      if (efis) {
+        efis.querySelectorAll('[data-efis]').forEach(x => {
+          const k = x.dataset.efis;
+          x.classList.toggle('on', k === st.ndModo || (['arpt', 'sta', 'wpt'].includes(k) && st[k]) || k === s.sel.minModo || (k === 'std' && !!s.sel.std));
+        });
+        $('efis-min').textContent = s.sel.minModo === 'BARO' ? s.sel.da + ' FT' : s.sel.dh + ' FT';
+      }
       $('syn-bezel').querySelectorAll('[data-s]').forEach(x => x.classList.toggle('on', x.dataset.s === st.syn));
     };
     document.addEventListener('click', () => requestAnimationFrame(sincronizar));

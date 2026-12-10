@@ -219,7 +219,7 @@
         const v = Math.round(Math.abs(cur) / 20) * 20, neg = cur < -10;
         th((neg ? '-' : '') + String(Math.floor(v / 1000)).padStart(neg ? 1 : 2, '0'));
         hu(String(v % 1000).padStart(3, '0'));
-        q(`${Math.round(stby ? s.sel.qnhStby : s.sel.qnh)} HPA`);
+        q(`${Math.round(stby ? s.sel.qnhStby : s.sel.std ? 1013 : s.sel.qnh)} HPA`);
       },
     };
   }

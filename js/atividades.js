@@ -172,6 +172,26 @@
       ],
     },
     {
+      id: 'pitot', t: 'Pitot congelado: comparador e troca do ADC', dur: '≈ 3 min', tab: 'principal',
+      setup(ctx, s) {
+        ctx.cenario('cruzeiro');
+        const ap = Painel.ap;
+        Object.assign(s.sel, { hdg: Math.round(s.heading), alt: 15000, adc: 1, ahrs: 1 });
+        ap.reset(s); for (const k of ['AP', 'HDG', 'VS', 'AT']) ap.botao(s, k);
+        s.sel.vs = -1500; // o botão VS pega a razão atual (zero); a descida é escolhida depois
+        s.falhas.pitot = true; // gelo no pitot 1 (com o dreno também): o ar fica preso a partir daqui
+        if (Painel.sensores) Painel.sensores.indicados(s);
+      },
+      steps: [
+        { alvo: '.fontes-pnl', texto: 'Descida de FL250 para 15.000 ft com o piloto automático e o A/T. O <b>pitot 1</b> acabou de congelar com o dreno também obstruído: o ar fica preso, e a velocidade do <b>ADC 1</b> (a que os instrumentos principais mostram) vai <b>cair</b> conforme o avião desce, como um altímetro ao contrário. O avião de verdade não desacelera, mas o A/T acredita no ADC 1.' },
+        { alvo: '.fontes-pnl', texto: 'Aguarde o <b>comparador</b>: quando os dois ADC discordarem mais de 10 kt, aparece <b>IAS DIFERENTE</b> (âmbar no EICAS e ATENÇÃO GERAL). O sistema não sabe qual lado está certo.',
+          check: s => !!(s.ind.cmp && s.ind.cmp.ias) },
+        { alvo: '.fontes-pnl', texto: 'Compare com o velocímetro de <b>reserva</b> (pitot próprio): ele concorda com o ADC 2, então o errado é o 1. Aperte <b>ADC 1</b> no seletor de fonte para passar ao <b>ADC 2</b> (botão âmbar; o PFD mostra ADC 2).',
+          check: s => s.sel.adc === 2 },
+        { alvo: '.fontes-pnl', texto: '<b>Fonte trocada!</b> Velocímetro, altímetro e A/T usam agora o ADC 2, com a velocidade certa. O IAS DIFERENTE continua (o ADC 1 segue errado): é um lembrete, não um defeito novo. Se os dois lados ficarem suspeitos, o procedimento de <b>velocidade não confiável</b> é voar por <b>atitude e potência</b> de tabela. Fonte: FAA, <i>Instrument Flying Handbook</i> (FAA-H-8083-15), falhas do sistema pitot-estático.' },
+      ],
+    },
+    {
       id: 'fmsduplo', t: 'Pane de um FMS: CDU 2 e troca da fonte', dur: '≈ 4 min', tab: 'pedestal',
       setup(ctx, s) {
         ctx.cenario('cruzeiro');

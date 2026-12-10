@@ -82,6 +82,7 @@
     return false;
   }
   const ACOES = {
+    pitot: [null, () => { voar(200, () => { sens.indicados(s); return s.ind.cmp.ias; }); }, () => sens.fonte(s, 'adc'), null],
     taws: [() => voarTaws(240, () => !!s.taws.msg),
       () => { ap.botao(s, 'AP'); c.throttle = 1; voarTaws(10, () => s.pitch > 8, true); },
       () => voarTaws(120, () => !s.taws.msg && s.altitude > 8000, true), null],
