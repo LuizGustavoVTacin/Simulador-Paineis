@@ -70,7 +70,21 @@
 
   // ---------- Atividades ----------
   // Ação de cada passo (na ordem); null = passo só de leitura; função que devolve false = a esperar voando.
+  // Voo com o TAWS ligado; "cabrar" segura a arfagem em 15° (manobra de escape) pelo profundor.
+  function voarTaws(seg, ate, cabrar) {
+    const dt = 1 / 60;
+    for (let t = 0, n = 0; t < seg - 1e-9; t += dt, n++) {
+      if (cabrar) { c.aileron = Math.max(-1, Math.min(1, -s.roll * 0.05)); c.elevator = Math.max(-1, Math.min(1, (15 - s.pitch) * 0.15)); }
+      fms.update(s.fms, s); nav.update(s); ap.step(s, c, dt, false);
+      sim.step(dt); sim.warnings(); sens.update(s, dt); Painel.taws.update(s, dt);
+      if (ate && n % 15 === 0 && ate()) return true;
+    }
+    return false;
+  }
   const ACOES = {
+    taws: [() => voarTaws(240, () => !!s.taws.msg),
+      () => { ap.botao(s, 'AP'); c.throttle = 1; voarTaws(10, () => s.pitch > 8, true); },
+      () => voarTaws(120, () => !s.taws.msg && s.altitude > 8000, true), null],
     vhf: [null, null, () => { s.radios.com1.s = 119.7; }, () => { s.radios.com1.s = 119.75; }, () => { const r = s.radios.com1; [r.a, r.s] = [r.s, r.a]; }, null],
     fpl: [null, () => { cduFalso.pagina = 'RTE'; }, () => { cduFalso.rascunho = 'SBGR'; }, () => cduLsk('L', 1),
       () => { cduFalso.rascunho = 'SBRJ'; cduLsk('R', 1); }, () => { cduFalso.rascunho = 'PAI'; cduLsk('R', 2); },

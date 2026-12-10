@@ -275,7 +275,7 @@ depois do FMS e da operação.
 | F3 Vertical | Restrições de altitude/velocidade, T/C e T/D, VNAV no AP e A/T, ventos de descida, RTA | ✅ concluída |
 | F4 Navegação e combustível | Seleção/inibição de sensores, sintonia automática, RNP do piloto, atualização de posição, FIX INFO, offset, monitoramento de combustível, alternado, motor inoperante | ✅ concluída |
 | F5 Integração | Dois CDUs, FMS duplo, datalink conceitual (rota e ventos), correção de temperatura fria | ✅ concluída |
-| Operação | Preparação da aviônica antes do voo; painel de controle das telas (EFIS), seletores de fonte (ADC/IRS/FMS 1-2, versão simples), TAWS; alerta → procedimento eletrônico | — |
+| Operação | Preparação da aviônica antes do voo; painel de controle das telas (EFIS), seletores de fonte (ADC/IRS/FMS 1-2, versão simples), TAWS; alerta → procedimento eletrônico | em andamento (O1 ✅) |
 | Diagnóstico | Componentes, barramentos, barras/disjuntores, aba Manutenção, casos com avaliação | adiado |
 
 Os números da aeronave (pesos, velocidades, teto) são fictícios e derivados do próprio modelo de voo (regra 1).
@@ -435,3 +435,28 @@ o altímetro do simulador não tem erro de temperatura (só o FMS corrige); o da
 mensagens.
 
 Com a F5, as etapas do FMS (F1–F5) estão concluídas. Próximas da lista: **Operação** e, depois, **Diagnóstico**.
+
+### Operação: divisão em partes
+
+- **O1 TAWS** (concluída) — alerta de terreno à frente e modos do GPWS.
+- **O2 Seletores de fonte** — ADC 1/2 e AHRS 1/2 (versão simples; o FMS 1/2 já existe desde a F5).
+- **O3 Painel EFIS** — modos do ND (arco/rosa), mínimos BARO/RA, STD, filtros do mapa.
+- **O4 Procedimento eletrônico** — da mensagem do CAS à lista de verificação na tela, com itens conferidos pelo estado.
+- **O5 Preparação da aviônica** — sequência antes do voo (energia, IRS, FMS, rádios, testes) como atividade.
+
+### O1: TAWS (concluída)
+
+1. `js/taws.js` (`Painel.taws`, estado em `s.taws`): alerta à frente (projeção de 60 s da trajetória sobre o relevo
+   da base, folga de 700 ft, 300 ft perto de aeroporto; só relevo que sobe): CAUTION TERRAIN (30–60 s) e TERRAIN
+   PULL UP (< 30 s). Modos do GPWS pelo rádio-altímetro: SINK RATE / PULL UP, TOO LOW GEAR, TOO LOW FLAPS,
+   GLIDESLOPE. Inibido na final configurada. Limiares fictícios.
+2. Lâmpadas PULL UP e GPWS e botões TERR INHIB e TESTE (só no solo) no painel principal analógico, nos controles
+   físicos da glass e no painel de alertas. Mensagem no PFD; camada **TERR** no ND (no lugar do WX); voz pelo
+   sintetizador de fala do navegador (gratuito, só depois de liberar o áudio).
+3. Falha nova **TAWS**; CAS: TAWS FALHA (âmbar) e TERR INIBIDO (branco).
+4. Atividade **Alerta de terreno (TAWS): manobra de escape** (serra da Mantiqueira) e ficha educativa.
+5. Testes: 3 novos + o percurso da atividade (181 no total). Os voos dos outros testes (pousos guiados, ILS) não
+   geram nenhum alerta falso. Conferido no navegador (PFD, ND TERR, lâmpadas).
+
+Limitações: a base de relevo é uma grade de ≈ 6 NM (picos aparecem mais baixos); sem obstáculos nem base de pistas
+para o alerta de "pouso fora da pista"; sem modo 2 (aproximação do terreno pela variação do rádio-altímetro).

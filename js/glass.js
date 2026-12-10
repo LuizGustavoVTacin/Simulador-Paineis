@@ -24,7 +24,7 @@
     return mk(svg, 'g', { 'clip-path': `url(#${id})` });
   };
 
-  const st = { ndPage: 'map', wx: true, tfc: true, ndRange: 40, syn: 'fuel', iasAnt: null, tend: 0 };
+  const st = { ndPage: 'map', wx: true, terr: false, tfc: true, ndRange: 40, syn: 'fuel', iasAnt: null, tend: 0 };
   const RANGES = [5, 10, 20, 40, 80, 160];
 
   // ======================= PFD =======================
@@ -104,6 +104,13 @@
     if (s.ra < 2500) T(svg, 200, 312, Math.round(s.ra / (s.ra < 200 ? 5 : 10)) * (s.ra < 200 ? 5 : 10), minimo ? 'g-a' : 'g-w', 18, 'middle', B);
     T(svg, 298, 54, 'MIN ' + s.sel.dh, 'g-c', 10, 'end');
     if (minimo) T(svg, 140, 312, 'MIN', 'g-a', 16, 'middle', B);
+    // TAWS: mensagem no centro do horizonte (vermelho = aviso, âmbar = atenção).
+    const tw = s.taws;
+    if (tw && tw.msg) {
+      const w = tw.msg.length * 10 + 20, cor = tw.nivel === 'w' ? '#ff3b2b' : '#ffb12b';
+      mk(svg, 'rect', { x: 200 - w / 2, y: 236, width: w, height: 26, fill: '#000', stroke: cor, 'stroke-width': 2 });
+      T(svg, 200, 249, tw.msg, tw.nivel === 'w' ? 'g-r' : 'g-a', 17, 'middle', B);
+    }
     // Marcadores do ILS.
     const mkk = s.markers || {}, mkr = mkk.o ? ['OM', '#44d4f4'] : mkk.m ? ['MM', '#ffb020'] : mkk.i ? ['IM', '#fff'] : null;
     if (mkr) { mk(svg, 'rect', { x: 268, y: 290, width: 32, height: 18, fill: 'none', stroke: mkr[1], 'stroke-width': 2 }); T(svg, 284, 299, mkr[0], 'g-w', 12, 'middle', { fill: mkr[1], 'font-weight': 700 }); }
@@ -266,7 +273,7 @@
     const at = (lat, lon) => { const { d, b } = db.distRumo(ref.lat, ref.lon, lat, lon); return { d, xy: pol(C[0], C[1], d * k, b - HT) }; };
     // Radar meteorológico: mesma simulação da aba Radar e sensores; a imagem se renova a cada ~2 s (uma varredura).
     ndWxT += dt;
-    const key = [st.ndPage, st.wx, rng, canvas.clientWidth, canvas.clientHeight].join();
+    const key = [st.ndPage, st.wx, st.terr, rng, canvas.clientWidth, canvas.clientHeight].join();
     if (key !== ndWxKey || ndWxT > 2) { ndWxT = 0; ndWxKey = key; radarNd(canvas, s); }
     if (st.ndPage === 'sens') return sensPage(svg, s);
 
@@ -367,7 +374,8 @@
     if (F && F.unable) T(svg, 200, 70, 'UNABLE RNP', 'g-a', 13, 'middle', B);
     // Rodapé: camadas ligadas e alcance.
     const r = Painel.radar.st;
-    if (st.wx) T(svg, 10, 470, `WX ${r.tilt > 0 ? '+' : ''}${nf(r.tilt, 1)}°`, 'g-g', 13, 'start');
+    if (st.terr) T(svg, 10, 470, s.taws && s.taws.inib ? 'TERR INIB' : 'TERR', s.taws && s.taws.inib ? 'g-a' : 'g-g', 13, 'start');
+    else if (st.wx) T(svg, 10, 470, `WX ${r.tilt > 0 ? '+' : ''}${nf(r.tilt, 1)}°`, 'g-g', 13, 'start');
     if (st.tfc && s.tcas && s.tcas.ligado === false) T(svg, 10, 488, 'TCAS OFF', 'g-a', 13, 'start', B);
     else if (st.tfc) T(svg, 10, 488, s.tcas && s.tcas.ra ? 'RA' : s.tcas && s.tcas.ta ? 'TA' : 'TFC', s.tcas && s.tcas.ra ? 'g-r' : s.tcas && s.tcas.ta ? 'g-a' : 'g-c', 13, 'start', B);
     T(svg, 390, 470, F ? F.fonte : '', 'g-g', 11, 'end');
@@ -393,7 +401,9 @@
     const b = canvas.getBoundingClientRect(), d = devicePixelRatio || 1;
     canvas.width = Math.max(1, Math.round(b.width * d)); canvas.height = Math.max(1, Math.round(b.height * d));
     g.clearRect(0, 0, canvas.width, canvas.height);
-    if (st.ndPage !== 'map' || !st.wx) return;
+    if (st.ndPage !== 'map') return;
+    if (st.terr) return relevoNd(g, s);
+    if (!st.wx) return;
     const { C, R } = ND, rng = st.ndRange, k = R / rng, sc = canvas.width / 400, rs = Painel.radar;
     const res = rs.scan(s, { mode: 'WX', range: Math.min(rng, 160), tilt: rs.st.tilt, gain: rs.st.gain });
     // O radar varre a partir da posição verdadeira; o mapa é centrado na estimada (diferença = erro de navegação).
@@ -405,6 +415,24 @@
         g.beginPath(); g.arc(C[0] * sc, C[1] * sc, i * res.dr * k * sc, a0, a1); g.arc(C[0] * sc, C[1] * sc, (i + 1) * res.dr * k * sc, a1, a0, true);
         g.fillStyle = c; g.fill();
       }
+    }
+    g.restore();
+  }
+
+  // Camada TERR do TAWS: o relevo da base em células, colorido pela altura em relação à aeronave.
+  function relevoNd(g, s) {
+    const { C, R } = ND, rng = st.ndRange, k = R / rng, sc = g.canvas.width / 400;
+    const ref = centro(s), H = s.ind.hdgOk ? s.ind.hdg : s.heading, HT = H + s.varMag;
+    const N = 36, cel = 2 * rng / N; // células de cel NM, numa grade alinhada com a tela
+    g.save(); g.beginPath(); g.arc(C[0] * sc, C[1] * sc, R * sc, 0, 7); g.clip();
+    for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+      const x = -rng + (i + 0.5) * cel, y = (j + 0.5) * cel * 1.0 - rng * 0.1; // à frente (y > 0)
+      const d = Math.hypot(x, y); if (d > rng * 1.05) continue;
+      const brg = HT + Math.atan2(x, y) * 180 / Math.PI;
+      const [la, lo] = db.destino(ref.lat, ref.lon, brg, d);
+      const cor = Painel.taws.corRelevo(db.terreno(la, lo), s.altitude, s.gearPos >= 1); if (!cor) continue;
+      g.fillStyle = cor;
+      g.fillRect((C[0] + x * k - cel * k / 2) * sc, (C[1] - y * k - cel * k / 2) * sc, cel * k * sc + 1, cel * k * sc + 1);
     }
     g.restore();
   }
@@ -644,7 +672,7 @@
     $('nd-bezel').addEventListener('click', ev => {
       const b = ev.target.closest('button'); if (!b) return;
       if (b.dataset.p) st.ndPage = b.dataset.p;
-      if (b.dataset.t) st[b.dataset.t] = !st[b.dataset.t];
+      if (b.dataset.t) { st[b.dataset.t] = !st[b.dataset.t]; if (st[b.dataset.t] && b.dataset.t === 'terr') st.wx = false; if (st[b.dataset.t] && b.dataset.t === 'wx') st.terr = false; }
       if (b.dataset.r) st.ndRange = RANGES[clamp(RANGES.indexOf(st.ndRange) + +b.dataset.r, 0, RANGES.length - 1)];
       forcar();
     });

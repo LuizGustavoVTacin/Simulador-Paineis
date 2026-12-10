@@ -5,7 +5,7 @@
 // Enquanto um controle está focado, as setas não movem os comandos de voo. Esc devolve o foco ao painel.
 (function () {
   const PRESSIONAVEIS = ['[data-ap]', '[data-ouvir]', '[data-corte]', '[data-punho]', '[data-descarga]', '.gear-lever',
-    '.master .mw', '.master .mc', '[data-irs]', '[data-ahrs]', '[data-slew]', '.xp-modo', '.xp-ident', '.xfer', '[data-src]',
+    '.master .mw', '.master .mc', '.taws-pnl .tb', '[data-cdu]', '[data-irs]', '[data-ahrs]', '[data-slew]', '.xp-modo', '.xp-ident', '.xfer', '[data-src]',
     '.cdu .keys span', '.cdu .alpha span', '.cdu .lsk span', '#wx-mode .btn'].join(',');
   const GIRATORIOS = '[data-knob], .knob.dual, [data-xd]';
   const TODOS = PRESSIONAVEIS + ',' + GIRATORIOS;

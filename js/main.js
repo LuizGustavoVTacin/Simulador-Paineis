@@ -99,6 +99,7 @@
         Painel.sensores.update(sim.state, DT);
         Painel.fmsNav.update(sim.state, DT); // combustível calculado e sintonia automática
         Painel.fmsSis.update(sim.state); // respostas do datalink
+        Painel.taws.update(sim.state, DT); // alerta de terreno
         Painel.trafego.update(sim.state, DT);
         acc -= DT;
       }
@@ -110,6 +111,7 @@
     Painel.sensores.indicados(sim.state); // ajustes feitos com a simulação pausada (ex.: QNH)
     Painel.fmsPerf.update(sim.state); // mensagens do FMS
     Painel.audio.update(sim.state);
+    if (!loop.pausado) Painel.taws.voz(sim.state, dtReal); // avisos falados do TAWS
     redesenhar(sim.state, dtReal);
     Painel.ui.sincronizar();
     requestAnimationFrame(quadro);

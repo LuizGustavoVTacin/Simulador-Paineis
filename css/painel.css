@@ -584,3 +584,14 @@ table.estado td { padding: 3px 0; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* TAWS: lâmpadas e botões */
+.taws-pnl { display: flex; gap: 5px; justify-content: center; align-items: stretch; margin-bottom: 8px; flex-wrap: wrap; }
+.taws-pnl span { font-size: .62rem; font-weight: 800; padding: 6px 8px; border-radius: 3px; border: 2px solid #000; text-align: center; line-height: 1.1; user-select: none; }
+.taws-pnl .tl-pu { background: #3a0d0d; color: #6b2a2a; } .taws-pnl .tl-gp { background: #3a2a05; color: #6b5420; }
+.taws-pnl .tl-pu.on { background: #c0201a; color: #fff; box-shadow: 0 0 14px #ff3b2b; }
+.taws-pnl .tl-gp.on { background: #d99a10; color: #201500; box-shadow: 0 0 14px #ffb12b; }
+.taws-pnl .tb { background: #2a2d31; color: #ccc; cursor: pointer; }
+.taws-pnl .tb.on { color: #ffcf40; border-color: #6b5420; }
+.taws-pnl.lado { margin: 0 0 8px; gap: 4px; }
+.taws-pnl.lado span { font-size: .55rem; padding: 4px 6px; }

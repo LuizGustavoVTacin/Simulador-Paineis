@@ -171,8 +171,32 @@ const EDU = {
     ],
     historia: [['1924', 'Conceito de altímetro por rádio é patenteado.'], ['1938', 'Primeiro rádio-altímetro FM prático é demonstrado.'], ['2021–2023', 'Preocupação com interferência de redes 5G na banda C vizinha leva a restrições e troca de filtros.']],
     limites: ['Mede altura sobre o que estiver embaixo: prédios, árvores e água alteram a leitura.', 'Acima do alcance, a indicação desaparece (bandeira).'],
-    rel: ['alt', 'ils', 'mkr'],
+    rel: ['alt', 'ils', 'mkr', 'taws'],
     fontes: ['FAA — Advanced Avionics Handbook (FAA-H-8083-6)'],
+  },
+
+  taws: {
+    t: 'TAWS e GPWS (alerta de proximidade do terreno)', cat: 'Instrumentos de voo',
+    resumo: 'Avisa a tripulação antes de uma colisão com o terreno em voo controlado (CFIT). O GPWS olha para baixo pelo rádio-altímetro; o TAWS acrescenta um mapa de relevo e a posição do GPS para olhar À FRENTE da trajetória.',
+    sinais: [
+      ['CAUTION TERRAIN (âmbar)', 'Relevo na trajetória em 30 a 60 s: corrigir já'],
+      ['TERRAIN PULL UP (vermelho)', 'Relevo em menos de 30 s: manobra de escape'],
+      ['SINK RATE / PULL UP', 'Razão de descida alta demais para a altura (rádio-altímetro)'],
+      ['TOO LOW GEAR / FLAPS', 'Perto do solo sem estar configurado para pousar'],
+      ['GLIDESLOPE', 'Bem abaixo da rampa do ILS'],
+      ['TERR no ND', 'Relevo colorido pela altura em relação à aeronave'],
+    ],
+    envia: ['Avisos falados e escritos (PFD), lâmpadas PULL UP e GPWS, camada TERR no ND.'],
+    recebe: ['Posição (GPS/FMS), trajetória e velocidade no solo, razão vertical, rádio-altímetro, trem, flaps e o desvio da rampa do ILS.'],
+    fisica: [
+      'O alerta à frente projeta a trajetória atual (rumo e razão vertical) e compara a altitude prevista com o relevo da base mais uma folga (menor perto dos aeroportos).',
+      'Manobra de escape: desligar o piloto automático, potência máxima, asas niveladas e cabrar até perto do estol, sem mexer em trem e flaps, até o alerta parar.',
+      'No simulador: projeção de 60 s em passos de 5 s, folga de 700 ft (300 ft a menos de 5 NM de um aeroporto); limites do GPWS fictícios, na ordem de grandeza dos publicados.',
+    ],
+    historia: [['1974', 'Os EUA exigem GPWS nos aviões de transporte, depois de acidentes CFIT.'], ['Anos 1990', 'Surge o alerta à frente com base de relevo (TAWS).'], ['2000+', 'TAWS exigido pela FAA e recomendado pelo ICAO; os acidentes CFIT caem muito.']],
+    limites: ['A base de relevo é uma grade grossa (≈ 6 NM): picos e prédios ficam abaixo do real.', 'Não conhece obstáculos (torres) nem pistas fora da base: aí se usa TERR INHIB.', 'Sem voz se o áudio do navegador não estiver liberado (clique na página).'],
+    rel: ['ra', 'ils', 'nd', 'alertas'],
+    fontes: ['FAA — AC 25-23 (TAWS Installation Approval)', 'FAA — Aeronautical Information Manual (AIM) 5-5', 'FAA — Instrument Flying Handbook (FAA-H-8083-15)'],
   },
 
   mkr: {

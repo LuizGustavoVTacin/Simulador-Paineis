@@ -53,6 +53,7 @@ altitude, velocidade, atitude, motor etc. devem refletir de forma coerente nos i
 - `js/vnav.js` – navegação vertical do FMS: perfil (T/C, T/D, descida de trás para a frente com ventos), restrições, velocidade-alvo, comando do modo VNAV do AP (`guiar`), RTA, relógio UTC da simulação e mensagens (`Painel.vnav`; entradas em `state.fms.init`).
 - `js/fms-nav.js` – navegação e combustível do FMS: inibir sensores/estações, RNP do piloto, atualização de posição, sintonia automática, FIX INFO, combustível calculado × totalizador, alternado e mais próximos, motor inoperante (`Painel.fmsNav`; `state.fms.nav`, `state.fms.comb`, `state.fms.altn`). O offset lateral fica em `fms.js` (`state.fms.offset`).
 - `js/fms-sis.js` – integração do FMS: FMS duplo (pane, fonte do AP), datalink conceitual da companhia (rota e ventos) e correção de temperatura fria (`Painel.fmsSis`; `state.fmsSis`, `state.fms.dl`).
+- `js/taws.js` – TAWS: alerta de terreno à frente (projeção sobre o relevo da base) e modos do GPWS pelo rádio-altímetro; voz pelo sintetizador do navegador (`Painel.taws`, em `state.taws`).
 - `js/cenarios.js` – cenários em posições reais (substitui `Painel.sim.PRESETS`).
 - `js/gauges.js` – instrumentos; cada um expõe `update(state, dt)` e lê apenas `state`.
 - `js/paineis.js` – painéis que não são mostradores: janelas do piloto automático, lâmpadas e alertas, trem, quadro do instrutor (`Painel.paineis`).
