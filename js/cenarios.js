@@ -61,6 +61,8 @@
       radios: { nav1: { a: 109.3, s: 116.9 }, nav2: { a: 116.9, s: 110.7 }, adf1: { a: 250, s: 330 }, adf2: { a: 330, s: 200 } },
       depois: semRota },
   };
+  // Cabine fria: o mesmo ponto do solo em Guarulhos, com bateria e aviônica desligadas (preparação antes do voo).
+  sim.PRESETS.frio = Object.assign({}, sim.PRESETS.solo, { nome: 'Cabine fria em Guarulhos (SBGR): aviônica desligada', energia: { bat: false, avion: false } });
   if (posBsb) sim.PRESETS.brasilia = { nome: 'Cruzeiro de Brasília para Manaus, 33.000 ft (rota longa)', pos: posBsb, altitude: 33000, ias: 245,
     heading: mag(db.distRumo(...posBsb, sbmn.lat, sbmn.lon).b, posBsb), flapsCmd: 0, gearDown: false,
     sel: { crs1: 0, crs2: 0, ias: 245, alt: 33000, vs: 0, hsiSrc: 'FMS', rmi: ['VOR', 'VOR'] },

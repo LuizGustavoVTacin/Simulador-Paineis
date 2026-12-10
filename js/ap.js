@@ -125,6 +125,7 @@
     const a = s.ap;
     switch (nome) {
       case 'FD':
+        if (!a.fd && !atitudeOk(s)) return; // sem atitude (AHRS em pane ou sem energia) o FD não liga
         if (a.fd && !a.ap) { a.fd = false; limpar(a); } else if (a.fd) a.fd = false; else ligarFD(a, s);
         return;
       case 'AP':

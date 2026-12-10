@@ -372,6 +372,7 @@
     // Transponder: STBY parado no solo; em voo, TA/RA (TCAS completo).
     Object.assign(state.radios.xpdr, { mode: p.solo ? 'STBY' : 'TA/RA', ident: 0 });
     state.motorCtl = [0, 1].map(() => ({ corte: false, punho: false, garrafa: true, tDescarga: 0 }));
+    state.energia = { bat: true, avion: true, ...(p.energia || {}) }; // cabine fria: energia: { bat: false, avion: false }
     Object.assign(state.sel, { hdg: p.heading, crs1: p.heading, crs2: p.heading, qnh: state.env.qnh, qnhStby: state.env.qnh, v1: null, vr: null, v2: null }, p.sel);
     if (p.radios) for (const k in p.radios) Object.assign(state.radios[k], p.radios[k]);
     if (p.depois) p.depois(state);

@@ -48,6 +48,28 @@
       ],
     },
     {
+      id: 'preparacao', t: 'Preparação da aviônica na cabine fria', dur: '≈ 5 min', tab: 'motores',
+      setup(ctx, s) {
+        ctx.cenario('frio');
+        Painel.sensores.irsKnob(s, 'OFF');
+        s.sens.irs.rapido = true; // alinhamento em 30 s nesta atividade (no avião: cerca de 10 min)
+        s.fms = Painel.fms.novo();
+        Painel.ap.reset(s); s.sel.alt = 6000;
+        Object.assign(cdu(), { pagina: 'PROG', rascunho: '', msg: '', sub: 0 });
+      },
+      steps: [
+        { alvo: '.energia-pnl', texto: '<b>Cabine fria</b>: o avião está no solo em Guarulhos com tudo desligado. Telas, CDU e rádios apagados; só a reserva e a bússola funcionam. A preparação segue sempre a mesma ordem: <b>energia → testes → navegação (IRS e FMS) → rádios e painel do piloto automático</b>.' },
+        { alvo: '.energia-pnl', texto: 'Ligue a <b>BATERIA</b>.', check: s => s.energia.bat },
+        { alvo: '.energia-pnl', texto: 'Ligue a <b>AVIÔNICA</b>. As telas, o CDU e os rádios acendem; o EICAS mostra as primeiras mensagens (GPS e IRS ainda sem posição).', check: s => s.energia.avion },
+        { tab: 'principal', alvo: '.taws-pnl', texto: 'Teste dos alertas: aperte <b>TESTE</b> no painel do TAWS (só funciona no solo). As lâmpadas e o aviso falado mostram que o sistema está bom.', check: s => s.taws.teste > 0 },
+        { tab: 'sensores', alvo: '.unit', texto: 'Na aba Radar e sensores, gire o seletor do <b>IRS</b> para <b>NAV</b>. Ele começa a alinhar (precisa ficar parado; nesta atividade o alinhamento foi encurtado para 30 s).', check: s => s.sens.irs.knob === 'NAV' },
+        { tab: 'pedestal', alvo: '.cdu', texto: 'No CDU: <kbd>INIT</kbd> → <kbd>&lt;IDENT</kbd> → <kbd>POS INIT&gt;</kbd>; copie a <b>POS GPS</b> (2ª direita) para <b>SET POS IRS</b> (3ª direita).', check: s => s.sens.irs.posOk },
+        { tab: 'sensores', alvo: '.unit', texto: 'Aguarde o IRS terminar o alinhamento e passar para <b>NAV</b>.', check: s => s.sens.irs.estado === 'NAV' },
+        { tab: 'principal', alvo: '.fgp', texto: 'Painel do piloto automático: ligue o diretor de voo (<b>FD</b>) e selecione a altitude da autorização de saída, <b>5000</b> ft (botão ALT).', check: s => s.ap.fd && s.sel.alt === 5000 },
+        { tab: 'pedestal', alvo: '.cdu', texto: '<b>Aviônica pronta!</b> Faltam ainda a rota e o desempenho no FMS (atividade <i>Inicializando o FMS</i>), a frequência e o transponder (atividades de VHF e transponder) e o briefing de saída. Fonte: FAA, <i>Advanced Avionics Handbook</i> (FAA-H-8083-6), cap. sobre a preparação dos sistemas.' },
+      ],
+    },
+    {
       id: 'fmsinit', t: 'Inicializando o FMS antes do voo', dur: '≈ 10 min', tab: 'pedestal',
       setup(ctx, s) {
         ctx.cenario('solo'); s.fms = Painel.fms.novo();

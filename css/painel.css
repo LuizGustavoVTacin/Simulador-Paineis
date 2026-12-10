@@ -627,3 +627,11 @@ table.estado td { padding: 3px 0; }
 .ecl-f b { color: #3fe05a; }
 .ecl-f button { font: 700 11px monospace; background: #2a2d31; color: #ccc; border: 1px solid #000; border-radius: 3px; padding: 2px 8px; cursor: pointer; }
 .ecl-vazio { color: #666; }
+
+/* Energia: chaves e aviônica apagada */
+.energia-pnl { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; }
+.energia-pnl .sec { font-size: .62rem; letter-spacing: .15em; color: #8a9099; font-weight: 700; margin-right: 4px; }
+.energia-pnl .tb { font-size: .65rem; font-weight: 800; padding: 6px 12px; border-radius: 3px; border: 2px solid #000; background: #2a2d31; color: #888; cursor: pointer; user-select: none; }
+.energia-pnl .tb.on { color: var(--green); border-color: #2c6b38; }
+body.sem-energia .gdisp svg:not(#g-isi), body.sem-energia .gdisp canvas, body.sem-energia .cdu .screen,
+body.sem-energia .rwin b, body.sem-energia .rwin small, body.sem-energia #ecl .ecl-c { visibility: hidden; }

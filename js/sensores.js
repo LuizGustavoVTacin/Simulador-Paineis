@@ -88,7 +88,7 @@
 
   // ---------- GPS ----------
   function gps(s, G, dt, t) {
-    const falha = !!s.falhas.gps;
+    const falha = !!s.falhas.gps || semEnergia(s);
     G.sats = SATS.map(x => {
       const el = 90 * Math.sin(x.fase + 2 * Math.PI * t / PERIODO);
       return { prn: x.prn, az: mod(x.az0 + 360 * t / PERIODO / 2, 360), el, usado: !falha && el > 5 };
@@ -106,10 +106,11 @@
   }
 
   // ---------- IRS ----------
+  const semEnergia = s => !!(Painel.energia && !Painel.energia.ok(s));
   function irs(s, I, dt) {
     const parado = noSolo(s) && s.gs < 1;
     if (s.falhas.irs) { I.estado = 'FAULT'; I.valid = false; return; }
-    if (I.knob === 'OFF') { Object.assign(I, { estado: 'OFF', alinh: 0, tNav: 0, valid: false, posOk: false, err0: vet(), pendente: null }); return; }
+    if (I.knob === 'OFF' || semEnergia(s)) { Object.assign(I, { estado: 'OFF', alinh: 0, tNav: 0, valid: false, posOk: false, err0: vet(), pendente: null }); return; }
     if (I.knob === 'ATT') { I.estado = 'ATT'; I.valid = false; return; } // reversão: só atitude, sem posição
     if (I.alinh < 1 || !I.posOk) {
       // Alinhamento: precisa ficar parado no solo; mexeu, recomeça. No ar não há como alinhar.
@@ -117,7 +118,7 @@
       I.valid = false;
       if (!noSolo(s)) { I.estado = 'SEM ALINH.'; return; }
       I.estado = 'ALIGN';
-      if (parado) I.alinh = Math.min(1, I.alinh + dt / K.ALINH_S);
+      if (parado) I.alinh = Math.min(1, I.alinh + dt / (K.ALINH_S * (I.rapido ? 0.05 : 1))); // rapido: atividades (30 s)
       else { I.alinh = 0; I.posOk = false; I.err0 = vet(); } // mexeu: recomeça e a posição digitada não vale mais
       if (I.alinh >= 1 && I.posOk) { I.tNav = 0; I.dir = sorteio(s.sens) * 360; I.err = { ...I.err0 }; }
       return;
@@ -153,7 +154,7 @@
 
   // ---------- AHRS ----------
   function ahrs(s, A, dt) {
-    A.ok = !s.falhas.ahrs;
+    A.ok = !s.falhas.ahrs && !semEnergia(s);
     A.magOk = !s.falhas.mag;
     if (!A.ok) return;
     if (A.modo === 'ESCRAV' && A.magOk) {
@@ -322,7 +323,7 @@
     I.ias = d.ias; s.altInd = d.alt; I.vs = d.vs;
     // AHRS 1 (com magnetômetro, modos e erro) ou AHRS 2 (reversão simples: escravizado, sem erro acumulado).
     const A = s.sens.ahrs, ok2 = !f.ahrs2, usa2 = s.sel.ahrs === 2;
-    I.attOk = I.hdgOk = usa2 ? ok2 : A.ok;
+    I.attOk = I.hdgOk = (usa2 ? ok2 : A.ok) && !semEnergia(s);
     I.pitch = s.pitch; I.roll = s.roll;
     I.hdg = mod(s.heading + (usa2 ? 0 : A.erro), 360);
     // Comparadores (só com os dois lados funcionando).
