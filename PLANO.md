@@ -560,3 +560,15 @@ Com a O5, a etapa **Operação** está concluída. Próxima: **Diagnóstico**.
 3. A manutenção passou a testar e trocar/reparar geradores, retificadores e barras ("FONTES E BARRAS"); trocar um
    componente em curto libera o rearme do disjuntor.
 4. Testes: 2 novos (cada caso tem sintoma e é resolvido com nota 100; troca no chute e causa errada). 204 no total.
+
+### Depois da D4: ajustes (2026-12-09)
+
+- **Fusão do FMS com prioridade fixa** GPS → DME/DME → VOR/DME (antes, a menor ANP: com o GPS inibido o FMS ia para o
+  VOR/DME perto da estação). Na aba Radar e sensores, clicar em GPS, DME/DME ou VOR/DME inibe/habilita a fonte (o
+  mesmo que INIBIR no POS REF). O POS REF mostra por que o DME/DME está inválido (0 EST, 1 EST, GEOM). 1 teste novo
+  (205 no total).
+- **Revisão geral**: aba Manutenção em três colunas que se reorganizam com a largura (passava da tela a 1280×720);
+  encaixe na tela (`main.js`) por busca binária do maior zoom que cabe (antes, a estimativa de um passo descia até
+  50% quando o conteúdo se reorganizava). Conferido no Edge sem janela: 6 abas × 2 cabines × com/sem modo educativo
+  a 2560×1440 e 1280×720, sem rolagem e sem erros; a Manutenção também a 1920×1080 e 1366×768. README e `AGENTS.md`
+  atualizados.

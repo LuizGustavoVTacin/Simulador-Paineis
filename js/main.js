@@ -39,18 +39,21 @@
   // Encaixe na tela: se a aba visível ainda passar da altura da janela (telas baixas, modo educativo estreitando a
   // largura), ela é reduzida proporcionalmente (CSS zoom) até caber, sem barra de rolagem. Recalcula ao trocar de
   // aba, ao mudar o tamanho da janela ou ao ligar/desligar a cabine glass e o modo educativo.
+  // Busca binária pelo maior zoom que cabe (entre 50% e 100%): com zoom menor sobra largura e o conteúdo pode se
+  // reorganizar (ex.: colunas da Manutenção), então a altura não cai na proporção do zoom.
   const raiz = document.scrollingElement || document.documentElement;
+  const cabe = () => raiz.scrollHeight <= raiz.clientHeight && raiz.scrollWidth <= raiz.clientWidth;
   function encaixar() {
     const sec = document.getElementById('tab-' + abaAtiva); if (!sec) return;
     sec.style.zoom = '';
-    let z = 1;
-    for (let i = 0; i < 4; i++) {
-      const sobra = raiz.scrollHeight - raiz.clientHeight;
-      if (sobra <= 0) break;
-      const h = sec.getBoundingClientRect().height; if (!h) break;
-      z = Math.max(0.5, z * (h - sobra - 1) / h);
+    if (cabe()) return;
+    let lo = 0.5, hi = 1;
+    for (let i = 0; i < 7; i++) {
+      const z = (lo + hi) / 2;
       sec.style.zoom = z.toFixed(3);
+      if (cabe()) lo = z; else hi = z;
     }
+    sec.style.zoom = lo.toFixed(3);
   }
   let encaixePendente = 0;
   const pedirEncaixe = () => { cancelAnimationFrame(encaixePendente); encaixePendente = requestAnimationFrame(encaixar); };

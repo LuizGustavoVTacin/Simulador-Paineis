@@ -637,7 +637,7 @@ body.sem-energia .gdisp svg:not(#g-isi), body.sem-energia .gdisp canvas, body.se
 body.sem-energia .rwin b, body.sem-energia .rwin small, body.sem-energia #ecl .ecl-c { visibility: hidden; }
 
 /* Aba Manutenção */
-.manut { display: grid; grid-template-columns: 420px 600px; justify-content: start; gap: 18px; font-size: .78rem; color: #ddd; }
+.manut { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); max-width: 1640px; gap: 18px; font-size: .78rem; color: #ddd; }
 .manut h3 { font-size: .7rem; letter-spacing: .12em; color: #8a9099; margin: 10px 0 6px; }
 .mt-dica { color: #777; font-size: .7rem; margin: 0 0 6px; }
 .cb-barra { background: #1d2024; border: 1px solid #000; border-radius: 4px; padding: 6px 8px; margin-bottom: 6px; }
@@ -656,7 +656,7 @@ body.sem-energia .rwin b, body.sem-energia .rwin small, body.sem-energia #ecl .e
 .mt-t button { font: 700 .6rem system-ui, sans-serif; background: #2a2d31; color: #ccc; border: 1px solid #000; border-radius: 3px; padding: 2px 6px; margin-right: 3px; cursor: pointer; }
 
 /* Casos de diagnóstico */
-.casos { background: #1d2024; border: 1px solid #000; border-radius: 4px; padding: 8px 10px; margin-bottom: 12px; font-size: .78rem; color: #ddd; max-width: 1040px; }
+.casos { background: #1d2024; border: 1px solid #000; border-radius: 4px; padding: 8px 10px; margin-bottom: 12px; font-size: .78rem; color: #ddd; max-width: 1640px; box-sizing: border-box; }
 .casos select { background: #111; color: #ddd; border: 1px solid #444; border-radius: 3px; padding: 2px 4px; font-size: .75rem; max-width: 420px; }
 .casos button { font: 700 .65rem system-ui, sans-serif; background: #2a2d31; color: #ccc; border: 1px solid #000; border-radius: 3px; padding: 3px 8px; margin-left: 6px; cursor: pointer; }
 .casos small { color: #8a9099; }

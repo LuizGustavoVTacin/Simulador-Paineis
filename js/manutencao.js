@@ -142,8 +142,8 @@
     const log = m.log.map(x => `<div><span>${x.t}</span> ${esc(x.txt)}</div>`).join('') || '<div class="vazio">sem registros</div>';
     const html = `<div class="mt-col"><h3>DISJUNTORES</h3><p class="mt-dica">Clique para puxar ou rearmar. Colar branco à mostra = aberto.</p>${barras}` +
       `<h3>REGISTRO DE FALHAS</h3><div class="mt-log">${log}</div></div>` +
-      `<div class="mt-col"><h3>COMPONENTES</h3><table class="mt-t"><tr><th>Componente</th><th>Barra</th><th>Energia</th><th>Teste</th><th></th></tr>${lrus}</table>` +
-      `<h3>FONTES E BARRAS</h3><table class="mt-t"><tr><th>Item</th><th>Teste</th><th></th></tr>${fontes}</table>` +
+      `<div class="mt-col"><h3>COMPONENTES</h3><table class="mt-t"><tr><th>Componente</th><th>Barra</th><th>Energia</th><th>Teste</th><th></th></tr>${lrus}</table></div>` +
+      `<div class="mt-col"><h3>FONTES E BARRAS</h3><table class="mt-t"><tr><th>Item</th><th>Teste</th><th></th></tr>${fontes}</table>` +
       `<h3>LIGAÇÕES DE DADOS</h3><table class="mt-t"><tr><th>Ligação</th><th>Teste</th><th></th></tr>${ligs}</table></div>`;
     if (html !== htmlAnt) { raiz.innerHTML = html; htmlAnt = html; }
   }
