@@ -1,6 +1,14 @@
 <h1 align="center">✈️ Simulador de Painel Analógico</h1>
 
 <p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licen%C3%A7a-MIT-green" alt="Licença MIT"></a>
+  <img src="https://img.shields.io/badge/depend%C3%AAncias-zero-brightgreen" alt="Zero dependências">
+  <img src="https://img.shields.io/badge/testes-227%20aprovados-brightgreen" alt="227 testes aprovados">
+  <img src="https://img.shields.io/badge/JavaScript-puro-f7df1e?logo=javascript&logoColor=black" alt="JavaScript puro">
+  <img src="https://img.shields.io/badge/idioma-portugu%C3%AAs-blue" alt="Interface em português">
+</p>
+
+<p align="center">
   <b>Um painel de instrumentos de uma aeronave genérica e fictícia, vivo e didático, que roda direto no navegador.</b><br>
   Altitude, velocidade, atitude, motores, rádios e sensores reagem uns aos outros de forma coerente —<br>
   e cada instrumento explica o que mede, como funciona e o que acontece quando falha.
@@ -34,6 +42,7 @@
 - [Arquitetura](#arquitetura)
 - [Testes](#testes)
 - [Fontes](#fontes)
+- [Contribuindo](#contribuindo)
 - [Licença](#licenca)
 
 ---
@@ -406,6 +415,21 @@ Conteúdo técnico baseado em publicações **públicas e gratuitas**:
 
 A base de navegação é **simplificada** e pode estar desatualizada; as fontes estão no cabeçalho de `js/navdb.js` e de cada
 script em `ferramentas/`.
+
+---
+
+<a id="contribuindo"></a>
+
+## 🤝 Contribuindo
+
+Sugestões e correções são bem-vindas pelas *issues* e *pull requests*. Antes de enviar:
+
+- Rode `node testes/rodar-node.js` e confira que todos os testes passam
+- Mantenha o projeto **sem dependências** e com scripts clássicos (abrindo por `file://`)
+- Use apenas fontes **públicas e gratuitas** e cite-as no código ou na ficha educativa
+- A aeronave continua **genérica e fictícia**: nada de nomes, layouts, cores ou números de fabricantes reais
+- Arquivos gerados (`js/navdb-brasil.js`, `js/navdb-rotas.js`, `js/tempo-real.js`) são refeitos pelos scripts de
+  `ferramentas/`, não à mão
 
 ---
 
